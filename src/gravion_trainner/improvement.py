@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
@@ -90,13 +92,66 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
     return mistakes
 
 
+def _mistake_tokens(mistake: dict[str, Any]) -> set[str]:
+    text = " ".join(str(mistake.get(field, "")) for field in ("prompt", "corrected"))
+    return set(re.findall(r"[a-z0-9]+", text.casefold()))
+
+
+def mistake_fingerprint(mistake: dict[str, Any]) -> str:
+    payload = {
+        "route": str(mistake.get("route", "unknown")).strip().casefold(),
+        "prompt": " ".join(sorted(_mistake_tokens({"prompt": mistake.get("prompt", ""), "corrected": ""}))),
+        "rejected": str(mistake.get("rejected", "")).strip().casefold(),
+        "corrected": str(mistake.get("corrected", "")).strip().casefold(),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def dedupe_mistakes(
+    mistakes: list[dict[str, Any]], near_threshold: float = 0.9
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Remove exact and near-duplicate mistakes before training or scoring."""
+    if isinstance(near_threshold, bool) or not isinstance(near_threshold, (int, float)) or not 0 <= float(near_threshold) <= 1:
+        raise ValueError("near_threshold must be between 0 and 1")
+    kept: list[dict[str, Any]] = []
+    fingerprints: set[str] = set()
+    duplicates: list[dict[str, Any]] = []
+    for mistake in mistakes:
+        fingerprint = mistake_fingerprint(mistake)
+        if fingerprint in fingerprints:
+            duplicates.append({"prompt": mistake.get("prompt", ""), "kind": "exact"})
+            continue
+        tokens = _mistake_tokens(mistake)
+        near = False
+        for existing in kept:
+            if str(existing.get("route", "unknown")).casefold() != str(mistake.get("route", "unknown")).casefold():
+                continue
+            existing_tokens = _mistake_tokens(existing)
+            if tokens and existing_tokens:
+                similarity = len(tokens & existing_tokens) / len(tokens | existing_tokens)
+                if similarity >= float(near_threshold):
+                    duplicates.append(
+                        {"prompt": mistake.get("prompt", ""), "kind": "near", "similarity": round(similarity, 4)}
+                    )
+                    near = True
+                    break
+        if near:
+            continue
+        fingerprints.add(fingerprint)
+        kept.append(mistake)
+    return kept, {"input": len(mistakes), "kept": len(kept), "removed": len(duplicates), "duplicates": duplicates}
+
+
 def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Build rejected-vs-corrected preference pairs from mistake records.
 
     A record whose rejected and corrected outputs are identical
     carries no preference signal, so it contributes no pair
-    instead of a pair that teaches nothing.
+    instead of a pair that teaches nothing. Exact and near
+    duplicates are removed first so repeated examples cannot
+    inflate the training signal.
     """
+    unique, _ = dedupe_mistakes(mistakes)
     return [
         {
             "prompt": mistake["prompt"],
@@ -104,9 +159,67 @@ def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any
             "corrected": mistake["corrected"],
             "route": mistake.get("route", "unknown"),
         }
-        for mistake in mistakes
+        for mistake in unique
         if str(mistake["rejected"]).strip() != str(mistake["corrected"]).strip()
     ]
+
+
+def _key_terms(text: str) -> list[str]:
+    stopwords = {"the", "and", "for", "with", "that", "this", "from", "your", "you", "are", "is", "to", "of", "a", "an"}
+    terms: list[str] = []
+    for token in re.findall(r"[A-Za-z][A-Za-z0-9_-]*", text):
+        folded = token.casefold()
+        if len(folded) >= 4 and folded not in stopwords and folded not in {term.casefold() for term in terms}:
+            terms.append(token)
+        if len(terms) >= 5:
+            break
+    return terms or [text.strip()]
+
+
+def mistake_regression_cases(mistakes: list[dict[str, Any]]) -> list[EvalCase]:
+    """Turn fixed mistakes into regression cases keyed to corrected outputs."""
+    unique, _ = dedupe_mistakes(mistakes)
+    cases: list[EvalCase] = []
+    for index, mistake in enumerate(unique, start=1):
+        if str(mistake["rejected"]).strip() == str(mistake["corrected"]).strip():
+            continue
+        cases.append(
+            EvalCase(
+                f"mistake-regression-{index}",
+                str(mistake["prompt"]),
+                _key_terms(str(mistake["corrected"])),
+                str(mistake.get("route", "unknown")),
+            )
+        )
+    return cases
+
+
+def check_mistake_regressions(
+    mistakes: list[dict[str, Any]], responder: Callable[[str], str]
+) -> dict[str, Any]:
+    """Verify a responder still fixes known mistakes instead of repeating them."""
+    cases = mistake_regression_cases(mistakes)
+    if not cases:
+        raise ValueError("At least one usable mistake record is required")
+    rejected_by_prompt = {
+        str(mistake["prompt"]): str(mistake["rejected"]).strip().casefold()
+        for mistake in mistakes
+    }
+    results = []
+    passed = 0
+    for case in cases:
+        output = responder(case.prompt)
+        scored = score_output(output, case.expected_contains)
+        ok = scored["score"] >= 1.0 and output.strip().casefold() != rejected_by_prompt.get(case.prompt, "")
+        passed += int(ok)
+        results.append({"id": case.case_id, "intent": case.intent, "passed": ok, **scored, "output": output})
+    return {
+        "total": len(cases),
+        "passed": passed,
+        "accuracy": round(passed / len(cases), 4),
+        "failed": [item["id"] for item in results if not item["passed"]],
+        "results": results,
+    }
 
 
 def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -125,10 +238,26 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         for margin in [float(mistake["score_after"]) - float(mistake["score_before"])]
         if math.isfinite(margin)
     ]
+    _, dedup = dedupe_mistakes(mistakes)
+    route_scores: dict[str, list[float]] = {}
+    for mistake in mistakes:
+        score = mistake.get("score_after")
+        if isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(float(score)):
+            route_scores.setdefault(str(mistake.get("route", "unknown")), []).append(float(score))
+    route_accuracy = {
+        route: round(sum(scores) / len(scores), 4) for route, scores in sorted(route_scores.items())
+    }
+    weakest_accuracy_route = (
+        sorted(route_accuracy.items(), key=lambda item: (item[1], item[0]))[0][0] if route_accuracy else None
+    )
     return {
         "total": len(mistakes),
+        "unique_total": dedup["kept"],
+        "duplicates_removed": dedup["removed"],
         "by_route": dict(sorted(by_route.items())),
+        "route_accuracy": route_accuracy,
         "weakest_route": weakest_route,
+        "weakest_accuracy_route": weakest_accuracy_route,
         "weakest_route_share": round(weakest_count / len(mistakes), 4),
         "average_margin": round(sum(margins) / len(margins), 4) if margins else None,
         "preference_pair_count": len(build_preference_pairs(mistakes)),
@@ -195,7 +324,7 @@ def experiment_gate(
     tests_passed: bool,
     min_gain: float = 0.0,
 ) -> dict[str, Any]:
-    """Accept a candidate only when tests pass and the score improves."""
+    """Accept a candidate only when tests pass and accuracy improves or holds."""
     for name, value in (
         ("baseline_score", baseline_score),
         ("candidate_score", candidate_score),
@@ -206,13 +335,15 @@ def experiment_gate(
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
     delta = round(float(candidate_score) - float(baseline_score), 4)
-    accepted = tests_passed and delta > float(min_gain)
+    accepted = tests_passed and delta >= float(min_gain)
     if not tests_passed:
         reason = "Rejected: regression tests did not pass."
+    elif accepted and delta > 0:
+        reason = "Accepted: tests passed and accuracy improved."
     elif accepted:
-        reason = "Accepted: tests passed and the score improved."
+        reason = "Accepted: tests passed and accuracy held."
     else:
-        reason = "Rejected: score did not improve beyond the minimum gain."
+        reason = "Rejected: accuracy did not meet the minimum gain."
     return {
         "accepted": accepted,
         "baseline_score": round(float(baseline_score), 4),

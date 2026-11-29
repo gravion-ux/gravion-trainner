@@ -6,11 +6,14 @@ import json
 from pathlib import Path
 import sys
 
+from .accuracy import accuracy_report, compact_report
 from .evaluator import OpenAICompatibleClient, evaluate, load_dataset
 from .improvement import (
     build_preference_pairs,
+    dedupe_mistakes,
     dialogue_cross_check,
     load_mistakes,
+    mistake_regression_cases,
     propose_methods,
     summarize_mistakes,
 )
@@ -62,6 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--model-a", required=True)
     cmd.add_argument("--model-b", required=True)
 
+    cmd = sub.add_parser("accuracy")
+    cmd.add_argument("--records", required=True)
+    cmd.add_argument("--output", required=True)
+    cmd.add_argument("--baseline")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "evaluate":
@@ -69,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
             client = OpenAICompatibleClient(base_url=args.base_url, model=args.model)
             report = evaluate(cases, client)
             output = _write_json(args.output, report)
-            print(f"Evaluated {report['case_count']} case(s); average heuristic coverage: {report['average_score']:.1%}")
+            print(json.dumps(report["compact"], sort_keys=True))
             print(f"Report: {output}")
             return 0
 
@@ -96,14 +104,37 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "improve":
             mistakes = load_mistakes(args.mistakes)
             summary = summarize_mistakes(mistakes)
+            _, dedup = dedupe_mistakes(mistakes)
+            regression_cases = mistake_regression_cases(mistakes)
             payload = {
                 "summary": summary,
+                "dedup": dedup,
                 "preference_pairs": build_preference_pairs(mistakes),
+                "regression_cases": [
+                    {"id": case.case_id, "intent": case.intent, "prompt": case.prompt, "expected_contains": case.expected_contains}
+                    for case in regression_cases
+                ],
                 "methods": propose_methods(summary),
-                "gate_rule": "Ship a method only when regression tests pass and the measured score improves.",
+                "gate_rule": "Ship a method only when regression tests pass, accuracy improves or holds, and no per-intent regression blocks promotion.",
             }
+            payload["compact"] = compact_report({**summary, "dedup": dedup})
             output = _write_json(args.output, payload)
-            print(f"Analyzed {summary['total']} mistake(s); weakest route: {summary['weakest_route']}")
+            print(json.dumps(payload["compact"], sort_keys=True))
+            print(f"Report: {output}")
+            return 0
+
+        if args.command == "accuracy":
+            records = []
+            for line in Path(args.records).read_text(encoding="utf-8-sig").splitlines():
+                if line.strip() and not line.lstrip().startswith("#"):
+                    records.append(json.loads(line))
+            baseline = None
+            if args.baseline:
+                baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8-sig"))
+            report = accuracy_report(records, baseline=baseline)
+            payload = {**report, "compact": compact_report(report)}
+            output = _write_json(args.output, payload)
+            print(json.dumps(payload["compact"], sort_keys=True))
             print(f"Report: {output}")
             return 0
 

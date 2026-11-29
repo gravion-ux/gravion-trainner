@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import hashlib
 import http.client
 import ipaddress
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+
+from .accuracy import accuracy_report, compact_report
 
 MAX_DATASET_BYTES = 5 * 1024 * 1024
 MAX_DATASET_LINE_BYTES = 1024 * 1024
@@ -22,6 +26,7 @@ class EvalCase:
     case_id: str
     prompt: str
     expected_contains: list[str]
+    intent: str = "unknown"
 
 
 def load_dataset(path: str | Path) -> list[EvalCase]:
@@ -60,12 +65,78 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         folded = [item.strip().casefold() for item in expected]
         if len(set(folded)) != len(folded):
             raise ValueError(f"Line {line_number}: expected_contains must not contain duplicate phrases")
-        cases.append(EvalCase(case_id.strip(), prompt.strip(), [item.strip() for item in expected]))
+        intent = "unknown"
+        for field in ("intent", "module", "route", "expected_intent", "expected_route"):
+            if field in raw:
+                value = raw[field]
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"Line {line_number}: {field} must be a non-empty string")
+                intent = value.strip()
+                break
+        cases.append(EvalCase(case_id.strip(), prompt.strip(), [item.strip() for item in expected], intent))
         if len(cases) > MAX_DATASET_CASES:
             raise ValueError(f"Dataset exceeds the {MAX_DATASET_CASES}-case limit")
     if not cases:
         raise ValueError("Dataset has no evaluation cases")
     return cases
+
+
+def _tokens(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.casefold()))
+
+
+def case_fingerprint(case: EvalCase) -> str:
+    """Return a stable fingerprint for exact duplicate detection."""
+    payload = {
+        "intent": case.intent.strip().casefold(),
+        "prompt": " ".join(sorted(_tokens(case.prompt))),
+        "expected": sorted({item.strip().casefold() for item in case.expected_contains}),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _similarity(left: EvalCase, right: EvalCase) -> float:
+    left_tokens = _tokens(left.prompt) | {item.casefold() for item in left.expected_contains}
+    right_tokens = _tokens(right.prompt) | {item.casefold() for item in right.expected_contains}
+    if not left_tokens or not right_tokens:
+        return 0.0
+    return len(left_tokens & right_tokens) / len(left_tokens | right_tokens)
+
+
+def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[list[EvalCase], dict[str, Any]]:
+    """Remove exact and near-duplicate cases so accuracy stays honest."""
+    if isinstance(near_threshold, bool) or not isinstance(near_threshold, (int, float)) or not 0 <= float(near_threshold) <= 1:
+        raise ValueError("near_threshold must be between 0 and 1")
+    kept: list[EvalCase] = []
+    fingerprints: dict[str, str] = {}
+    duplicates: list[dict[str, Any]] = []
+    for case in cases:
+        fingerprint = case_fingerprint(case)
+        if fingerprint in fingerprints:
+            duplicates.append({"id": case.case_id, "duplicate_of": fingerprints[fingerprint], "kind": "exact"})
+            continue
+        near_of = None
+        near_score = 0.0
+        for existing in kept:
+            if existing.intent.casefold() != case.intent.casefold():
+                continue
+            score = _similarity(existing, case)
+            if score >= float(near_threshold) and score > near_score:
+                near_of = existing.case_id
+                near_score = score
+        if near_of is not None:
+            duplicates.append(
+                {"id": case.case_id, "duplicate_of": near_of, "kind": "near", "similarity": round(near_score, 4)}
+            )
+            continue
+        fingerprints[fingerprint] = case.case_id
+        kept.append(case)
+    return kept, {
+        "input": len(cases),
+        "kept": len(kept),
+        "removed": len(duplicates),
+        "duplicates": duplicates,
+    }
 
 
 def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
@@ -142,7 +213,7 @@ class OpenAICompatibleClient:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0,
         }).encode("utf-8")
-        headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Gravion-Trainner/0.2.0"}
+        headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Gravion-Trainner/0.3.0"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(
@@ -174,19 +245,37 @@ class OpenAICompatibleClient:
             raise RuntimeError("Endpoint returned an unexpected chat-completions response") from exc
 
 
-def evaluate(cases: list[EvalCase], client: OpenAICompatibleClient) -> dict[str, Any]:
+def evaluate(
+    cases: list[EvalCase],
+    client: OpenAICompatibleClient,
+    baseline: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     if not cases:
         raise ValueError("At least one evaluation case is required")
+    unique_cases, dedup = dedupe_cases(cases)
     results = []
-    for case in cases:
+    records = []
+    for case in unique_cases:
         output = client.complete(case.prompt)
         scored = score_output(output, case.expected_contains)
-        results.append({"id": case.case_id, **scored, "output": output})
+        results.append({"id": case.case_id, "intent": case.intent, **scored, "output": output})
+        records.append(
+            {
+                "expected_intent": case.intent,
+                "predicted_intent": case.intent if scored["score"] >= 1.0 else "incorrect",
+                "score": scored["score"],
+            }
+        )
     average = sum(item["score"] for item in results) / len(results)
-    return {
+    accuracy = accuracy_report(records, baseline=baseline)
+    report = {
         "model": client.model,
         "case_count": len(results),
         "average_score": round(average, 4),
+        "dedup": dedup,
+        "accuracy": accuracy,
         "results": results,
         "notice": "Heuristic keyword coverage is not a complete measure of correctness, reasoning, safety or human-like understanding.",
     }
+    report["compact"] = compact_report({**accuracy, "average_score": report["average_score"], "case_count": len(results), "dedup": dedup})
+    return report

@@ -108,7 +108,8 @@ class EvaluateReportTests(unittest.TestCase):
         client = ScriptedClient({"p": "alpha"})
         report = evaluate([EvalCase("only", "p", ["alpha"])], client)
         self.assertEqual(
-            set(report), {"model", "case_count", "average_score", "results", "notice"}
+            set(report),
+            {"model", "case_count", "average_score", "dedup", "accuracy", "compact", "results", "notice"},
         )
         self.assertEqual(report["model"], "scripted-model")
         self.assertEqual(
@@ -121,7 +122,7 @@ class EvaluateReportTests(unittest.TestCase):
         client = ScriptedClient({"p": "alpha and nothing else"})
         report = evaluate([EvalCase("case-1", "p", ["alpha", "beta"])], client)
         (result,) = report["results"]
-        self.assertEqual(set(result), {"id", "score", "matched", "missing", "output"})
+        self.assertEqual(set(result), {"id", "intent", "score", "matched", "missing", "output"})
         self.assertEqual(result["id"], "case-1")
         self.assertEqual(result["matched"], ["alpha"])
         self.assertEqual(result["missing"], ["beta"])

@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/banner.svg" alt="gravion-trainner banner" width="100%"/></p>
 
-# Gravion Trainner v0.2.0
+# Gravion Trainner v0.3.0
 
 [![CI](https://github.com/gravion-ux/gravion-trainner/actions/workflows/ci.yml/badge.svg)](https://github.com/gravion-ux/gravion-trainner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -43,6 +43,7 @@ A dataset is a UTF-8 JSON Lines file (a leading byte-order mark is tolerated): o
 | `id` | Non-empty string, unique within the dataset |
 | `prompt` | Non-empty string, sent to the model as the user message |
 | `expected_contains` | Non-empty list of non-empty strings; duplicates are rejected, ignoring case |
+| `intent` | Optional non-empty string (`module`, `route`, `expected_intent` and `expected_route` are accepted aliases); defaults to `unknown` and drives per-intent accuracy reporting |
 
 Loading fails with an error naming the offending line when a line is not valid JSON, is not a JSON object, repeats an `id`, or breaks the field rules above. Size limits are also enforced: the file may be at most 5 MiB, each line at most 1 MiB, and a dataset may hold at most 10,000 cases; a file with no cases at all is an error. The bundled `data/sample.jsonl` ships three cases (TLS, DNS and HTTP 404) and is what the example report below was produced from.
 
@@ -54,68 +55,76 @@ Scoring is a deliberately simple heuristic, implemented by `score_output` in `sr
 2. A phrase counts as **matched** when it appears anywhere in the response as a substring — this is a coverage check, not a word or semantic match.
 3. The case score is `matched / total` expected phrases, rounded to four decimal places. The report lists `matched` and `missing` phrases in the dataset's original casing and order.
 
-`evaluate` runs every case in dataset order and averages the case scores into `average_score` (also rounded to four decimal places). The CLI prints the result as a percentage (`average heuristic coverage: 83.3%`) and exits with status 0 on success or 2 on any dataset, configuration or endpoint error, with the reason written to stderr instead of a traceback.
+`evaluate` first removes exact and near-duplicate cases (same intent, fingerprint or token similarity at least 0.9) so repeated examples cannot inflate the score. It then runs the kept cases in dataset order, averages their scores into `average_score`, and adds per-intent accuracy, confusion pairs, weakest-intent ranking and a short `compact` summary. The CLI prints that compact summary as one JSON line and exits with status 0 on success or 2 on any dataset, configuration or endpoint error, with the reason written to stderr instead of a traceback.
 
 ## Example report
 
-The report is a single JSON document with the model name, the case count, the average score, one entry per case (including the model's raw output) and a fixed notice about what the score does and does not mean. The example below is genuine output: it was produced by running the CLI on the bundled `data/sample.jsonl` against a local stub endpoint that returns fixed canned answers — which is why the model is named `stub-model`. The DNS case scores 0.5 because the stub's answer says "domain name" but never "IP address":
+The report is a single JSON document with the model name, dedup results, per-intent accuracy, a compact summary, one entry per kept case (including the model's raw output) and a fixed notice about what the score does and does not mean. The example below follows the current report shape for the bundled `data/sample.jsonl` against a local stub endpoint that returns fixed canned answers — which is why the model is named `stub-model`. The DNS case scores 0.5 because the stub's answer says "domain name" but never "IP address":
 
 ```json
 {
   "model": "stub-model",
   "case_count": 3,
   "average_score": 0.8333,
+  "dedup": {"input": 3, "kept": 3, "removed": 0, "duplicates": []},
+  "accuracy": {
+    "total": 3,
+    "correct": 2,
+    "accuracy": 0.6667,
+    "per_intent": {"unknown": {"support": 3, "correct": 2, "accuracy": 0.6667, "average_score": 0.8333}},
+    "weakest_intents": ["unknown"],
+    "confusion_pairs": [{"expected": "unknown", "predicted": "incorrect", "count": 1}],
+    "regressions": [],
+    "promotion_blocked": false
+  },
   "results": [
     {
       "id": "explain-tls",
+      "intent": "unknown",
       "score": 1.0,
-      "matched": [
-        "encryption",
-        "authentication"
-      ],
+      "matched": ["encryption", "authentication"],
       "missing": [],
       "output": "TLS provides encryption and authentication for a website connection."
     },
     {
       "id": "explain-dns",
+      "intent": "unknown",
       "score": 0.5,
-      "matched": [
-        "domain name"
-      ],
-      "missing": [
-        "IP address"
-      ],
+      "matched": ["domain name"],
+      "missing": ["IP address"],
       "output": "DNS translates a domain name into a numeric address that computers use."
     },
     {
       "id": "explain-http",
+      "intent": "unknown",
       "score": 1.0,
-      "matched": [
-        "not found"
-      ],
+      "matched": ["not found"],
       "missing": [],
       "output": "An HTTP 404 status code means the requested resource was not found."
     }
   ],
-  "notice": "Heuristic keyword coverage is not a complete measure of correctness, reasoning, safety or human-like understanding."
+  "notice": "Heuristic keyword coverage is not a complete measure of correctness, reasoning, safety or human-like understanding.",
+  "compact": {"accuracy": 0.6667, "average_score": 0.8333, "case_count": 3, "correct": 2, "duplicates_removed": 0, "promotion_blocked": false, "total": 3, "weakest": ["unknown"]}
 }
 ```
 
 ## Self-improvement trainer
 
-Version 0.2.0 adds an experiment-gated improvement loop for the Gravion projects — Gravion AI, Rasgulla AI, Gravion Hacker and Gravion Trainner itself:
+Version 0.3.0 adds an accuracy-focused, experiment-gated improvement loop for the Gravion projects — Gravion AI, Rasgulla AI, Gravion Hacker and Gravion Trainner itself:
 
 ```bash
 python -m gravion_trainner.cli projects
 python -m gravion_trainner.cli params --weights path/to/weights.json --output reports/params.json
 python -m gravion_trainner.cli improve --mistakes data/mistakes.jsonl --output reports/improve.json
 python -m gravion_trainner.cli dialogue --dataset data/sample.jsonl --model-a model-a --model-b model-b --output reports/dialogue.json
+python -m gravion_trainner.cli accuracy --records reports/records.jsonl --baseline reports/baseline.json --output reports/accuracy.json
 ```
 
 - `projects` lists the Gravion projects the trainer can evaluate and improve.
 - `params` counts parameters from stored JSON weights files (numeric leaves, booleans excluded) and writes a capacity plan for a target such as 30B parameters. The plan reports storage and training-memory estimates and the remaining gap. It is a plan only: target weights do not exist until they are trained and counted from stored files.
-- `improve` reads a mistake log (`prompt`, `rejected`, `corrected`, optional `route`, `score_before`, `score_after`), builds rejected-vs-corrected preference pairs, summarizes mistake numbers by route and margin, and ranks improvement methods such as seed expansion, margin retraining and route fixes. A method ships only when regression tests pass and the measured score improves (`experiment_gate`).
+- `improve` reads a mistake log (`prompt`, `rejected`, `corrected`, optional `route`, `score_before`, `score_after`), removes exact and near-duplicate mistakes, builds rejected-vs-corrected preference pairs, emits regression cases for fixed mistakes, summarizes mistake numbers by route, margin and route accuracy, and ranks improvement methods such as seed expansion, margin retraining and route fixes. A method ships only when regression tests pass, accuracy improves or holds, and no per-intent regression blocks promotion (`experiment_gate` and `promotion_gate`).
 - `dialogue` asks two models the same prompts and flags disagreements, so models effectively cross-check each other; disagreements become review candidates for the mistake log.
+- `accuracy` reads JSONL records with expected/predicted intents (or `correct`/`score`) and reports per-intent accuracy, confusion pairs, weakest intents and baseline regressions in a compact structured summary.
 
 ## What it measures
 

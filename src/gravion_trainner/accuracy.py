@@ -1,0 +1,225 @@
+from __future__ import annotations
+
+import math
+from collections import Counter, defaultdict
+from typing import Any
+
+_EXPECTED_FIELDS = ("expected_intent", "intent", "expected_route", "route", "module")
+_PREDICTED_FIELDS = ("predicted_intent", "predicted_route", "predicted", "prediction")
+
+
+def _first_text(record: dict[str, Any], fields: tuple[str, ...]) -> str | None:
+    for field in fields:
+        value = record.get(field)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _finite_score(value: Any, field: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise ValueError(f"{field} must be a finite number")
+    score = float(value)
+    if not 0 <= score <= 1:
+        raise ValueError(f"{field} must be between 0 and 1")
+    return score
+
+
+def _baseline_accuracies(baseline: Any) -> dict[str, float]:
+    if baseline is None:
+        return {}
+    if not isinstance(baseline, dict):
+        raise ValueError("baseline must be an accuracy report or an intent accuracy mapping")
+    per_intent = baseline.get("per_intent")
+    if isinstance(per_intent, dict):
+        result: dict[str, float] = {}
+        for intent, stats in per_intent.items():
+            if isinstance(stats, dict) and "accuracy" in stats:
+                result[str(intent)] = _finite_score(stats["accuracy"], f"baseline accuracy for {intent}")
+        return result
+    return {
+        str(intent): _finite_score(value, f"baseline accuracy for {intent}")
+        for intent, value in baseline.items()
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    }
+
+
+def accuracy_report(
+    records: list[dict[str, Any]],
+    baseline: dict[str, Any] | None = None,
+    tolerance: float = 0.0,
+    pass_threshold: float = 1.0,
+) -> dict[str, Any]:
+    """Measure per-intent accuracy, confusion pairs and regressions.
+
+    Records may carry ``expected_intent``/``predicted_intent`` labels, a
+    boolean ``correct`` flag, or a 0..1 ``score``. When only a score is
+    present, a record passes at ``pass_threshold``. Accuracy drops beyond
+    ``tolerance`` against ``baseline`` are reported as regressions and
+    block promotion.
+    """
+    if not records:
+        raise ValueError("At least one accuracy record is required")
+    tolerance_value = _finite_score(tolerance, "tolerance")
+    threshold = _finite_score(pass_threshold, "pass_threshold")
+
+    support: Counter[str] = Counter()
+    correct_by_intent: Counter[str] = Counter()
+    score_totals: defaultdict[str, float] = defaultdict(float)
+    score_counts: Counter[str] = Counter()
+    confusion: Counter[tuple[str, str]] = Counter()
+    correct_total = 0
+
+    for index, record in enumerate(records, start=1):
+        if not isinstance(record, dict):
+            raise ValueError(f"Record {index} must be an object")
+        expected = _first_text(record, _EXPECTED_FIELDS) or "unknown"
+        predicted = _first_text(record, _PREDICTED_FIELDS)
+        score = _finite_score(record["score"], f"Record {index} score") if "score" in record else None
+        if "correct" in record:
+            if not isinstance(record["correct"], bool):
+                raise ValueError(f"Record {index} correct must be a boolean")
+            correct = record["correct"]
+        elif predicted is not None:
+            correct = predicted == expected
+        elif score is not None:
+            correct = score >= threshold
+        else:
+            raise ValueError(f"Record {index} needs predicted_intent, correct, or score")
+        if predicted is None:
+            predicted = expected if correct else "incorrect"
+
+        support[expected] += 1
+        if correct:
+            correct_total += 1
+            correct_by_intent[expected] += 1
+        elif predicted != expected:
+            confusion[(expected, predicted)] += 1
+        if score is not None:
+            score_totals[expected] += score
+            score_counts[expected] += 1
+
+    per_intent: dict[str, dict[str, Any]] = {}
+    for intent in sorted(support):
+        stats: dict[str, Any] = {
+            "support": support[intent],
+            "correct": correct_by_intent[intent],
+            "accuracy": round(correct_by_intent[intent] / support[intent], 4),
+        }
+        if score_counts[intent]:
+            stats["average_score"] = round(score_totals[intent] / score_counts[intent], 4)
+        per_intent[intent] = stats
+
+    weakest_intents = [
+        intent
+        for intent, _ in sorted(
+            per_intent.items(),
+            key=lambda item: (item[1]["accuracy"], -item[1]["support"], item[0]),
+        )
+    ]
+    confusion_pairs = [
+        {"expected": expected, "predicted": predicted, "count": count}
+        for (expected, predicted), count in sorted(
+            confusion.items(), key=lambda item: (-item[1], item[0][0], item[0][1])
+        )
+    ]
+
+    baseline_map = _baseline_accuracies(baseline)
+    regressions = []
+    for intent, baseline_accuracy in sorted(baseline_map.items()):
+        candidate_accuracy = per_intent.get(intent, {}).get("accuracy", 0.0)
+        drop = round(float(baseline_accuracy) - float(candidate_accuracy), 4)
+        if drop > tolerance_value:
+            regressions.append(
+                {
+                    "intent": intent,
+                    "baseline_accuracy": round(float(baseline_accuracy), 4),
+                    "candidate_accuracy": round(float(candidate_accuracy), 4),
+                    "drop": drop,
+                }
+            )
+
+    accuracy = round(correct_total / len(records), 4)
+    return {
+        "total": len(records),
+        "correct": correct_total,
+        "accuracy": accuracy,
+        "per_intent": per_intent,
+        "weakest_intents": weakest_intents,
+        "confusion_pairs": confusion_pairs,
+        "regressions": regressions,
+        "promotion_blocked": bool(regressions),
+    }
+
+
+def promotion_gate(
+    baseline_report: dict[str, Any],
+    candidate_report: dict[str, Any],
+    tests_passed: bool,
+    tolerance: float = 0.0,
+) -> dict[str, Any]:
+    """Accept a candidate only when tests pass and accuracy holds or improves."""
+    if not isinstance(tests_passed, bool):
+        raise ValueError("tests_passed must be a boolean")
+    tolerance_value = _finite_score(tolerance, "tolerance")
+    baseline_accuracy = _finite_score(baseline_report.get("accuracy"), "baseline accuracy")
+    candidate_accuracy = _finite_score(candidate_report.get("accuracy"), "candidate accuracy")
+    regressions = candidate_report.get("regressions")
+    if regressions is None:
+        regressions = []
+        candidate_map = _baseline_accuracies(candidate_report)
+        for intent, baseline_value in sorted(_baseline_accuracies(baseline_report).items()):
+            candidate_value = candidate_map.get(intent, 0.0)
+            drop = round(baseline_value - candidate_value, 4)
+            if drop > tolerance_value:
+                regressions.append(
+                    {
+                        "intent": intent,
+                        "baseline_accuracy": round(baseline_value, 4),
+                        "candidate_accuracy": round(candidate_value, 4),
+                        "drop": drop,
+                    }
+                )
+    delta = round(candidate_accuracy - baseline_accuracy, 4)
+    accepted = tests_passed and delta >= -tolerance_value and not regressions
+    if not tests_passed:
+        reason = "Rejected: regression tests did not pass."
+    elif regressions:
+        reason = "Rejected: per-intent accuracy regressed."
+    elif delta < -tolerance_value:
+        reason = "Rejected: overall accuracy dropped."
+    elif delta > 0:
+        reason = "Accepted: tests passed and accuracy improved."
+    else:
+        reason = "Accepted: tests passed and accuracy held."
+    return {
+        "accepted": accepted,
+        "baseline_accuracy": round(baseline_accuracy, 4),
+        "candidate_accuracy": round(candidate_accuracy, 4),
+        "delta": delta,
+        "tests_passed": tests_passed,
+        "regressions": regressions,
+        "reason": reason,
+    }
+
+
+def compact_report(report: dict[str, Any]) -> dict[str, Any]:
+    """Return a short structured progress summary for token-efficient logs."""
+    compact: dict[str, Any] = {}
+    for key in ("accuracy", "average_score", "case_count", "total", "correct", "promotion_blocked"):
+        if key in report:
+            compact[key] = report[key]
+    weakest = report.get("weakest_intents") or report.get("weakest_route")
+    if weakest:
+        compact["weakest"] = weakest[:3] if isinstance(weakest, list) else weakest
+    if report.get("confusion_pairs"):
+        compact["top_confusions"] = report["confusion_pairs"][:3]
+    if report.get("regressions"):
+        compact["regressions"] = report["regressions"][:3]
+    dedup = report.get("dedup")
+    if isinstance(dedup, dict):
+        compact["duplicates_removed"] = dedup.get("removed", 0)
+    gate = report.get("gate")
+    if isinstance(gate, dict) and "accepted" in gate:
+        compact["gate_accepted"] = gate["accepted"]
+    return compact

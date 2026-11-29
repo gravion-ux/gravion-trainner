@@ -1,0 +1,199 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
+
+import gravion_trainner
+from gravion_trainner import cli
+from gravion_trainner.accuracy import accuracy_report, compact_report, promotion_gate
+from gravion_trainner.evaluator import EvalCase, dedupe_cases, evaluate, load_dataset
+from gravion_trainner.improvement import (
+    build_preference_pairs,
+    check_mistake_regressions,
+    dedupe_mistakes,
+    experiment_gate,
+    mistake_regression_cases,
+    summarize_mistakes,
+)
+
+
+class AccuracyReportTests(unittest.TestCase):
+    def test_per_intent_accuracy_confusions_and_weakest_ranking(self):
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat", "predicted_intent": "chat"},
+                {"expected_intent": "chat", "predicted_intent": "support"},
+                {"expected_intent": "support", "predicted_intent": "support"},
+                {"expected_intent": "support", "predicted_intent": "chat"},
+                {"expected_intent": "support", "predicted_intent": "chat"},
+            ]
+        )
+        self.assertEqual(report["accuracy"], 0.4)
+        self.assertEqual(report["per_intent"]["chat"]["accuracy"], 0.5)
+        self.assertEqual(report["per_intent"]["support"]["accuracy"], 0.3333)
+        self.assertEqual(report["weakest_intents"][0], "support")
+        self.assertEqual(
+            report["confusion_pairs"][0],
+            {"expected": "support", "predicted": "chat", "count": 2},
+        )
+
+    def test_regressions_block_promotion(self):
+        baseline = accuracy_report(
+            [
+                {"expected_intent": "chat", "predicted_intent": "chat"},
+                {"expected_intent": "support", "predicted_intent": "support"},
+            ]
+        )
+        candidate = accuracy_report(
+            [
+                {"expected_intent": "chat", "predicted_intent": "chat"},
+                {"expected_intent": "support", "predicted_intent": "chat"},
+            ],
+            baseline=baseline,
+        )
+        self.assertTrue(candidate["promotion_blocked"])
+        self.assertEqual(candidate["regressions"][0]["intent"], "support")
+        gate = promotion_gate(baseline, candidate, True)
+        self.assertFalse(gate["accepted"])
+
+    def test_promotion_gate_accepts_hold_when_tests_pass(self):
+        baseline = accuracy_report([{"expected_intent": "chat", "predicted_intent": "chat"}])
+        candidate = accuracy_report([{"expected_intent": "chat", "predicted_intent": "chat"}], baseline=baseline)
+        self.assertTrue(promotion_gate(baseline, candidate, True)["accepted"])
+        self.assertFalse(promotion_gate(baseline, candidate, False)["accepted"])
+
+    def test_compact_report_is_short_and_structured(self):
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat", "predicted_intent": "support"},
+                {"expected_intent": "support", "predicted_intent": "support"},
+            ]
+        )
+        compact = compact_report({**report, "dedup": {"removed": 2}})
+        self.assertEqual(compact["accuracy"], 0.5)
+        self.assertEqual(compact["duplicates_removed"], 2)
+        self.assertNotIn("results", compact)
+
+
+class DedupTests(unittest.TestCase):
+    def test_dedupe_cases_removes_exact_and_near_duplicates(self):
+        cases = [
+            EvalCase("a", "Explain TLS encryption", ["encryption"], "chat"),
+            EvalCase("b", "Explain TLS encryption", ["encryption"], "chat"),
+            EvalCase("c", "Explain TLS encryption please", ["encryption"], "chat"),
+            EvalCase("d", "Reset password", ["reset"], "support"),
+        ]
+        kept, report = dedupe_cases(cases, near_threshold=0.6)
+        self.assertEqual([case.case_id for case in kept], ["a", "d"])
+        self.assertEqual(report["removed"], 2)
+        self.assertEqual(report["duplicates"][0]["kind"], "exact")
+
+    def test_load_dataset_reads_intent_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "d.jsonl"
+            path.write_text(
+                json.dumps(
+                    {
+                        "id": "x",
+                        "prompt": "p",
+                        "expected_contains": ["ok"],
+                        "expected_intent": "support",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(load_dataset(path)[0].intent, "support")
+
+    def test_evaluate_dedupes_and_reports_accuracy(self):
+        class Client:
+            model = "fake"
+
+            def complete(self, prompt):
+                return "encryption authentication"
+
+        cases = [
+            EvalCase("a", "Explain TLS", ["encryption", "authentication"], "chat"),
+            EvalCase("b", "Explain TLS", ["encryption", "authentication"], "chat"),
+        ]
+        report = evaluate(cases, Client())
+        self.assertEqual(report["case_count"], 1)
+        self.assertEqual(report["dedup"]["removed"], 1)
+        self.assertEqual(report["accuracy"]["accuracy"], 1.0)
+        self.assertEqual(report["compact"]["duplicates_removed"], 1)
+
+    def test_dedupe_mistakes_and_preference_pairs(self):
+        mistakes = [
+            {"prompt": "Explain TLS", "rejected": "bad", "corrected": "encryption authentication", "route": "chat"},
+            {"prompt": "Explain TLS", "rejected": "bad", "corrected": "encryption authentication", "route": "chat"},
+            {"prompt": "Reset password", "rejected": "bad", "corrected": "reset link", "route": "support"},
+        ]
+        kept, report = dedupe_mistakes(mistakes)
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(report["removed"], 1)
+        self.assertEqual(len(build_preference_pairs(mistakes)), 2)
+        self.assertEqual(summarize_mistakes(mistakes)["duplicates_removed"], 1)
+
+
+class MistakeRegressionTests(unittest.TestCase):
+    def test_regression_cases_and_check(self):
+        mistakes = [
+            {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "corrected": "TLS provides encryption and authentication",
+                "route": "chat",
+            }
+        ]
+        cases = mistake_regression_cases(mistakes)
+        self.assertEqual(cases[0].intent, "chat")
+        self.assertIn("encryption", [term.casefold() for term in cases[0].expected_contains])
+        good = check_mistake_regressions(mistakes, lambda prompt: "TLS provides encryption and authentication")
+        bad = check_mistake_regressions(mistakes, lambda prompt: "TLS is a file format")
+        self.assertEqual(good["accuracy"], 1.0)
+        self.assertEqual(bad["accuracy"], 0.0)
+
+    def test_experiment_gate_accepts_accuracy_hold(self):
+        self.assertTrue(experiment_gate(0.75, 0.75, True)["accepted"])
+        self.assertFalse(experiment_gate(0.75, 0.74, True)["accepted"])
+
+
+class AccuracyCliTests(unittest.TestCase):
+    def test_cli_accuracy_writes_compact_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = root / "records.jsonl"
+            records.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"expected_intent": "chat", "predicted_intent": "chat"}),
+                        json.dumps({"expected_intent": "support", "predicted_intent": "chat"}),
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            output = root / "accuracy.json"
+            self.assertEqual(cli.main(["accuracy", "--records", str(records), "--output", str(output)]), 0)
+            payload = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(payload["accuracy"], 0.5)
+            self.assertEqual(payload["compact"]["weakest"], ["support", "chat"])
+
+    def test_public_api_exports_accuracy_tools(self):
+        for name in (
+            "accuracy_report",
+            "promotion_gate",
+            "compact_report",
+            "dedupe_cases",
+            "dedupe_mistakes",
+            "mistake_regression_cases",
+            "check_mistake_regressions",
+        ):
+            self.assertIn(name, gravion_trainner.__all__)
+            self.assertTrue(hasattr(gravion_trainner, name))
+
+
+if __name__ == "__main__":
+    unittest.main()
