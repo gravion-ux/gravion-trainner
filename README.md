@@ -126,6 +126,40 @@ python -m gravion_trainner.cli accuracy --records reports/records.jsonl --baseli
 - `dialogue` asks two models the same prompts and flags disagreements, so models effectively cross-check each other; disagreements become review candidates for the mistake log.
 - `accuracy` reads JSONL records with expected/predicted intents (or `correct`/`score`) and reports per-intent accuracy, confusion pairs, weakest intents and baseline regressions in a compact structured summary.
 
+## Local model store
+
+This version also adds a local model store, a benchmark that measures a locally served model, and a ranked list of the next improvement methods taken from the measured numbers.
+
+The store lives **outside** this repository — by default `~/.gravion/models`, or wherever `GRAVION_MODEL_STORE` points. Each slot is one directory that holds the weight files and a `manifest.json` describing them. Weights, manifests and their provenance notice are never committed.
+
+```bash
+# register a directory of weights as a slot
+python -m gravion_trainner.cli models --action register \
+  --slot primary --weights-dir /path/to/weights \
+  --parameter-count 30000000000 --quantization Q4_K_M \
+  --server serve --server --model --server {model} \
+  --attribution /path/to/NOTICE.txt
+
+# what is installed, is it intact, and can this machine host it
+python -m gravion_trainner.cli models --action list --output reports/models.json
+python -m gravion_trainner.cli models --action verify --slot primary --output reports/verify.json
+python -m gravion_trainner.cli models --action capacity --slot primary --output reports/capacity.json
+
+# benchmark an installed slot, rank the next methods, and gate a candidate
+python -m gravion_trainner.cli benchmark --dataset data/sample.jsonl \
+  --slot primary --store ~/.gravion/models --output reports/benchmark.json
+python -m gravion_trainner.cli benchmark --dataset data/sample.jsonl \
+  --slot candidate --baseline reports/benchmark.json --min-gain 0.05 \
+  --output reports/candidate.json
+```
+
+- `register` reads the size and SHA-256 of every weight file and writes the manifest. It never loads a model into memory, so registering a 30-billion-parameter model costs a hash pass rather than 30 billion parameters of RAM. When a `--store` is named the weights must already sit inside it unless `--copy` is given, so a large model is never duplicated by accident.
+- `verify` re-reads the bytes and reports `verified`, `missing` or `mismatch` per file. It is exact, and on a very large model it is slow — that is the cost of proving the weights are intact.
+- `capacity` compares the weight bytes against this machine's own memory and graphics-memory readings and returns a verdict: `fits_graphics_memory`, `fits_memory`, `fits_memory_now`, `too_large_for_this_machine` or `missing`. A model that does not fit is reported as such; it is never forced.
+- `benchmark` runs a dataset against an installed slot (starting the server the manifest names), records the coverage score plus latency p50/p95 and the failure count, then proposes the next improvement methods in a deterministic ranking. With `--baseline`, the candidate is accepted only when its measured score improves by at least `--min-gain`; the gate is recorded in the report.
+
+The manifest, the store layout and the attribution notice are described in [docs/MODEL-STORE.md](docs/MODEL-STORE.md). The [Weights workflow](.github/workflows/weights.yml) installs and verifies a configured weight bundle on a GitHub runner, so the weights never have to sit on a laptop.
+
 ## What it measures
 
 This starter checks whether each model response includes expected phrases and reports heuristic keyword coverage. This is useful as a smoke test, not a general intelligence/reasoning score. Add rubric-based graders, factuality checks, human review, safety suites and fixed holdout datasets before using the result to promote a model.

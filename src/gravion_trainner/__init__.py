@@ -21,8 +21,21 @@ Public API
 ``mistake_regression_cases``  regression cases built from fixed mistakes
 ``check_mistake_regressions`` verify fixed mistakes stay fixed
 ``compact_report``            short structured progress summary
+``benchmark_cases``           run a dataset against a model and record the numbers
+``summarize_results``         the weakest cases of a benchmark run
+``propose_methods_from_results`` rank the next methods from a benchmark run
+``discover_slots``            the local model slots installed in the model store
+``verify_slot``               check that the weight files of a slot are intact
+``capacity_report``           what a slot needs and what this machine has
+``LocalModelClient``          talk to a locally served model
 """
 from .accuracy import accuracy_report, compact_report, promotion_gate
+from .benchmark import (
+    benchmark_cases,
+    gate_against_baseline,
+    propose_methods_from_results,
+    summarize_results,
+)
 from .evaluator import (
     EvalCase,
     OpenAICompatibleClient,
@@ -44,6 +57,14 @@ from .improvement import (
     propose_methods,
     summarize_mistakes,
 )
+from .model_store import (
+    LocalModelClient,
+    ModelServer,
+    capacity_report,
+    discover_slots,
+    host_resources,
+    verify_slot,
+)
 from .parameters import (
     capacity_plan,
     count_catalog_parameters,
@@ -54,11 +75,15 @@ from .projects import project_registry
 
 __all__ = [
     "EvalCase",
+    "LocalModelClient",
+    "ModelServer",
     "OpenAICompatibleClient",
     "__version__",
     "accuracy_report",
+    "benchmark_cases",
     "build_preference_pairs",
     "capacity_plan",
+    "capacity_report",
     "case_fingerprint",
     "check_mistake_regressions",
     "compact_report",
@@ -68,8 +93,11 @@ __all__ = [
     "dedupe_cases",
     "dedupe_mistakes",
     "dialogue_cross_check",
+    "discover_slots",
     "evaluate",
     "experiment_gate",
+    "gate_against_baseline",
+    "host_resources",
     "load_dataset",
     "load_mistakes",
     "mistake_fingerprint",
@@ -77,8 +105,11 @@ __all__ = [
     "project_registry",
     "promotion_gate",
     "propose_methods",
+    "propose_methods_from_results",
     "score_output",
     "summarize_mistakes",
+    "summarize_results",
+    "verify_slot",
 ]
 
 __version__ = "0.3.0"
