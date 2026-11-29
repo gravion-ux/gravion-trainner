@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/banner.svg" alt="gravion-trainner banner" width="100%"/></p>
 
-# Gravion Trainner v0.1.0
+# Gravion Trainner v0.2.0
 
 [![CI](https://github.com/gravion-ux/gravion-trainner/actions/workflows/ci.yml/badge.svg)](https://github.com/gravion-ux/gravion-trainner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -100,6 +100,22 @@ The report is a single JSON document with the model name, the case count, the av
   "notice": "Heuristic keyword coverage is not a complete measure of correctness, reasoning, safety or human-like understanding."
 }
 ```
+
+## Self-improvement trainer
+
+Version 0.2.0 adds an experiment-gated improvement loop for the Gravion projects — Gravion AI, Rasgulla AI, Gravion Hacker and Gravion Trainner itself:
+
+```bash
+python -m gravion_trainner.cli projects
+python -m gravion_trainner.cli params --weights path/to/weights.json --output reports/params.json
+python -m gravion_trainner.cli improve --mistakes data/mistakes.jsonl --output reports/improve.json
+python -m gravion_trainner.cli dialogue --dataset data/sample.jsonl --model-a model-a --model-b model-b --output reports/dialogue.json
+```
+
+- `projects` lists the Gravion projects the trainer can evaluate and improve.
+- `params` counts parameters from stored JSON weights files (numeric leaves, booleans excluded) and writes a capacity plan for a target such as 30B parameters. The plan reports storage and training-memory estimates and the remaining gap. It is a plan only: target weights do not exist until they are trained and counted from stored files.
+- `improve` reads a mistake log (`prompt`, `rejected`, `corrected`, optional `route`, `score_before`, `score_after`), builds rejected-vs-corrected preference pairs, summarizes mistake numbers by route and margin, and ranks improvement methods such as seed expansion, margin retraining and route fixes. A method ships only when regression tests pass and the measured score improves (`experiment_gate`).
+- `dialogue` asks two models the same prompts and flags disagreements, so models effectively cross-check each other; disagreements become review candidates for the mistake log.
 
 ## What it measures
 

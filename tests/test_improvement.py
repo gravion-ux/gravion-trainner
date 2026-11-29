@@ -1,0 +1,197 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import gravion_trainner
+from gravion_trainner import cli
+from gravion_trainner.evaluator import EvalCase
+from gravion_trainner.improvement import (
+    build_preference_pairs,
+    dialogue_cross_check,
+    experiment_gate,
+    load_mistakes,
+    propose_methods,
+    summarize_mistakes,
+)
+from gravion_trainner.parameters import (
+    capacity_plan,
+    count_catalog_parameters,
+    count_numeric_leaves,
+    count_parameters_in_paths,
+)
+from gravion_trainner.projects import project_registry
+
+
+MISTAKES = [
+    {
+        "prompt": "Explain TLS",
+        "rejected": "TLS is a file format",
+        "corrected": "TLS provides encryption and authentication",
+        "route": "chat",
+        "score_before": 0.0,
+        "score_after": 1.0,
+    },
+    {
+        "prompt": "Reset my password",
+        "rejected": "Your order is cancelled",
+        "corrected": "Use the password reset link",
+        "route": "support",
+        "score_before": 0.25,
+        "score_after": 0.75,
+    },
+    {
+        "prompt": "What is TLS used for?",
+        "rejected": "TLS stores passwords",
+        "corrected": "TLS secures connections with encryption",
+        "route": "chat",
+        "score_before": 0.0,
+        "score_after": 0.5,
+    },
+]
+
+
+class ProjectRegistryTests(unittest.TestCase):
+    def test_registry_includes_all_gravion_projects(self):
+        names = [project["name"] for project in project_registry()]
+        self.assertEqual(
+            names,
+            ["gravion-ai", "rasgulla-ai", "gravion-hacker", "gravion-trainner"],
+        )
+
+
+class ParameterTests(unittest.TestCase):
+    def test_count_numeric_leaves_excludes_booleans(self):
+        self.assertEqual(count_numeric_leaves({"a": [1, 2.5, True], "b": {"c": 3}}), 3)
+
+    def test_count_parameters_in_paths_reports_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.json"
+            weights.write_text(json.dumps({"w": [[1, 2], [3]]}), encoding="utf-8")
+            result = count_parameters_in_paths([weights, Path(tmp) / "missing.json"])
+        self.assertEqual(result["current_parameters"], 3)
+        self.assertEqual(len(result["missing"]), 1)
+
+    def test_count_catalog_parameters_sums_parameter_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"name": "a", "parameter_count": 100},
+                            {"name": "b", "parameter_count": 250},
+                            {"name": "c"},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["catalog_parameters"], 350)
+        self.assertEqual(result["models_counted"], 2)
+
+    def test_capacity_plan_is_honest_about_target(self):
+        plan = capacity_plan(30_000_000_000, current_parameters=12_709_042)
+        self.assertFalse(plan["target_reached"])
+        self.assertEqual(plan["gap_parameters"], 30_000_000_000 - 12_709_042)
+        self.assertEqual(plan["storage_gb"]["fp16"], 60.0)
+        self.assertEqual(plan["storage_gb"]["int4"], 15.0)
+        self.assertIn("do not exist", plan["notice"])
+
+    def test_capacity_plan_rejects_bad_target(self):
+        with self.assertRaises(ValueError):
+            capacity_plan(0)
+
+
+class ImprovementTests(unittest.TestCase):
+    def test_load_mistakes_and_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(
+                "\n".join(json.dumps(item) for item in MISTAKES), encoding="utf-8"
+            )
+            mistakes = load_mistakes(path)
+        summary = summarize_mistakes(mistakes)
+        self.assertEqual(summary["total"], 3)
+        self.assertEqual(summary["weakest_route"], "chat")
+        self.assertEqual(summary["by_route"], {"chat": 2, "support": 1})
+        self.assertEqual(len(build_preference_pairs(mistakes)), 3)
+
+    def test_load_mistakes_rejects_bad_score(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            bad = dict(MISTAKES[0], score_before=2)
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_mistakes(path)
+
+    def test_propose_methods_ranks_seed_expansion_first(self):
+        methods = propose_methods(summarize_mistakes(MISTAKES))
+        self.assertEqual(methods[0]["method"], "seed_expansion")
+        self.assertEqual(methods[0]["target"], "chat")
+
+    def test_experiment_gate_requires_tests_and_gain(self):
+        self.assertTrue(experiment_gate(0.5, 0.75, True)["accepted"])
+        self.assertFalse(experiment_gate(0.5, 0.75, False)["accepted"])
+        self.assertFalse(experiment_gate(0.75, 0.5, True)["accepted"])
+
+
+class DialogueTests(unittest.TestCase):
+    def test_dialogue_cross_check_flags_disagreement(self):
+        cases = [EvalCase("tls", "Explain TLS", ["encryption", "authentication"])]
+        report = dialogue_cross_check(
+            cases,
+            {
+                "model-a": lambda prompt: "TLS provides encryption and authentication.",
+                "model-b": lambda prompt: "TLS is a file format.",
+            },
+        )
+        self.assertEqual(report["disagreements"], ["tls"])
+        self.assertEqual(report["results"][0]["spread"], 1.0)
+
+
+class CliTests(unittest.TestCase):
+    def test_cli_params_and_improve_write_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            weights = root / "weights.json"
+            weights.write_text(json.dumps({"w": [1, 2, 3, 4]}), encoding="utf-8")
+            params_out = root / "params.json"
+            self.assertEqual(
+                cli.main(["params", "--weights", str(weights), "--output", str(params_out)]),
+                0,
+            )
+            params = json.loads(params_out.read_text(encoding="utf-8"))
+            self.assertEqual(params["counts"]["current_parameters"], 4)
+            self.assertEqual(params["capacity_plan"]["target_parameters"], 30_000_000_000)
+
+            mistakes = root / "mistakes.jsonl"
+            mistakes.write_text(
+                "\n".join(json.dumps(item) for item in MISTAKES), encoding="utf-8"
+            )
+            improve_out = root / "improve.json"
+            self.assertEqual(
+                cli.main(["improve", "--mistakes", str(mistakes), "--output", str(improve_out)]),
+                0,
+            )
+            improve = json.loads(improve_out.read_text(encoding="utf-8"))
+            self.assertEqual(improve["summary"]["weakest_route"], "chat")
+            self.assertTrue(improve["methods"])
+
+    def test_public_api_exports_new_functions(self):
+        for name in (
+            "project_registry",
+            "capacity_plan",
+            "count_parameters_in_paths",
+            "load_mistakes",
+            "summarize_mistakes",
+            "propose_methods",
+            "experiment_gate",
+            "dialogue_cross_check",
+        ):
+            self.assertIn(name, gravion_trainner.__all__)
+
+
+if __name__ == "__main__":
+    unittest.main()
