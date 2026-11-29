@@ -65,6 +65,23 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertTrue(promotion_gate(baseline, candidate, True)["accepted"])
         self.assertFalse(promotion_gate(baseline, candidate, False)["accepted"])
 
+    def test_accuracy_report_rejects_contradictory_correct_flag(self):
+        # A record claiming correct=True while its predicted
+        # label differs from the expected label would silently
+        # inflate accuracy and hide the confusion pair.
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "support", "correct": True}]
+            )
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat", "correct": False}]
+            )
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat", "correct": True}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compact_report_is_short_and_structured(self):
         report = accuracy_report(
             [

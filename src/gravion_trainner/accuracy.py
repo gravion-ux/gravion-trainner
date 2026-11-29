@@ -80,6 +80,10 @@ def accuracy_report(
             if not isinstance(record["correct"], bool):
                 raise ValueError(f"Record {index} correct must be a boolean")
             correct = record["correct"]
+            if predicted is not None and correct != (predicted == expected):
+                raise ValueError(
+                    f"Record {index} correct flag contradicts its predicted label"
+                )
         elif predicted is not None:
             correct = predicted == expected
         elif score is not None:

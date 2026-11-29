@@ -79,6 +79,14 @@ class ParameterTests(unittest.TestCase):
     def test_count_numeric_leaves_excludes_booleans(self):
         self.assertEqual(count_numeric_leaves({"a": [1, 2.5, True], "b": {"c": 3}}), 3)
 
+    def test_count_numeric_leaves_rejects_non_finite_values(self):
+        # A NaN or Infinity leaf is not a stored parameter;
+        # counting it would inflate a verified total.
+        with self.assertRaises(ValueError):
+            count_numeric_leaves({"a": [1.0, float("nan")]})
+        with self.assertRaises(ValueError):
+            count_numeric_leaves([float("inf")])
+
     def test_count_parameters_in_paths_reports_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.json"

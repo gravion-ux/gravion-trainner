@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import math
 import struct
 import zipfile
 from pathlib import Path
@@ -12,9 +13,15 @@ _MILESTONES = (100_000_000, 1_000_000_000, 7_000_000_000, 30_000_000_000)
 
 
 def count_numeric_leaves(value: Any) -> int:
-    """Count numeric leaves in decoded JSON data, excluding booleans."""
+    """Count numeric leaves in decoded JSON data, excluding booleans.
+
+    Non-finite floats (NaN, Infinity) are not stored parameters:
+    they fail loudly instead of inflating a verified count.
+    """
     if isinstance(value, bool):
         return 0
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("Weights data contains a non-finite numeric value")
     if isinstance(value, (int, float)):
         return 1
     if isinstance(value, list):
