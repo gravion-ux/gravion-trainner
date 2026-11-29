@@ -272,6 +272,35 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 count_catalog_parameters(catalog)
 
+    def test_count_parameters_in_paths_rejects_unsupported_type_by_name(self):
+        # A binary weights file is not corrupt JSON: the error
+        # must name the unsupported type, not a JSON failure.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.bin"
+            weights.write_bytes(b"\x00\x01\x02")
+            with self.assertRaisesRegex(ValueError, "Unsupported weights file type"):
+                count_parameters_in_paths([weights])
+
+    def test_count_catalog_parameters_names_counted_entries_missing_id(self):
+        # A counted entry with no usable id cannot be deduped,
+        # so the gap is named instead of hidden in the total.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-core", "parameter_count": 100},
+                            {"parameter_count": 50},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["catalog_parameters"], 150)
+        self.assertEqual(result["models_missing_id"], ["<unnamed>"])
+
     def test_capacity_plan_is_honest_about_target(self):
         plan = capacity_plan(30_000_000_000, current_parameters=12_709_042)
         self.assertFalse(plan["target_reached"])

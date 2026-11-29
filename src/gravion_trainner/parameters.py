@@ -173,8 +173,13 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
                 per_file[str(path)] = _count_npy_array(path.read_bytes(), path.name)
             except OSError as exc:
                 raise ValueError(f"Cannot read weights file: {exc}") from exc
-        else:
+        elif suffix in ("", ".json"):
             per_file[str(path)] = count_parameters_in_json_file(path)
+        else:
+            # An unsupported weights format must fail by name,
+            # not as a misleading JSON parse error: a binary
+            # weights file is not a JSON file that is corrupt.
+            raise ValueError(f"Unsupported weights file type: {path}")
     return {
         "current_parameters": sum(per_file.values()),
         "per_file": per_file,
@@ -208,6 +213,7 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     counted = 0
     seen_ids: set[str] = set()
     missing_count: list[str] = []
+    missing_id: list[str] = []
     for model in models:
         if not isinstance(model, dict) or "parameter_count" not in model:
             # A model without a recorded count understates the
@@ -226,6 +232,11 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             if model_id in seen_ids:
                 raise ValueError(f"Catalog lists model id twice: {model_id}")
             seen_ids.add(model_id)
+        else:
+            # A counted entry with no usable id cannot be
+            # deduped, so a duplicated unnamed entry could
+            # inflate the total invisibly: name the gap.
+            missing_id.append("<unnamed>")
         value = model["parameter_count"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError("Catalog parameter_count values must be non-negative integers")
@@ -235,6 +246,7 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         "catalog_parameters": total,
         "models_counted": counted,
         "models_missing_count": missing_count,
+        "models_missing_id": missing_id,
         "counting_rule": "Sum of parameter_count values recorded in the catalog.",
     }
 
