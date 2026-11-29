@@ -89,15 +89,24 @@ def case_fingerprint(case: EvalCase) -> str:
     """Return a stable fingerprint for exact duplicate detection."""
     payload = {
         "intent": case.intent.strip().casefold(),
-        "prompt": " ".join(sorted(_tokens(case.prompt))),
+        # Keep token order: word order carries meaning, so
+        # "dog bites man" and "man bites dog" are not duplicates.
+        "prompt": " ".join(re.findall(r"[a-z0-9]+", case.prompt.casefold())),
         "expected": sorted({item.strip().casefold() for item in case.expected_contains}),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _similarity(left: EvalCase, right: EvalCase) -> float:
-    left_tokens = _tokens(left.prompt) | {item.casefold() for item in left.expected_contains}
-    right_tokens = _tokens(right.prompt) | {item.casefold() for item in right.expected_contains}
+    # Tokenize expected phrases into words as well, so a multi-word
+    # expectation contributes its terms instead of one unmatched
+    # whole-phrase token.
+    left_tokens = _tokens(left.prompt) | set().union(
+        *(_tokens(item) for item in left.expected_contains)
+    ) if left.expected_contains else _tokens(left.prompt)
+    right_tokens = _tokens(right.prompt) | set().union(
+        *(_tokens(item) for item in right.expected_contains)
+    ) if right.expected_contains else _tokens(right.prompt)
     if not left_tokens or not right_tokens:
         return 0.0
     return len(left_tokens & right_tokens) / len(left_tokens | right_tokens)

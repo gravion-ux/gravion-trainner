@@ -129,6 +129,26 @@ class DedupTests(unittest.TestCase):
         self.assertEqual(report["removed"], 2)
         self.assertEqual(report["duplicates"][0]["kind"], "exact")
 
+    def test_dedupe_cases_keeps_word_order_and_phrase_terms_distinct(self):
+        # Word order carries meaning: reversed prompts are not
+        # exact duplicates, and multi-word expectations match
+        # by their terms for near-duplicate detection.
+        cases = [
+            EvalCase("a", "dog bites man", ["bites"], "chat"),
+            EvalCase("b", "man bites dog", ["bites"], "chat"),
+            EvalCase("c", "how many days in a year", ["365 days"], "chat"),
+            EvalCase("d", "how many days in a year please", ["365 days"], "chat"),
+        ]
+        kept, report = dedupe_cases(cases, near_threshold=0.8)
+        kept_ids = [case.case_id for case in kept]
+        # Reversed word order is a near duplicate (same token
+        # set), never an exact one; the phrase-terms pair is
+        # likewise caught as near.
+        self.assertEqual(kept_ids, ["a", "c"])
+        self.assertEqual(
+            [dup["kind"] for dup in report["duplicates"]], ["near", "near"]
+        )
+
     def test_load_dataset_reads_intent_aliases(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "d.jsonl"
