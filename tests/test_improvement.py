@@ -127,6 +127,18 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(result["current_parameters"], 3)
         self.assertEqual(len(result["per_file"]), 1)
 
+    def test_count_parameters_in_paths_dedupes_missing_and_counts_npy(self):
+        # A missing path listed twice is reported once, and
+        # a standalone .npy weights file counts by its stored
+        # numeric elements like an .npz entry.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npy"
+            weights.write_bytes(_npy_bytes("<f4", (3, 2)))
+            missing = Path(tmp) / "missing.json"
+            result = count_parameters_in_paths([weights, missing, missing])
+        self.assertEqual(result["current_parameters"], 6)
+        self.assertEqual(result["missing"], [str(missing)])
+
     def test_count_catalog_parameters_sums_parameter_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
             catalog = Path(tmp) / "models.json"
@@ -145,6 +157,25 @@ class ParameterTests(unittest.TestCase):
             result = count_catalog_parameters(catalog)
         self.assertEqual(result["catalog_parameters"], 350)
         self.assertEqual(result["models_counted"], 2)
+
+    def test_count_catalog_parameters_rejects_duplicate_model_id(self):
+        # The same model listed twice would double-count its
+        # parameters; the catalog total must refuse it.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-core", "parameter_count": 100},
+                            {"id": "gravion-core", "parameter_count": 100},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                count_catalog_parameters(catalog)
 
     def test_capacity_plan_is_honest_about_target(self):
         plan = capacity_plan(30_000_000_000, current_parameters=12_709_042)

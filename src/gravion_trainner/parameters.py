@@ -125,17 +125,30 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
     per_file: dict[str, int] = {}
     missing: list[str] = []
     seen: set[Path] = set()
+    seen_missing: set[str] = set()
     for raw_path in paths:
         path = Path(raw_path)
         if not path.is_file():
-            missing.append(str(path))
+            # A missing file listed twice is one missing
+            # file, not two: report each missing path once.
+            if str(path) not in seen_missing:
+                seen_missing.add(str(path))
+                missing.append(str(path))
             continue
         resolved = path.resolve()
         if resolved in seen:
             continue
         seen.add(resolved)
-        if path.suffix.lower() == ".npz":
+        suffix = path.suffix.lower()
+        if suffix == ".npz":
             per_file[str(path)] = count_parameters_in_npz_file(path)
+        elif suffix == ".npy":
+            # A standalone .npy weights file counts like an
+            # .npz entry, by its stored numeric elements.
+            try:
+                per_file[str(path)] = _count_npy_array(path.read_bytes(), path.name)
+            except OSError as exc:
+                raise ValueError(f"Cannot read weights file: {exc}") from exc
         else:
             per_file[str(path)] = count_parameters_in_json_file(path)
     return {
@@ -144,8 +157,8 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
         "missing": missing,
         "counting_rule": (
             "Numeric leaves in stored JSON weights files (excluding booleans) "
-            "plus numeric array elements in stored .npz weights files; "
-            "each file counted once."
+            "plus numeric array elements in stored .npz and .npy weights "
+            "files; each file counted once."
         ),
     }
 
@@ -169,9 +182,18 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         raise ValueError("Catalog must contain a list of models")
     total = 0
     counted = 0
+    seen_ids: set[str] = set()
     for model in models:
         if not isinstance(model, dict) or "parameter_count" not in model:
             continue
+        # The same model listed twice must not inflate the
+        # catalog total: a duplicated id is a catalog error,
+        # not two models' worth of parameters.
+        model_id = model.get("id")
+        if isinstance(model_id, str) and model_id:
+            if model_id in seen_ids:
+                raise ValueError(f"Catalog lists model id twice: {model_id}")
+            seen_ids.add(model_id)
         value = model["parameter_count"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError("Catalog parameter_count values must be non-negative integers")
