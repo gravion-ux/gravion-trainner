@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import ast
 import json
+import struct
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -33,21 +36,103 @@ def count_parameters_in_json_file(path: str | Path) -> int:
     return count_numeric_leaves(decoded)
 
 
+_NUMERIC_NPY_KINDS = frozenset("fiuc")
+
+
+def _count_npy_array(data: bytes, name: str) -> int:
+    """Count elements in one .npy payload using only its header."""
+    if len(data) < 10 or data[:6] != b"\x93NUMPY":
+        raise ValueError(f"Weights archive entry is not a .npy array: {name}")
+    major = data[6]
+    if major == 1:
+        if len(data) < 10:
+            raise ValueError(f"Weights archive entry has a truncated header: {name}")
+        header_len = struct.unpack_from("<H", data, 8)[0]
+        header_start = 10
+    elif major in (2, 3):
+        if len(data) < 12:
+            raise ValueError(f"Weights archive entry has a truncated header: {name}")
+        header_len = struct.unpack_from("<I", data, 8)[0]
+        header_start = 12
+    else:
+        raise ValueError(f"Weights archive entry has an unsupported .npy version: {name}")
+    header_end = header_start + header_len
+    if header_end > len(data):
+        raise ValueError(f"Weights archive entry has a truncated header: {name}")
+    try:
+        header = ast.literal_eval(data[header_start:header_end].decode("latin1").strip())
+    except (SyntaxError, ValueError) as exc:
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}") from exc
+    if not isinstance(header, dict):
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    descr = header.get("descr")
+    shape = header.get("shape")
+    if not isinstance(descr, str) or not isinstance(shape, tuple):
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    # Structured dtypes carry a list descr; only plain numeric arrays
+    # count as parameters, and boolean arrays are excluded.
+    kind = descr[-2] if len(descr) >= 2 and descr[0] in "<>|=" else ""
+    if kind not in _NUMERIC_NPY_KINDS:
+        return 0
+    count = 1
+    for dim in shape:
+        if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
+            raise ValueError(f"Weights archive entry has an invalid shape: {name}")
+        count *= dim
+    return count
+
+
+def count_parameters_in_npz_file(path: str | Path) -> int:
+    """Count parameters stored as numeric arrays in one .npz weights file."""
+    weights_path = Path(path)
+    try:
+        with zipfile.ZipFile(weights_path) as archive:
+            total = 0
+            for name in archive.namelist():
+                if name.endswith("/"):
+                    continue
+                if not name.endswith(".npy"):
+                    raise ValueError(f"Weights archive contains a non-array entry: {name}")
+                total += _count_npy_array(archive.read(name), name)
+            return total
+    except OSError as exc:
+        raise ValueError(f"Cannot read weights file: {exc}") from exc
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"Weights file must be a valid .npz archive: {weights_path}") from exc
+
+
 def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
-    """Count parameters across JSON weights files, reporting missing files."""
+    """Count parameters across stored weights files, reporting missing files.
+
+    JSON files are counted by numeric leaves and .npz files by stored
+    numeric array elements. The same file listed more than once is
+    counted once, so a duplicated path cannot inflate the total.
+    """
     per_file: dict[str, int] = {}
     missing: list[str] = []
+    seen: set[Path] = set()
     for raw_path in paths:
         path = Path(raw_path)
         if not path.is_file():
             missing.append(str(path))
             continue
-        per_file[str(path)] = count_parameters_in_json_file(path)
+        resolved = path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if path.suffix.lower() == ".npz":
+            per_file[str(path)] = count_parameters_in_npz_file(path)
+        else:
+            per_file[str(path)] = count_parameters_in_json_file(path)
     return {
         "current_parameters": sum(per_file.values()),
         "per_file": per_file,
         "missing": missing,
-        "counting_rule": "Numeric leaves in stored JSON weights files, excluding booleans.",
+        "counting_rule": (
+            "Numeric leaves in stored JSON weights files (excluding booleans) "
+            "plus numeric array elements in stored .npz weights files; "
+            "each file counted once."
+        ),
     }
 
 

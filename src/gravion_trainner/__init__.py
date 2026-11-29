@@ -8,7 +8,7 @@ Public API
 ``OpenAICompatibleClient``    the OpenAI-compatible HTTP client
 ``project_registry``          Gravion projects the trainer can improve
 ``capacity_plan``             honest storage/training plan for a parameter target
-``count_parameters_in_paths`` count parameters from stored JSON weights files
+``count_parameters_in_paths`` count parameters from stored JSON/.npz weights files
 ``load_mistakes``             parse a JSONL mistake log
 ``summarize_mistakes``        mistake numbers by route and margin
 ``propose_methods``           rank improvement methods from mistake numbers
@@ -30,7 +30,12 @@ from .improvement import (
     propose_methods,
     summarize_mistakes,
 )
-from .parameters import capacity_plan, count_catalog_parameters, count_parameters_in_paths
+from .parameters import (
+    capacity_plan,
+    count_catalog_parameters,
+    count_parameters_in_npz_file,
+    count_parameters_in_paths,
+)
 from .projects import project_registry
 
 __all__ = [
@@ -40,6 +45,7 @@ __all__ = [
     "build_preference_pairs",
     "capacity_plan",
     "count_catalog_parameters",
+    "count_parameters_in_npz_file",
     "count_parameters_in_paths",
     "dialogue_cross_check",
     "evaluate",

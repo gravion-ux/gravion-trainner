@@ -1,6 +1,8 @@
 import json
+import struct
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import gravion_trainner
@@ -18,8 +20,16 @@ from gravion_trainner.parameters import (
     capacity_plan,
     count_catalog_parameters,
     count_numeric_leaves,
+    count_parameters_in_npz_file,
     count_parameters_in_paths,
 )
+
+
+def _npy_bytes(descr, shape):
+    header = f"{{'descr': '{descr}', 'fortran_order': False, 'shape': {shape!r}, }}".encode("latin1")
+    padding = 64 - ((10 + len(header) + 1) % 64)
+    header = header + b" " * padding + b"\n"
+    return b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
 from gravion_trainner.projects import project_registry
 
 
@@ -71,6 +81,26 @@ class ParameterTests(unittest.TestCase):
             result = count_parameters_in_paths([weights, Path(tmp) / "missing.json"])
         self.assertEqual(result["current_parameters"], 3)
         self.assertEqual(len(result["missing"]), 1)
+
+    def test_count_parameters_in_npz_file_counts_numeric_arrays(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2, 3)))
+                archive.writestr("b.npy", _npy_bytes("<f4", (4,)))
+                archive.writestr("flags.npy", _npy_bytes("|b1", (5,)))
+                archive.writestr("scalar.npy", _npy_bytes("<i8", ()))
+            self.assertEqual(count_parameters_in_npz_file(weights), 11)
+            result = count_parameters_in_paths([weights])
+        self.assertEqual(result["current_parameters"], 11)
+
+    def test_count_parameters_in_paths_counts_each_file_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.json"
+            weights.write_text(json.dumps({"w": [1, 2, 3]}), encoding="utf-8")
+            result = count_parameters_in_paths([weights, weights, Path(tmp) / "." / "weights.json"])
+        self.assertEqual(result["current_parameters"], 3)
+        self.assertEqual(len(result["per_file"]), 1)
 
     def test_count_catalog_parameters_sums_parameter_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
