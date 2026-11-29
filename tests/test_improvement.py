@@ -178,6 +178,52 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(result["catalog_parameters"], 100)
         self.assertEqual(result["models_missing_count"], ["b"])
 
+    def test_count_catalog_parameters_names_unnamed_missing_entries(self):
+        # Entries without a usable id still understate the
+        # catalog total, so they are named "<unnamed>"
+        # instead of vanishing from the report.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "a", "parameter_count": 100},
+                            {"parameter_count_missing": True},
+                            "not-a-model",
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["catalog_parameters"], 100)
+        self.assertEqual(result["models_missing_count"], ["<unnamed>", "<unnamed>"])
+
+    def test_preference_pairs_skip_identical_outputs_and_gate_rejects_nan(self):
+        # A pair whose rejected and corrected outputs match
+        # teaches nothing, and a NaN score must fail loudly
+        # instead of reading as "did not improve".
+        mistakes = [
+            {"prompt": "p1", "rejected": "same", "corrected": "same", "route": "chat"},
+            {"prompt": "p2", "rejected": "wrong", "corrected": "right", "route": "chat"},
+        ]
+        self.assertEqual(len(build_preference_pairs(mistakes)), 1)
+        self.assertEqual(summarize_mistakes(mistakes)["preference_pair_count"], 1)
+        with self.assertRaises(ValueError):
+            experiment_gate(float("nan"), 0.9, True)
+
+    def test_average_margin_ignores_non_finite_scores(self):
+        # A NaN margin must not poison the average (and every
+        # priority derived from it) into NaN.
+        mistakes = [
+            {"prompt": "p1", "rejected": "a", "corrected": "b", "route": "chat",
+             "score_before": float("nan"), "score_after": 0.9},
+            {"prompt": "p2", "rejected": "a", "corrected": "b", "route": "chat",
+             "score_before": 0.2, "score_after": 0.6},
+        ]
+        self.assertEqual(summarize_mistakes(mistakes)["average_margin"], 0.4)
+
     def test_count_catalog_parameters_rejects_duplicate_model_id(self):
         # The same model listed twice would double-count its
         # parameters; the catalog total must refuse it.

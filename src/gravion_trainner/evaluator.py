@@ -74,14 +74,23 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
     if not isinstance(expected_contains, list) or not expected_contains or any(not isinstance(item, str) or not item.strip() for item in expected_contains):
         raise ValueError("Expected phrases must be a non-empty list of non-empty strings")
     normalized = output.casefold()
-    matched = [item for item in expected_contains if item.casefold() in normalized]
+    # Phrases that differ only in case or padding state one
+    # expectation, so score over the distinct folded phrases:
+    # listing "ip address" twice must not count it twice.
+    unique: list[str] = []
+    seen_folded: set[str] = set()
+    for item in expected_contains:
+        folded = item.strip().casefold()
+        if folded not in seen_folded:
+            seen_folded.add(folded)
+            unique.append(item)
+    matched = [item for item in unique if item.casefold() in normalized]
     matched_folded = {item.casefold() for item in matched}
-    total = len(expected_contains)
-    score = len(matched) / total
+    score = len(matched) / len(unique)
     return {
         "score": round(score, 4),
         "matched": matched,
-        "missing": [item for item in expected_contains if item.casefold() not in matched_folded],
+        "missing": [item for item in unique if item.casefold() not in matched_folded],
     }
 
 

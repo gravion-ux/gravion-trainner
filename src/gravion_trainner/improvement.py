@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
@@ -90,7 +91,12 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
 
 
 def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Build rejected-vs-corrected preference pairs from mistake records."""
+    """Build rejected-vs-corrected preference pairs from mistake records.
+
+    A record whose rejected and corrected outputs are identical
+    carries no preference signal, so it contributes no pair
+    instead of a pair that teaches nothing.
+    """
     return [
         {
             "prompt": mistake["prompt"],
@@ -99,6 +105,7 @@ def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any
             "route": mistake.get("route", "unknown"),
         }
         for mistake in mistakes
+        if str(mistake["rejected"]).strip() != str(mistake["corrected"]).strip()
     ]
 
 
@@ -108,10 +115,15 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         raise ValueError("At least one mistake record is required")
     by_route = Counter(str(mistake.get("route", "unknown")) for mistake in mistakes)
     weakest_route, weakest_count = sorted(by_route.items(), key=lambda item: (-item[1], item[0]))[0]
+    # Only finite margins count: a NaN or infinite score from
+    # a direct caller must not poison the average (and every
+    # priority derived from it) into NaN.
     margins = [
-        float(mistake["score_after"]) - float(mistake["score_before"])
+        margin
         for mistake in mistakes
         if "score_before" in mistake and "score_after" in mistake
+        for margin in [float(mistake["score_after"]) - float(mistake["score_before"])]
+        if math.isfinite(margin)
     ]
     return {
         "total": len(mistakes),
@@ -119,7 +131,7 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         "weakest_route": weakest_route,
         "weakest_route_share": round(weakest_count / len(mistakes), 4),
         "average_margin": round(sum(margins) / len(margins), 4) if margins else None,
-        "preference_pair_count": len(mistakes),
+        "preference_pair_count": len(build_preference_pairs(mistakes)),
     }
 
 
@@ -189,8 +201,8 @@ def experiment_gate(
         ("candidate_score", candidate_score),
         ("min_gain", min_gain),
     ):
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f"{name} must be a number")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise ValueError(f"{name} must be a finite number")
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
     delta = round(float(candidate_score) - float(baseline_score), 4)

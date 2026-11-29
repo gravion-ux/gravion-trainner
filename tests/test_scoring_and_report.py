@@ -63,6 +63,15 @@ class ScoreOutputEdgeCaseTests(unittest.TestCase):
         result = score_output("concatenate the values", ["cat"])
         self.assertEqual(result["score"], 1.0)
 
+    def test_duplicate_phrases_count_once(self):
+        # The same expectation listed twice (differing only in
+        # case) is one expectation: it must not inflate the
+        # score by counting twice.
+        result = score_output("IP ADDRESS", ["ip address", "Ip Address", "DNS"])
+        self.assertEqual(result["score"], 0.5)
+        self.assertEqual(result["matched"], ["ip address"])
+        self.assertEqual(result["missing"], ["DNS"])
+
     def test_rejects_non_string_output(self):
         with self.assertRaisesRegex(ValueError, "must be a string"):
             score_output(None, ["ok"])
