@@ -127,6 +127,17 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("records.npy", structured)
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_counts_complex_and_dedupes_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<c16", (3,)))
+                archive.writestr("w.npy", _npy_bytes("<c16", (3,)))
+                archive.writestr("b.npy", _npy_bytes("<f4", (2,)))
+            # 3 complex elements store 6 real parameters; the
+            # duplicate entry name must not count twice.
+            self.assertEqual(count_parameters_in_npz_file(weights), 8)
+
     def test_count_parameters_in_paths_counts_each_file_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.json"

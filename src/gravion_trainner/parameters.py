@@ -100,6 +100,10 @@ def _count_npy_array(data: bytes, name: str) -> int:
     # payload does not store the parameters its shape claims.
     if len(data) < header_end + count * itemsize:
         raise ValueError(f"Weights archive entry has a truncated payload: {name}")
+    # A complex element stores two real parameters (real and
+    # imaginary parts), so it counts twice.
+    if kind == "c":
+        return count * 2
     return count
 
 
@@ -109,11 +113,18 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
     try:
         with zipfile.ZipFile(weights_path) as archive:
             total = 0
+            seen: set[str] = set()
             for name in archive.namelist():
                 if name.endswith("/"):
                     continue
                 if not name.endswith(".npy"):
                     raise ValueError(f"Weights archive contains a non-array entry: {name}")
+                # A zip may carry the same entry name twice; the
+                # stored array is one set of parameters, so a
+                # duplicate name must not inflate the total.
+                if name in seen:
+                    continue
+                seen.add(name)
                 total += _count_npy_array(archive.read(name), name)
             return total
     except OSError as exc:
