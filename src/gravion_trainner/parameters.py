@@ -18,17 +18,23 @@ def count_numeric_leaves(value: Any) -> int:
     Non-finite floats (NaN, Infinity) are not stored parameters:
     they fail loudly instead of inflating a verified count.
     """
-    if isinstance(value, bool):
-        return 0
-    if isinstance(value, float) and not math.isfinite(value):
-        raise ValueError("Weights data contains a non-finite numeric value")
-    if isinstance(value, (int, float)):
-        return 1
-    if isinstance(value, list):
-        return sum(count_numeric_leaves(item) for item in value)
-    if isinstance(value, dict):
-        return sum(count_numeric_leaves(item) for item in value.values())
-    return 0
+    # Iterative walk: deeply nested weights must not hit the
+    # recursion limit and fail a verified count.
+    total = 0
+    stack: list[Any] = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, bool):
+            continue
+        if isinstance(item, float) and not math.isfinite(item):
+            raise ValueError("Weights data contains a non-finite numeric value")
+        if isinstance(item, (int, float)):
+            total += 1
+        elif isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, dict):
+            stack.extend(item.values())
+    return total
 
 
 def count_parameters_in_json_file(path: str | Path) -> int:

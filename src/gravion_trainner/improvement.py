@@ -142,6 +142,12 @@ def dedupe_mistakes(
     return kept, {"input": len(mistakes), "kept": len(kept), "removed": len(duplicates), "duplicates": duplicates}
 
 
+def _normalized_output(value: Any) -> str:
+    """Fold case and whitespace so cosmetic-only differences
+    between rejected and corrected outputs carry no signal."""
+    return " ".join(str(value).split()).casefold()
+
+
 def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Build rejected-vs-corrected preference pairs from mistake records.
 
@@ -160,7 +166,7 @@ def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any
             "route": mistake.get("route", "unknown"),
         }
         for mistake in unique
-        if str(mistake["rejected"]).strip() != str(mistake["corrected"]).strip()
+        if _normalized_output(mistake["rejected"]) != _normalized_output(mistake["corrected"])
     ]
 
 
@@ -181,7 +187,7 @@ def mistake_regression_cases(mistakes: list[dict[str, Any]]) -> list[EvalCase]:
     unique, _ = dedupe_mistakes(mistakes)
     cases: list[EvalCase] = []
     for index, mistake in enumerate(unique, start=1):
-        if str(mistake["rejected"]).strip() == str(mistake["corrected"]).strip():
+        if _normalized_output(mistake["rejected"]) == _normalized_output(mistake["corrected"]):
             continue
         cases.append(
             EvalCase(

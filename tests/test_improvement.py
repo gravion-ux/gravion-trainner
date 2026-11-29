@@ -87,6 +87,12 @@ class ParameterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             count_numeric_leaves([float("inf")])
 
+    def test_count_numeric_leaves_handles_deep_nesting(self):
+        nested: object = 1
+        for _ in range(5000):
+            nested = [nested]
+        self.assertEqual(count_numeric_leaves(nested), 1)
+
     def test_count_parameters_in_paths_reports_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.json"
@@ -229,6 +235,10 @@ class ParameterTests(unittest.TestCase):
         ]
         self.assertEqual(len(build_preference_pairs(mistakes)), 1)
         self.assertEqual(summarize_mistakes(mistakes)["preference_pair_count"], 1)
+        cosmetic = [
+            {"prompt": "p3", "rejected": "Right Answer", "corrected": "right  answer", "route": "chat"},
+        ]
+        self.assertEqual(build_preference_pairs(cosmetic), [])
         with self.assertRaises(ValueError):
             experiment_gate(float("nan"), 0.9, True)
 
