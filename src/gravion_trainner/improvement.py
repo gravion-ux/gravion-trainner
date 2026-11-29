@@ -11,12 +11,32 @@ MAX_MISTAKE_BYTES = 5 * 1024 * 1024
 MAX_MISTAKES = 10_000
 
 
+_FIELD_ALIASES = {
+    "prompt": ("prompt",),
+    "rejected": ("rejected", "rejected_output", "rejected_response"),
+    "corrected": ("corrected", "corrected_output", "corrected_response"),
+}
+_ROUTE_FIELDS = ("route", "module", "expected_intent", "expected_route", "model_id")
+
+
+def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:
+    for field in fields:
+        if field in raw:
+            return raw[field]
+    return None
+
+
 def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
     """Load mistake records from JSONL.
 
     Each record needs non-empty ``prompt``, ``rejected`` and ``corrected``
-    strings. Optional fields: ``route`` (string), ``score_before`` and
-    ``score_after`` (numbers between 0 and 1).
+    strings. The Gravion AI log spellings (``rejected_output`` /
+    ``corrected_output``, route in ``module``) and the Rasgulla AI
+    spellings (``rejected_response`` / ``corrected_response``, route
+    in ``expected_intent``) are accepted as aliases, so the project
+    mistake logs load without a conversion step. Optional fields:
+    ``route`` (string), ``score_before`` and ``score_after`` (numbers
+    between 0 and 1).
     """
     mistakes_path = Path(path)
     try:
@@ -39,12 +59,14 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
         if not isinstance(raw, dict):
             raise ValueError(f"Line {line_number} must contain a JSON object")
         record: dict[str, Any] = {}
-        for field in ("prompt", "rejected", "corrected"):
-            value = raw.get(field)
+        for field, aliases in _FIELD_ALIASES.items():
+            value = _aliased_value(raw, aliases)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Line {line_number} requires a non-empty string field {field}")
             record[field] = value.strip()
-        route = raw.get("route", "unknown")
+        route = _aliased_value(raw, _ROUTE_FIELDS)
+        if route is None:
+            route = "unknown"
         if not isinstance(route, str) or not route.strip():
             raise ValueError(f"Line {line_number}: route must be a non-empty string")
         record["route"] = route.strip()

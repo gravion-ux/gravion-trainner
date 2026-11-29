@@ -67,6 +67,11 @@ def _count_npy_array(data: bytes, name: str) -> int:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     descr = header.get("descr")
     shape = header.get("shape")
+    # A structured dtype carries a list descr: its fields are
+    # records, not plain numeric parameters, so it contributes
+    # zero instead of failing the whole archive count.
+    if isinstance(descr, list):
+        return 0
     if not isinstance(descr, str) or not isinstance(shape, tuple):
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     # Structured dtypes carry a list descr; only plain numeric arrays

@@ -94,6 +94,18 @@ class ParameterTests(unittest.TestCase):
             result = count_parameters_in_paths([weights])
         self.assertEqual(result["current_parameters"], 11)
 
+    def test_count_parameters_in_npz_ignores_structured_arrays(self):
+        header = b"{'descr': [('x', '<f8'), ('n', '<i4')], 'fortran_order': False, 'shape': (3,), }"
+        padding = 64 - ((10 + len(header) + 1) % 64)
+        header = header + b" " * padding + b"\n"
+        structured = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("records.npy", structured)
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_paths_counts_each_file_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.json"
@@ -147,6 +159,32 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(summary["weakest_route"], "chat")
         self.assertEqual(summary["by_route"], {"chat": 2, "support": 1})
         self.assertEqual(len(build_preference_pairs(mistakes)), 3)
+
+    def test_load_mistakes_accepts_project_log_spellings(self):
+        records = [
+            {
+                "prompt": "What is the largest desert?",
+                "rejected_output": "echo fallback",
+                "corrected_output": "The Antarctic polar desert",
+                "module": "chat",
+            },
+            {
+                "prompt": "maine vulnerability dhundh li",
+                "rejected_response": "ownership check",
+                "corrected_response": "badhai ho",
+                "expected_intent": "celebration",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(
+                "\n".join(json.dumps(item) for item in records), encoding="utf-8"
+            )
+            mistakes = load_mistakes(path)
+        self.assertEqual([item["route"] for item in mistakes], ["chat", "celebration"])
+        pairs = build_preference_pairs(mistakes)
+        self.assertEqual(pairs[0]["rejected"], "echo fallback")
+        self.assertEqual(pairs[1]["corrected"], "badhai ho")
 
     def test_load_mistakes_rejects_bad_score(self):
         with tempfile.TemporaryDirectory() as tmp:
