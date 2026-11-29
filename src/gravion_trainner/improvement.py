@@ -20,10 +20,15 @@ _ROUTE_FIELDS = ("route", "module", "expected_intent", "expected_route", "model_
 
 
 def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:
+    fallback: Any = None
     for field in fields:
         if field in raw:
-            return raw[field]
-    return None
+            value = raw[field]
+            if fallback is None:
+                fallback = value
+            if isinstance(value, str) and value.strip():
+                return value
+    return fallback
 
 
 def load_mistakes(path: str | Path) -> list[dict[str, Any]]:

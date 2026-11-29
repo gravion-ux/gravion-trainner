@@ -76,14 +76,23 @@ def _count_npy_array(data: bytes, name: str) -> int:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     # Structured dtypes carry a list descr; only plain numeric arrays
     # count as parameters, and boolean arrays are excluded.
-    kind = descr[-2] if len(descr) >= 2 and descr[0] in "<>|=" else ""
+    body = descr[1:] if descr[:1] in ("<", ">", "|", "=") else descr
+    kind = body[:1]
     if kind not in _NUMERIC_NPY_KINDS:
         return 0
+    size_text = body[1:]
+    if not size_text.isdigit() or int(size_text) <= 0:
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    itemsize = int(size_text)
     count = 1
     for dim in shape:
         if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
             raise ValueError(f"Weights archive entry has an invalid shape: {name}")
         count *= dim
+    # The header alone must not inflate the count: a truncated
+    # payload does not store the parameters its shape claims.
+    if len(data) < header_end + count * itemsize:
+        raise ValueError(f"Weights archive entry has a truncated payload: {name}")
     return count
 
 

@@ -29,7 +29,12 @@ def _npy_bytes(descr, shape):
     header = f"{{'descr': '{descr}', 'fortran_order': False, 'shape': {shape!r}, }}".encode("latin1")
     padding = 64 - ((10 + len(header) + 1) % 64)
     header = header + b" " * padding + b"\n"
-    return b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
+    body = descr[1:] if descr[:1] in ("<", ">", "|", "=") else descr
+    count = 1
+    for dim in shape:
+        count *= dim
+    payload = b"\x00" * (count * int(body[1:]))
+    return b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header + payload
 from gravion_trainner.projects import project_registry
 
 
@@ -93,6 +98,14 @@ class ParameterTests(unittest.TestCase):
             self.assertEqual(count_parameters_in_npz_file(weights), 11)
             result = count_parameters_in_paths([weights])
         self.assertEqual(result["current_parameters"], 11)
+
+    def test_count_parameters_in_npz_rejects_truncated_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,))[:-1])
+            with self.assertRaisesRegex(ValueError, "truncated payload"):
+                count_parameters_in_npz_file(weights)
 
     def test_count_parameters_in_npz_ignores_structured_arrays(self):
         header = b"{'descr': [('x', '<f8'), ('n', '<i4')], 'fortran_order': False, 'shape': (3,), }"
@@ -185,6 +198,24 @@ class ImprovementTests(unittest.TestCase):
         pairs = build_preference_pairs(mistakes)
         self.assertEqual(pairs[0]["rejected"], "echo fallback")
         self.assertEqual(pairs[1]["corrected"], "badhai ho")
+
+    def test_load_mistakes_alias_falls_through_blank_fields(self):
+        record = {
+            "prompt": "Explain TLS",
+            "rejected": "",
+            "rejected_output": "TLS is a file format",
+            "corrected": "   ",
+            "corrected_output": "TLS provides encryption and authentication",
+            "route": "",
+            "module": "chat",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            mistakes = load_mistakes(path)
+        self.assertEqual(mistakes[0]["rejected"], "TLS is a file format")
+        self.assertEqual(mistakes[0]["corrected"], "TLS provides encryption and authentication")
+        self.assertEqual(mistakes[0]["route"], "chat")
 
     def test_load_mistakes_rejects_bad_score(self):
         with tempfile.TemporaryDirectory() as tmp:
