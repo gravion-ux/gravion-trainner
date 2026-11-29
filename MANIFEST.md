@@ -1,6 +1,6 @@
 # Gravion Trainner - repository manifest
 
-Version: 0.1.0
+Version: 0.3.0
 Repository: https://github.com/gravion-ux/gravion-trainner
 Published: 2026-11-05
 
