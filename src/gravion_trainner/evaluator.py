@@ -57,7 +57,7 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         expected = raw.get("expected_contains", [])
         if not isinstance(expected, list) or not expected or any(not isinstance(item, str) or not item.strip() for item in expected):
             raise ValueError(f"Line {line_number}: expected_contains must be a non-empty list of non-empty strings")
-        folded = [item.casefold() for item in expected]
+        folded = [item.strip().casefold() for item in expected]
         if len(set(folded)) != len(folded):
             raise ValueError(f"Line {line_number}: expected_contains must not contain duplicate phrases")
         cases.append(EvalCase(case_id.strip(), prompt.strip(), [item.strip() for item in expected]))
