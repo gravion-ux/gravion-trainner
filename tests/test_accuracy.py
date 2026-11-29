@@ -59,6 +59,27 @@ class AccuracyReportTests(unittest.TestCase):
         gate = promotion_gate(baseline, candidate, True)
         self.assertFalse(gate["accepted"])
 
+    def test_malformed_baseline_entries_fail_loudly(self):
+        # A baseline entry that is not a usable accuracy must
+        # not vanish silently: dropping the intent would hide
+        # its regression and leave promotion unblocked.
+        records = [{"expected_intent": "support", "predicted_intent": "chat"}]
+        with self.assertRaises(ValueError):
+            accuracy_report(records, baseline={"support": "1.0"})
+        with self.assertRaises(ValueError):
+            accuracy_report(records, baseline={"support": True})
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                records, baseline={"per_intent": {"support": {"support": 3}}}
+            )
+        with self.assertRaises(ValueError):
+            accuracy_report(records, baseline={"per_intent": "support"})
+        # A bare per-intent number is an unambiguous accuracy
+        # and must still drive regression detection.
+        report = accuracy_report(records, baseline={"per_intent": {"support": 1.0}})
+        self.assertTrue(report["promotion_blocked"])
+        self.assertEqual(report["regressions"][0]["intent"], "support")
+
     def test_promotion_gate_accepts_hold_when_tests_pass(self):
         baseline = accuracy_report([{"expected_intent": "chat", "predicted_intent": "chat"}])
         candidate = accuracy_report([{"expected_intent": "chat", "predicted_intent": "chat"}], baseline=baseline)

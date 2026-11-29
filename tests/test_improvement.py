@@ -335,6 +335,22 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(methods[0]["method"], "seed_expansion")
         self.assertEqual(methods[0]["target"], "chat")
 
+    def test_propose_methods_rejects_non_finite_summary_signals(self):
+        # A NaN share or margin must fail loudly instead of
+        # producing NaN priority scores with an arbitrary
+        # ranking, and a share outside 0..1 is not a share.
+        base = {"total": 3, "weakest_route": "chat", "weakest_route_share": 0.5, "average_margin": 0.2}
+        with self.assertRaises(ValueError):
+            propose_methods({**base, "weakest_route_share": float("nan")})
+        with self.assertRaises(ValueError):
+            propose_methods({**base, "weakest_route_share": 1.5})
+        with self.assertRaises(ValueError):
+            propose_methods({**base, "average_margin": float("inf")})
+        with self.assertRaises(ValueError):
+            propose_methods({**base, "total": True})
+        methods = propose_methods(base)
+        self.assertTrue(all(0 <= item["priority_score"] <= 1 for item in methods))
+
     def test_experiment_gate_requires_tests_and_gain(self):
         self.assertTrue(experiment_gate(0.5, 0.75, True)["accepted"])
         self.assertFalse(experiment_gate(0.5, 0.75, False)["accepted"])

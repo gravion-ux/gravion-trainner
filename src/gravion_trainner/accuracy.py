@@ -30,17 +30,25 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
         return {}
     if not isinstance(baseline, dict):
         raise ValueError("baseline must be an accuracy report or an intent accuracy mapping")
-    per_intent = baseline.get("per_intent")
-    if isinstance(per_intent, dict):
+    if "per_intent" in baseline:
+        per_intent = baseline["per_intent"]
+        if not isinstance(per_intent, dict):
+            raise ValueError("baseline per_intent must be an intent accuracy mapping")
         result: dict[str, float] = {}
         for intent, stats in per_intent.items():
-            if isinstance(stats, dict) and "accuracy" in stats:
+            # A malformed baseline entry must fail loudly:
+            # dropping the intent silently would hide its
+            # regression and leave promotion unblocked.
+            if isinstance(stats, dict):
+                if "accuracy" not in stats:
+                    raise ValueError(f"baseline accuracy for {intent} is missing")
                 result[str(intent)] = _finite_score(stats["accuracy"], f"baseline accuracy for {intent}")
+            else:
+                result[str(intent)] = _finite_score(stats, f"baseline accuracy for {intent}")
         return result
     return {
         str(intent): _finite_score(value, f"baseline accuracy for {intent}")
         for intent, value in baseline.items()
-        if isinstance(value, (int, float)) and not isinstance(value, bool)
     }
 
 

@@ -270,11 +270,31 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
     Scores are deterministic heuristics for ordering experiments. A method
     only ships when the experiment gate accepts measured results.
     """
-    total = int(summary.get("total", 0))
-    if total <= 0:
-        raise ValueError("Summary total must be positive")
-    weakest_share = float(summary.get("weakest_route_share", 0.0))
+    if not isinstance(summary, dict):
+        raise ValueError("Summary must be a mistake summary mapping")
+    total = summary.get("total", 0)
+    if isinstance(total, bool) or not isinstance(total, int) or total <= 0:
+        raise ValueError("Summary total must be a positive integer")
+    weakest_share_value = summary.get("weakest_route_share", 0.0)
+    if (
+        isinstance(weakest_share_value, bool)
+        or not isinstance(weakest_share_value, (int, float))
+        or not math.isfinite(float(weakest_share_value))
+        or not 0 <= float(weakest_share_value) <= 1
+    ):
+        raise ValueError("Summary weakest_route_share must be a number between 0 and 1")
+    weakest_share = float(weakest_share_value)
     average_margin = summary.get("average_margin")
+    # A NaN or infinite margin must fail loudly instead of
+    # silently reading as a strong or weak margin signal,
+    # and a NaN share must not produce NaN priority scores
+    # with an arbitrary ranking.
+    if average_margin is not None and (
+        isinstance(average_margin, bool)
+        or not isinstance(average_margin, (int, float))
+        or not math.isfinite(float(average_margin))
+    ):
+        raise ValueError("Summary average_margin must be a finite number")
     margin_signal = 0.5 if average_margin is None else max(0.0, min(1.0, 1.0 - float(average_margin)))
 
     methods = [
