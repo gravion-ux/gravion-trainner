@@ -158,6 +158,26 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(result["catalog_parameters"], 350)
         self.assertEqual(result["models_counted"], 2)
 
+    def test_count_catalog_parameters_names_models_missing_a_count(self):
+        # A model without parameter_count must be named, not
+        # silently dropped from the catalog total.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "a", "parameter_count": 100},
+                            {"id": "b"},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["catalog_parameters"], 100)
+        self.assertEqual(result["models_missing_count"], ["b"])
+
     def test_count_catalog_parameters_rejects_duplicate_model_id(self):
         # The same model listed twice would double-count its
         # parameters; the catalog total must refuse it.

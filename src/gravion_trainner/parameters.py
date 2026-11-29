@@ -183,8 +183,14 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     total = 0
     counted = 0
     seen_ids: set[str] = set()
+    missing_count: list[str] = []
     for model in models:
         if not isinstance(model, dict) or "parameter_count" not in model:
+            # A model without a recorded count understates the
+            # catalog total if skipped silently: name it so the
+            # gap is visible instead of hidden in the sum.
+            if isinstance(model, dict) and isinstance(model.get("id"), str):
+                missing_count.append(model["id"])
             continue
         # The same model listed twice must not inflate the
         # catalog total: a duplicated id is a catalog error,
@@ -202,6 +208,7 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     return {
         "catalog_parameters": total,
         "models_counted": counted,
+        "models_missing_count": missing_count,
         "counting_rule": "Sum of parameter_count values recorded in the catalog.",
     }
 
