@@ -778,6 +778,29 @@ class ParameterNamingTests(unittest.TestCase):
             result = count_parameters_in_paths([missing, dotted])
             self.assertEqual(len(result["missing"]), 1)
 
+    def test_missing_path_parent_segments_dedupe(self):
+        # A ".." segment names the same missing file:
+        # "sub/../weights.json" beside "weights.json" is
+        # one missing file, not two.
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "weights.json"
+            parented = Path(tmp) / "sub" / ".." / "weights.json"
+            result = count_parameters_in_paths([missing, parented])
+            self.assertEqual(len(result["missing"]), 1)
+
+    def test_npz_case_variant_duplicate_entries_count_once(self):
+        # Entry names differing only by letter case name
+        # the same stored array, so the duplicate must
+        # not inflate the total.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("W.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("b.npy", _npy_bytes("<f4", (3,)))
+            result = count_parameters_in_paths([weights])
+            self.assertEqual(result["current_parameters"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()

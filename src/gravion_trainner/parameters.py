@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import json
 import math
+import os
 import struct
 import zipfile
 from pathlib import Path
@@ -196,9 +197,13 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 # A zip may carry the same entry name twice; the
                 # stored array is one set of parameters, so a
                 # duplicate name must not inflate the total.
-                if name in seen:
+                # Names differing only by letter case name the
+                # same stored array on case-insensitive
+                # extraction, so they dedupe the same way.
+                folded_name = name.casefold()
+                if folded_name in seen:
                     continue
-                seen.add(name)
+                seen.add(folded_name)
                 entries += 1
                 try:
                     payload = archive.read(name)
@@ -265,7 +270,10 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
             # Spellings that name the same file ("./w.json"
             # beside "w.json") are one missing file too, so
             # dedupe on the normalized absolute spelling.
-            missing_key = str(path.absolute())
+            # A ".." segment names the same file as well
+            # ("sub/../w.json"), and absolute() alone keeps
+            # it, so normalize the segments away too.
+            missing_key = os.path.normpath(str(path.absolute()))
             if missing_key not in seen_missing:
                 seen_missing.add(missing_key)
                 missing.append(str(path))
