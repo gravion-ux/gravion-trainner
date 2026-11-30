@@ -20,6 +20,16 @@ class DatasetEdgesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_dataset(path)
 
+    def test_internal_whitespace_duplicate_expected_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "data.jsonl"
+            rows = [
+                {"id": "a", "prompt": "p", "expected_contains": ["new york", "new  york"]},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_dataset(path)
+
     def test_whitespace_variant_duplicate_expected_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "data.jsonl"

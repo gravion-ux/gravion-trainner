@@ -62,7 +62,10 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         expected = raw.get("expected_contains", [])
         if not isinstance(expected, list) or not expected or any(not isinstance(item, str) or not item.strip() for item in expected):
             raise ValueError(f"Line {line_number}: expected_contains must be a non-empty list of non-empty strings")
-        folded = [item.strip().casefold() for item in expected]
+        # Fold internal whitespace runs too: "new  york"
+        # and "new york" are the same expectation, and
+        # scoring already matches them alike.
+        folded = [" ".join(item.split()).casefold() for item in expected]
         if len(set(folded)) != len(folded):
             raise ValueError(f"Line {line_number}: expected_contains must not contain duplicate phrases")
         intent = "unknown"
@@ -92,7 +95,10 @@ def case_fingerprint(case: EvalCase) -> str:
         # Keep token order: word order carries meaning, so
         # "dog bites man" and "man bites dog" are not duplicates.
         "prompt": " ".join(re.findall(r"[a-z0-9]+", case.prompt.casefold())),
-        "expected": sorted({item.strip().casefold() for item in case.expected_contains}),
+        # Fold internal whitespace runs in expected
+        # phrases as the loader does, so fingerprints
+        # agree on what counts as the same expectation.
+        "expected": sorted({" ".join(item.split()).casefold() for item in case.expected_contains}),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
