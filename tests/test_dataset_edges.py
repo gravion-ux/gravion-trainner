@@ -43,6 +43,59 @@ class DatasetEdgesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_dataset(path)
 
+    def test_conflicting_intent_aliases_rejected(self):
+        # Two intent aliases carrying different values
+        # state two intents for one case; keeping the
+        # first silently would evaluate against an intent
+        # the author may not have meant. Agreeing aliases
+        # are one intent stated twice.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "data.jsonl"
+            rows = [
+                {"id": "a", "prompt": "p", "expected_contains": ["x"], "intent": "chat", "route": "coder"},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "intent fields disagree"):
+                load_dataset(path)
+            rows = [
+                {"id": "a", "prompt": "p", "expected_contains": ["x"], "intent": "chat", "module": " Chat "},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            self.assertEqual(load_dataset(path)[0].intent, "chat")
+
+    def test_intent_whitespace_variants_fingerprint_alike(self):
+        # The loader folds internal whitespace in intent
+        # aliases, so fingerprints must too: "web  search"
+        # and "web search" state one intent.
+        from gravion_trainner.evaluator import EvalCase, case_fingerprint
+
+        left = EvalCase("a", "find flights", ["x"], "web  search")
+        right = EvalCase("b", "find flights", ["x"], "web search")
+        self.assertEqual(case_fingerprint(left), case_fingerprint(right))
+
+    def test_near_duplicate_intent_whitespace_variant_deduped(self):
+        # The near-duplicate intent gate folds whitespace
+        # the same way, or a whitespace variant of one
+        # intent lets a near-duplicate through.
+        from gravion_trainner.evaluator import EvalCase, dedupe_cases
+
+        cases = [
+            EvalCase("a", "find cheap flights to delhi", ["flight"], "web search"),
+            EvalCase("b", "find cheap flights to delhi please", ["flight"], "web  search"),
+        ]
+        kept, report = dedupe_cases(cases, near_threshold=0.5)
+        self.assertEqual([c.case_id for c in kept], ["a"])
+        self.assertEqual(report["removed"], 1)
+
+    def test_non_latin_prompts_keep_distinct_fingerprints(self):
+        # Tokenizing only a-z0-9 drops non-Latin words, so
+        # two different prompts would fingerprint alike.
+        from gravion_trainner.evaluator import EvalCase, case_fingerprint
+
+        left = EvalCase("a", "मेरा नाम क्या है", ["x"], "chat")
+        right = EvalCase("b", "तुम्हारा नाम क्या है", ["x"], "chat")
+        self.assertNotEqual(case_fingerprint(left), case_fingerprint(right))
+
     def test_whitespace_variant_duplicate_expected_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "data.jsonl"

@@ -87,13 +87,23 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         if len(set(folded)) != len(folded):
             raise ValueError(f"Line {line_number}: expected_contains must not contain duplicate phrases")
         intent = "unknown"
+        # The intent aliases name one field: two aliases
+        # carrying different values state two intents for
+        # one case, and silently keeping the first would
+        # evaluate the case against an intent its author
+        # may not have meant. Agreeing aliases are one
+        # intent stated twice and load as that intent.
+        stated_intents: set[str] = set()
         for field in ("intent", "module", "route", "expected_intent", "expected_route"):
             if field in raw:
                 value = raw[field]
                 if not isinstance(value, str) or not value.strip():
                     raise ValueError(f"Line {line_number}: {field} must be a non-empty string")
-                intent = value.strip()
-                break
+                stated_intents.add(" ".join(value.split()).casefold())
+                if intent == "unknown":
+                    intent = value.strip()
+        if len(stated_intents) > 1:
+            raise ValueError(f"Line {line_number}: intent fields disagree")
         cases.append(EvalCase(case_id.strip(), prompt.strip(), [item.strip() for item in expected], intent))
         if len(cases) > MAX_DATASET_CASES:
             raise ValueError(f"Dataset exceeds the {MAX_DATASET_CASES}-case limit")
@@ -103,16 +113,23 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
 
 
 def _tokens(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", text.casefold()))
+    # Unicode word characters, not only a-z0-9: a prompt
+    # written in a non-Latin script must contribute its
+    # words, or two different prompts tokenize alike and
+    # dedupe as near-duplicates nobody wrote.
+    return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
 def case_fingerprint(case: EvalCase) -> str:
     """Return a stable fingerprint for exact duplicate detection."""
     payload = {
-        "intent": case.intent.strip().casefold(),
+        # Fold internal whitespace as the loader does, so
+        # "web  search" and "web search" state one intent
+        # and fingerprint alike.
+        "intent": " ".join(case.intent.split()).casefold(),
         # Keep token order: word order carries meaning, so
         # "dog bites man" and "man bites dog" are not duplicates.
-        "prompt": " ".join(re.findall(r"[a-z0-9]+", case.prompt.casefold())),
+        "prompt": " ".join(re.findall(r"[^\W_]+", case.prompt.casefold())),
         # Fold internal whitespace runs in expected
         # phrases as the loader does, so fingerprints
         # agree on what counts as the same expectation.
@@ -151,7 +168,10 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         near_of = None
         near_score = 0.0
         for existing in kept:
-            if existing.intent.casefold() != case.intent.casefold():
+            # Same intent folding as the fingerprint: a
+            # whitespace variant of one intent must not let
+            # a near-duplicate slip past the intent gate.
+            if " ".join(existing.intent.split()).casefold() != " ".join(case.intent.split()).casefold():
                 continue
             score = _similarity(existing, case)
             if score >= float(near_threshold) and score > near_score:
