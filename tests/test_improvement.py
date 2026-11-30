@@ -333,6 +333,21 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no models"):
                 count_catalog_parameters(catalog)
 
+    def test_count_parameters_rejects_empty_inputs(self):
+        # No weights paths and a catalog with no counted
+        # models both store no verified total, so a zero
+        # result would hide the caller error.
+        with self.assertRaisesRegex(ValueError, "At least one weights path"):
+            count_parameters_in_paths([])
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps({"models": [{"id": "a"}, {"id": "b"}]}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "no counted models: a, b"):
+                count_catalog_parameters(catalog)
+
     def test_count_catalog_parameters_rejects_zero_count_and_padded_duplicate(self):
         # A zero count presents a weightless entry as a
         # verified model, and padding must not disguise a

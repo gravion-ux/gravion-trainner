@@ -206,6 +206,12 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
     numeric array elements. The same file listed more than once is
     counted once, so a duplicated path cannot inflate the total.
     """
+    if not paths:
+        # No weights files at all stores no count:
+        # reporting zero would hide a caller error
+        # behind a plausible-looking total, as with an
+        # empty catalog.
+        raise ValueError("At least one weights path is required")
     per_file: dict[str, int] = {}
     missing: list[str] = []
     seen: set[Path] = set()
@@ -329,6 +335,16 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             raise ValueError("Catalog parameter_count values must be positive for counted models")
         total += value
         counted += 1
+    if counted == 0:
+        # A catalog where every model lacks a count
+        # stores no verified total: reporting zero
+        # would hide the gap behind a plausible-looking
+        # sum, so the missing models are named in the
+        # failure instead.
+        raise ValueError(
+            "Catalog contains no counted models: "
+            + ", ".join(missing_count)
+        )
     return {
         "catalog_parameters": total,
         "models_counted": counted,
