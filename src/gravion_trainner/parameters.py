@@ -60,11 +60,28 @@ def count_numeric_leaves(value: Any) -> int:
     return total
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # A JSON object carrying the same key twice keeps only
+    # the last value under a plain decode, so the earlier
+    # leaves would vanish from the count silently: fail
+    # loudly instead of reporting a plausible-looking
+    # undercount.
+    decoded: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in decoded:
+            raise ValueError(f"JSON object repeats key: {key}")
+        decoded[key] = value
+    return decoded
+
+
 def count_parameters_in_json_file(path: str | Path) -> int:
     """Count parameters stored as numeric leaves in one JSON weights file."""
     weights_path = Path(path)
     try:
-        decoded = json.loads(weights_path.read_text(encoding="utf-8-sig"))
+        decoded = json.loads(
+            weights_path.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=_reject_duplicate_keys,
+        )
     except OSError as exc:
         raise ValueError(f"Cannot read weights file: {exc}") from exc
     except (UnicodeError, json.JSONDecodeError) as exc:
@@ -302,7 +319,10 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     """
     catalog_path = Path(path)
     try:
-        decoded = json.loads(catalog_path.read_text(encoding="utf-8-sig"))
+        decoded = json.loads(
+            catalog_path.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=_reject_duplicate_keys,
+        )
     except OSError as exc:
         raise ValueError(f"Cannot read catalog file: {exc}") from exc
     except (UnicodeError, json.JSONDecodeError) as exc:

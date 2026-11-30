@@ -407,6 +407,27 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "twice"):
                 count_catalog_parameters(catalog)
 
+    def test_json_weights_and_catalog_reject_duplicate_keys(self):
+        # A repeated JSON key keeps only its last value
+        # under a plain decode, so earlier leaves would
+        # vanish from the count silently: both loaders
+        # fail loudly instead.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.json"
+            weights.write_text(
+                '{"a": [1, 2, 3], "a": [4]}', encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "repeats key"):
+                count_parameters_in_json_file(weights)
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                '{"models": [{"id": "m", "parameter_count": 5,'
+                ' "parameter_count": 9}]}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "repeats key"):
+                count_catalog_parameters(catalog)
+
     def test_experiment_gate_rejects_scores_outside_accuracy_range(self):
         # Scores are accuracies: a value outside 0..1
         # is not an accuracy, and accepting it would

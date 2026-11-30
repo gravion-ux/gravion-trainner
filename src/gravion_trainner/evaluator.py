@@ -56,9 +56,12 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         case_id, prompt = raw.get("id"), raw.get("prompt")
         if not isinstance(case_id, str) or not case_id.strip() or not isinstance(prompt, str) or not prompt.strip():
             raise ValueError(f"Line {line_number} requires non-empty string fields id and prompt")
-        if case_id.strip() in seen_ids:
+        # Ids compare case-folded, as catalog model ids
+        # do: "Case-1" beside "case-1" is one case listed
+        # twice, not two cases.
+        if case_id.strip().casefold() in seen_ids:
             raise ValueError(f"Line {line_number}: duplicate case id {case_id!r}")
-        seen_ids.add(case_id.strip())
+        seen_ids.add(case_id.strip().casefold())
         expected = raw.get("expected_contains", [])
         if not isinstance(expected, list) or not expected or any(not isinstance(item, str) or not item.strip() for item in expected):
             raise ValueError(f"Line {line_number}: expected_contains must be a non-empty list of non-empty strings")

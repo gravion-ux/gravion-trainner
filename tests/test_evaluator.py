@@ -48,6 +48,14 @@ class TrainnerTests(unittest.TestCase):
             path.write_text(row+"\n"+row+"\n")
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 load_dataset(path)
+    def test_rejects_case_variant_duplicate_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"d.jsonl"
+            first=json.dumps({"id":"Case-1","prompt":"p","expected_contains":["ok"]})
+            second=json.dumps({"id":"case-1","prompt":"q","expected_contains":["ok"]})
+            path.write_text(first+"\n"+second+"\n")
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                load_dataset(path)
     def test_missing_is_case_insensitive(self):
         result=score_output("IP ADDRESS", ["ip address", "Ip Address", "DNS"])
         self.assertEqual(result["missing"], ["DNS"])
