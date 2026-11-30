@@ -98,9 +98,14 @@ def _mistake_tokens(mistake: dict[str, Any]) -> set[str]:
 
 
 def mistake_fingerprint(mistake: dict[str, Any]) -> str:
+    # Word order carries meaning (30 Nov 2026 cycle): a
+    # sorted token set fingerprints "dog bites man" and
+    # "man bites dog" alike, so the prompt keeps its
+    # token order and repeats.
+    prompt_tokens = re.findall(r"[a-z0-9]+", str(mistake.get("prompt", "")).casefold())
     payload = {
         "route": str(mistake.get("route", "unknown")).strip().casefold(),
-        "prompt": " ".join(sorted(_mistake_tokens({"prompt": mistake.get("prompt", ""), "corrected": ""}))),
+        "prompt": " ".join(prompt_tokens),
         "rejected": str(mistake.get("rejected", "")).strip().casefold(),
         "corrected": str(mistake.get("corrected", "")).strip().casefold(),
     }
@@ -122,13 +127,36 @@ def dedupe_mistakes(
             duplicates.append({"prompt": mistake.get("prompt", ""), "kind": "exact"})
             continue
         tokens = _mistake_tokens(mistake)
+        # Ordered bigrams (30 Nov 2026 cycle): token-set
+        # similarity cannot tell a reordered prompt from
+        # its original, so near-duplicate scoring uses
+        # ordered token pairs and a reorder scores low.
+        def _bigrams(record: dict[str, Any]) -> set[tuple[str, str]]:
+            words = re.findall(
+                r"[a-z0-9]+",
+                " ".join(str(record.get(field, "")) for field in ("prompt", "corrected")).casefold(),
+            )
+            return set(zip(words, words[1:]))
+
+        bigrams = _bigrams(mistake)
         near = False
         for existing in kept:
-            if str(existing.get("route", "unknown")).casefold() != str(mistake.get("route", "unknown")).casefold():
+            # Route padding carries no meaning (30 Nov
+            # 2026 cycle): the fingerprint strips the
+            # route, so the near-duplicate route check
+            # strips it too instead of treating " chat "
+            # and "chat" as different routes.
+            if str(existing.get("route", "unknown")).strip().casefold() != str(mistake.get("route", "unknown")).strip().casefold():
                 continue
             existing_tokens = _mistake_tokens(existing)
-            if tokens and existing_tokens:
+            existing_bigrams = _bigrams(existing)
+            if bigrams and existing_bigrams:
+                similarity = len(bigrams & existing_bigrams) / len(bigrams | existing_bigrams)
+            elif tokens and existing_tokens:
                 similarity = len(tokens & existing_tokens) / len(tokens | existing_tokens)
+            else:
+                similarity = 0.0
+            if tokens and existing_tokens:
                 if similarity >= float(near_threshold):
                     duplicates.append(
                         {"prompt": mistake.get("prompt", ""), "kind": "near", "similarity": round(similarity, 4)}

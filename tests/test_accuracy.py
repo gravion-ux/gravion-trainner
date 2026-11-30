@@ -196,6 +196,25 @@ class DedupTests(unittest.TestCase):
         self.assertEqual(summarize_mistakes(mistakes)["duplicates_removed"], 1)
 
 
+    def test_dedupe_mistakes_keeps_word_order_and_padded_routes(self):
+        # Word order and route padding (30 Nov 2026
+        # cycle): prompts that only reorder words are
+        # different mistakes, while a padded route name
+        # still matches its bare form for near dedupe.
+        mistakes = [
+            {"prompt": "dog bites man", "rejected": "bad", "corrected": "the dog bit the man", "route": "chat"},
+            {"prompt": "man bites dog", "rejected": "bad", "corrected": "the man bit the dog", "route": "chat"},
+        ]
+        kept, report = dedupe_mistakes(mistakes)
+        self.assertEqual(len(kept), 2)
+        padded = [
+            {"prompt": "Explain TLS handshake steps", "rejected": "bad", "corrected": "encryption authentication handshake", "route": " chat "},
+            {"prompt": "Explain TLS handshake steps", "rejected": "bad", "corrected": "encryption authentication handshake steps", "route": "chat"},
+        ]
+        kept, report = dedupe_mistakes(padded)
+        self.assertEqual(len(kept), 1)
+
+
 class MistakeRegressionTests(unittest.TestCase):
     def test_regression_cases_and_check(self):
         mistakes = [
