@@ -79,6 +79,11 @@ class ProjectRegistryTests(unittest.TestCase):
 
 
 class ParameterTests(unittest.TestCase):
+    def test_count_numeric_leaves_counts_complex_as_two(self):
+        self.assertEqual(count_numeric_leaves([1 + 2j, 3.5]), 3)
+        with self.assertRaises(ValueError):
+            count_numeric_leaves([complex(float("inf"), 1.0)])
+
     def test_count_numeric_leaves_excludes_booleans(self):
         self.assertEqual(count_numeric_leaves({"a": [1, 2.5, True], "b": {"c": 3}}), 3)
 

@@ -39,7 +39,15 @@ def count_numeric_leaves(value: Any) -> int:
             continue
         if isinstance(item, float) and not math.isfinite(item):
             raise ValueError("Weights data contains a non-finite numeric value")
-        if isinstance(item, (int, float)):
+        if isinstance(item, complex):
+            # A complex leaf stores two real parameters, as
+            # in the .npz counter; skipping it would
+            # undercount silently, and a non-finite part is
+            # not a stored parameter.
+            if not (math.isfinite(item.real) and math.isfinite(item.imag)):
+                raise ValueError("Weights data contains a non-finite numeric value")
+            total += 2
+        elif isinstance(item, (int, float)):
             total += 1
         elif isinstance(item, (list, tuple, set, frozenset)):
             # Decoded JSON never carries tuples or sets,
