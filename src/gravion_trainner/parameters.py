@@ -264,6 +264,12 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     models = decoded.get("models", decoded) if isinstance(decoded, dict) else decoded
     if not isinstance(models, list):
         raise ValueError("Catalog must contain a list of models")
+    if not models:
+        # An empty catalog stores no model counts:
+        # reporting zero would hide a broken or empty
+        # catalog behind a plausible-looking total, as
+        # with an empty weights archive.
+        raise ValueError("Catalog contains no models")
     total = 0
     counted = 0
     seen_ids: set[str] = set()

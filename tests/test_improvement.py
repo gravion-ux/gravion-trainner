@@ -298,6 +298,23 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 count_catalog_parameters(catalog)
 
+    def test_count_catalog_parameters_rejects_empty_catalog(self):
+        # An empty catalog stores no model counts, so a
+        # zero total would hide a broken catalog file.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(json.dumps({"models": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no models"):
+                count_catalog_parameters(catalog)
+
+    def test_experiment_gate_rejects_negative_min_gain(self):
+        # A negative minimum gain would accept an
+        # accuracy regression as if accuracy had held.
+        with self.assertRaisesRegex(ValueError, "min_gain must not be negative"):
+            experiment_gate(0.90, 0.85, True, min_gain=-0.1)
+        held = experiment_gate(0.90, 0.90, True)
+        self.assertTrue(held["accepted"])
+
     def test_count_parameters_in_paths_rejects_unsupported_type_by_name(self):
         # A binary weights file is not corrupt JSON: the error
         # must name the unsupported type, not a JSON failure.

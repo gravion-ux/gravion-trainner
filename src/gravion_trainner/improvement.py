@@ -360,6 +360,12 @@ def experiment_gate(
             raise ValueError(f"{name} must be a finite number")
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
+    if float(min_gain) < 0:
+        # A negative minimum gain would accept an
+        # accuracy regression while the reason text
+        # claims accuracy held: the gate only accepts
+        # improvements or holds.
+        raise ValueError("min_gain must not be negative")
     delta = round(float(candidate_score) - float(baseline_score), 4)
     accepted = tests_passed and delta >= float(min_gain)
     if not tests_passed:
