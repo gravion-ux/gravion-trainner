@@ -29,6 +29,19 @@ class EvalCase:
     intent: str = "unknown"
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # A JSON object carrying the same key twice keeps only
+    # the last value under a plain decode, so an earlier
+    # id or prompt would vanish silently: fail loudly
+    # instead of evaluating a case nobody wrote.
+    decoded: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in decoded:
+            raise ValueError(f"JSON object repeats key: {key}")
+        decoded[key] = value
+    return decoded
+
+
 def load_dataset(path: str | Path) -> list[EvalCase]:
     dataset_path = Path(path)
     try:
@@ -48,9 +61,11 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         if len(line.encode("utf-8")) > MAX_DATASET_LINE_BYTES:
             raise ValueError(f"Line {line_number} exceeds the per-line size limit")
         try:
-            raw = json.loads(line)
+            raw = json.loads(line, object_pairs_hook=_reject_duplicate_keys)
         except json.JSONDecodeError as exc:
             raise ValueError(f"Invalid JSONL on line {line_number}") from exc
+        except ValueError as exc:
+            raise ValueError(f"Line {line_number}: {exc}") from exc
         if not isinstance(raw, dict):
             raise ValueError(f"Line {line_number} must contain a JSON object")
         case_id, prompt = raw.get("id"), raw.get("prompt")

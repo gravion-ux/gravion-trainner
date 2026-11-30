@@ -331,6 +331,27 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 count_catalog_parameters(catalog)
 
+    def test_count_catalog_parameters_rejects_duplicate_id_without_count(self):
+        # The same id listed once with a count and once
+        # without is still one model listed twice; the
+        # duplicate must not hide behind the
+        # missing-count report.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-core", "parameter_count": 100},
+                            {"id": " Gravion-Core "},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+
     def test_count_catalog_parameters_rejects_empty_catalog(self):
         # An empty catalog stores no model counts, so a
         # zero total would hide a broken catalog file.

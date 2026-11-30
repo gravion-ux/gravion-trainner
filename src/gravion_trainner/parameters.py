@@ -342,6 +342,22 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     missing_count: list[str] = []
     missing_id: list[str] = []
     for model in models:
+        # Track ids across every entry, counted or not:
+        # the same id listed once with a count and once
+        # without is still one model listed twice, and
+        # the duplicate must not hide behind the
+        # missing-count report.
+        if isinstance(model, dict):
+            entry_id = model.get("id")
+            normalized_entry_id = (
+                entry_id.strip().casefold() if isinstance(entry_id, str) else ""
+            )
+            if normalized_entry_id:
+                if normalized_entry_id in seen_ids:
+                    raise ValueError(
+                        f"Catalog lists model id twice: {normalized_entry_id}"
+                    )
+                seen_ids.add(normalized_entry_id)
         if not isinstance(model, dict) or "parameter_count" not in model:
             # A model without a recorded count understates the
             # catalog total if skipped silently: name it so the
@@ -357,19 +373,14 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                 name.strip() if isinstance(name, str) and name.strip() else "<unnamed>"
             )
             continue
-        # The same model listed twice must not inflate the
-        # catalog total: a duplicated id is a catalog error,
-        # not two models' worth of parameters. Ids compare
-        # stripped and case-folded, so padding or letter
-        # case cannot disguise a duplicate, and a
+        # Duplicate ids were rejected above across every
+        # entry; here only the unnamed case remains. Ids
+        # compare stripped and case-folded, so padding or
+        # letter case cannot disguise a duplicate, and a
         # whitespace-only id names no model.
         model_id = model.get("id")
         normalized_id = model_id.strip().casefold() if isinstance(model_id, str) else ""
-        if normalized_id:
-            if normalized_id in seen_ids:
-                raise ValueError(f"Catalog lists model id twice: {normalized_id}")
-            seen_ids.add(normalized_id)
-        else:
+        if not normalized_id:
             # A counted entry with no usable id cannot be
             # deduped, so a duplicated unnamed entry could
             # inflate the total invisibly: name the gap.

@@ -20,6 +20,19 @@ class DatasetEdgesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_dataset(path)
 
+    def test_duplicate_json_key_rejected(self):
+        # A repeated key keeps only the last value under a
+        # plain decode, so the earlier field would vanish
+        # silently instead of failing the load.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "data.jsonl"
+            path.write_text(
+                '{"id": "a", "id": "b", "prompt": "p", "expected_contains": ["x"]}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "repeats key"):
+                load_dataset(path)
+
     def test_internal_whitespace_duplicate_expected_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "data.jsonl"
