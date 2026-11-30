@@ -159,28 +159,39 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
         raise ValueError("Model output must be a string")
     if not isinstance(expected_contains, list) or not expected_contains or any(not isinstance(item, str) or not item.strip() for item in expected_contains):
         raise ValueError("Expected phrases must be a non-empty list of non-empty strings")
-    normalized = output.casefold()
+    # Fold case and every whitespace run: the loader and
+    # the fingerprint already treat "new  york" and
+    # "new york" as one expectation, so scoring must too,
+    # or a phrase the dataset accepts can never match an
+    # output that spaces it normally.
+    normalized = " ".join(output.split()).casefold()
     # Phrases that differ only in case or padding state one
     # expectation, so score over the distinct folded phrases:
     # listing "ip address" twice must not count it twice.
     unique: list[str] = []
     seen_folded: set[str] = set()
     for item in expected_contains:
-        folded = item.strip().casefold()
+        folded = " ".join(item.split()).casefold()
         if folded not in seen_folded:
             seen_folded.add(folded)
             unique.append(item)
-    # Match on the stripped folded phrase: padding around
-    # an expectation is not part of the phrase, so
+    # Match on the folded phrase: padding around an
+    # expectation is not part of the phrase, so
     # " ip address " must match the same output as
     # "ip address" instead of never matching.
-    matched = [item for item in unique if item.strip().casefold() in normalized]
-    matched_folded = {item.strip().casefold() for item in matched}
+    matched = [
+        item for item in unique if " ".join(item.split()).casefold() in normalized
+    ]
+    matched_folded = {" ".join(item.split()).casefold() for item in matched}
     score = len(matched) / len(unique)
     return {
         "score": round(score, 4),
         "matched": matched,
-        "missing": [item for item in unique if item.strip().casefold() not in matched_folded],
+        "missing": [
+            item
+            for item in unique
+            if " ".join(item.split()).casefold() not in matched_folded
+        ],
     }
 
 

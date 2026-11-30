@@ -387,6 +387,26 @@ class ParameterTests(unittest.TestCase):
             result = count_catalog_parameters(catalog)
             self.assertEqual(result["models_missing_id"], ["<unnamed>"])
 
+    def test_count_catalog_parameters_rejects_case_variant_duplicate(self):
+        # Letter case must not disguise a duplicated id:
+        # "Gravion-Core" beside "gravion-core" is one
+        # model listed twice, not two models.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-core", "parameter_count": 10},
+                            {"id": "Gravion-Core", "parameter_count": 10},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+
     def test_experiment_gate_rejects_scores_outside_accuracy_range(self):
         # Scores are accuracies: a value outside 0..1
         # is not an accuracy, and accepting it would

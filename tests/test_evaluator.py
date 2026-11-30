@@ -219,6 +219,11 @@ class ScoreOutputPaddingTests(unittest.TestCase):
         self.assertEqual(result["score"], 1.0)
         self.assertEqual(result["missing"], [])
 
+    def test_internal_whitespace_runs_fold_in_phrase_and_output(self):
+        result = score_output("The capital is New\nYork today.", ["new  york"])
+        self.assertEqual(result["score"], 1.0)
+        self.assertEqual(result["missing"], [])
+
 
 class NumericLeafCycleTests(unittest.TestCase):
     def test_cyclic_container_fails_loudly(self):

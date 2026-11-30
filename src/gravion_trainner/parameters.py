@@ -340,10 +340,11 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         # The same model listed twice must not inflate the
         # catalog total: a duplicated id is a catalog error,
         # not two models' worth of parameters. Ids compare
-        # stripped, so padding cannot disguise a duplicate,
-        # and a whitespace-only id names no model.
+        # stripped and case-folded, so padding or letter
+        # case cannot disguise a duplicate, and a
+        # whitespace-only id names no model.
         model_id = model.get("id")
-        normalized_id = model_id.strip() if isinstance(model_id, str) else ""
+        normalized_id = model_id.strip().casefold() if isinstance(model_id, str) else ""
         if normalized_id:
             if normalized_id in seen_ids:
                 raise ValueError(f"Catalog lists model id twice: {normalized_id}")
