@@ -287,12 +287,15 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             continue
         # The same model listed twice must not inflate the
         # catalog total: a duplicated id is a catalog error,
-        # not two models' worth of parameters.
+        # not two models' worth of parameters. Ids compare
+        # stripped, so padding cannot disguise a duplicate,
+        # and a whitespace-only id names no model.
         model_id = model.get("id")
-        if isinstance(model_id, str) and model_id:
-            if model_id in seen_ids:
-                raise ValueError(f"Catalog lists model id twice: {model_id}")
-            seen_ids.add(model_id)
+        normalized_id = model_id.strip() if isinstance(model_id, str) else ""
+        if normalized_id:
+            if normalized_id in seen_ids:
+                raise ValueError(f"Catalog lists model id twice: {normalized_id}")
+            seen_ids.add(normalized_id)
         else:
             # A counted entry with no usable id cannot be
             # deduped, so a duplicated unnamed entry could
@@ -301,6 +304,12 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         value = model["parameter_count"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError("Catalog parameter_count values must be non-negative integers")
+        if value == 0:
+            # A counted model with zero parameters stores
+            # no weights: counting it would present a
+            # broken entry as a verified model, as with a
+            # zero-leaf weights file.
+            raise ValueError("Catalog parameter_count values must be positive for counted models")
         total += value
         counted += 1
     return {

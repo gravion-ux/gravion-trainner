@@ -307,6 +307,38 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no models"):
                 count_catalog_parameters(catalog)
 
+    def test_count_catalog_parameters_rejects_zero_count_and_padded_duplicate(self):
+        # A zero count presents a weightless entry as a
+        # verified model, and padding must not disguise a
+        # duplicated id.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps({"models": [{"id": "a", "parameter_count": 0}]}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "must be positive"):
+                count_catalog_parameters(catalog)
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "a", "parameter_count": 10},
+                            {"id": " a ", "parameter_count": 10},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+            catalog.write_text(
+                json.dumps({"models": [{"id": "  ", "parameter_count": 10}]}),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+            self.assertEqual(result["models_missing_id"], ["<unnamed>"])
+
     def test_experiment_gate_rejects_negative_min_gain(self):
         # A negative minimum gain would accept an
         # accuracy regression as if accuracy had held.
