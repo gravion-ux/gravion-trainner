@@ -106,8 +106,13 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     payload = {
         "route": str(mistake.get("route", "unknown")).strip().casefold(),
         "prompt": " ".join(prompt_tokens),
-        "rejected": str(mistake.get("rejected", "")).strip().casefold(),
-        "corrected": str(mistake.get("corrected", "")).strip().casefold(),
+        # Internal whitespace runs carry no meaning
+        # (30 Nov 2026 cycle): preference pairs already
+        # fold them away, so the fingerprint folds them
+        # too instead of treating "a  b" and "a b" as
+        # different mistakes.
+        "rejected": " ".join(str(mistake.get("rejected", "")).split()).casefold(),
+        "corrected": " ".join(str(mistake.get("corrected", "")).split()).casefold(),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -407,6 +412,12 @@ def experiment_gate(
             raise ValueError(f"{name} must be between 0 and 1")
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
+    if float(min_gain) > 1:
+        # Accuracy gains cannot exceed 1, so a minimum
+        # gain above 1 can never be met: rejecting it
+        # names the caller error instead of hiding it
+        # behind an ordinary accuracy rejection.
+        raise ValueError("min_gain must not exceed 1")
     if float(min_gain) < 0:
         # A negative minimum gain would accept an
         # accuracy regression while the reason text

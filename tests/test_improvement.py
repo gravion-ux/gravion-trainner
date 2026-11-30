@@ -10,9 +10,11 @@ from gravion_trainner import cli
 from gravion_trainner.evaluator import EvalCase
 from gravion_trainner.improvement import (
     build_preference_pairs,
+    dedupe_mistakes,
     dialogue_cross_check,
     experiment_gate,
     load_mistakes,
+    mistake_fingerprint,
     propose_methods,
     summarize_mistakes,
 )
@@ -391,6 +393,30 @@ class ParameterTests(unittest.TestCase):
             experiment_gate(0.5, 1.5, True)
         self.assertTrue(experiment_gate(0.0, 1.0, True)["accepted"])
         self.assertTrue(experiment_gate(1.0, 1.0, True)["accepted"])
+
+    def test_experiment_gate_rejects_min_gain_above_one(self):
+        # Accuracy gains cannot exceed 1, so a minimum
+        # gain above 1 is a caller error, not an
+        # accuracy rejection (30 Nov 2026 cycle).
+        with self.assertRaisesRegex(ValueError, "min_gain must not exceed 1"):
+            experiment_gate(0.5, 1.0, True, min_gain=1.5)
+        self.assertTrue(experiment_gate(0.0, 1.0, True, min_gain=1.0)["accepted"])
+
+    def test_fingerprint_folds_internal_whitespace(self):
+        # Internal whitespace runs carry no meaning, so
+        # outputs differing only by spacing fingerprint
+        # alike and dedupe as exact duplicates.
+        base = {
+            "prompt": "hello",
+            "rejected": "wrong  answer",
+            "corrected": "right answer",
+            "route": "chat",
+        }
+        spaced = dict(base, rejected="wrong answer", corrected="right  answer")
+        self.assertEqual(mistake_fingerprint(base), mistake_fingerprint(spaced))
+        kept, report = dedupe_mistakes([base, spaced])
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(report["duplicates"][0]["kind"], "exact")
 
     def test_experiment_gate_rejects_negative_min_gain(self):
         # A negative minimum gain would accept an
