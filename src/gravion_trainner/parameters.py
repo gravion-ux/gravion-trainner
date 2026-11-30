@@ -21,9 +21,20 @@ def count_numeric_leaves(value: Any) -> int:
     # Iterative walk: deeply nested weights must not hit the
     # recursion limit and fail a verified count.
     total = 0
-    stack: list[Any] = [value]
+    # A self-referential container from a direct caller
+    # would loop the walk forever; decoded JSON cannot
+    # carry one. Track ancestor identities per branch so
+    # a cycle fails loudly instead of hanging a count,
+    # while a shared (non-cyclic) sub-container still
+    # counts at each position it occupies.
+    stack: list[tuple[Any, frozenset[int]]] = [(value, frozenset())]
     while stack:
-        item = stack.pop()
+        item, ancestors = stack.pop()
+        if isinstance(item, (list, tuple, set, frozenset, dict)):
+            identity = id(item)
+            if identity in ancestors:
+                raise ValueError("Weights data contains a cyclic container")
+            ancestors = ancestors | {identity}
         if isinstance(item, bool):
             continue
         if isinstance(item, float) and not math.isfinite(item):
@@ -35,9 +46,9 @@ def count_numeric_leaves(value: Any) -> int:
             # but a direct caller may: tuple and set leaves
             # are stored values too, and skipping them
             # would undercount silently.
-            stack.extend(item)
+            stack.extend((child, ancestors) for child in item)
         elif isinstance(item, dict):
-            stack.extend(item.values())
+            stack.extend((child, ancestors) for child in item.values())
     return total
 
 

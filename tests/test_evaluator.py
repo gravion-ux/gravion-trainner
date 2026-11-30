@@ -10,6 +10,7 @@ from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 from gravion_trainner.evaluator import EvalCase, OpenAICompatibleClient, load_dataset, score_output, evaluate
+from gravion_trainner.parameters import count_numeric_leaves
 from gravion_trainner.cli import main as trainner_main
 
 class FakeClient:
@@ -210,6 +211,25 @@ class MalformedEndpointTests(unittest.TestCase):
             row = json.dumps({"id": "a", "prompt": "p", "expected_contains": ["ok"]}) + "\n"
             path.write_bytes(b"\xef\xbb\xbf" + row.encode("utf-8"))
             self.assertEqual(load_dataset(path)[0].case_id, "a")
+
+
+class ScoreOutputPaddingTests(unittest.TestCase):
+    def test_padded_phrase_matches_like_the_bare_phrase(self):
+        result = score_output("The IP address is listed.", [" ip address "])
+        self.assertEqual(result["score"], 1.0)
+        self.assertEqual(result["missing"], [])
+
+
+class NumericLeafCycleTests(unittest.TestCase):
+    def test_cyclic_container_fails_loudly(self):
+        cyclic: list = [1.0]
+        cyclic.append(cyclic)
+        with self.assertRaises(ValueError):
+            count_numeric_leaves(cyclic)
+
+    def test_shared_subcontainer_counts_at_each_position(self):
+        shared = [1.0, 2.0]
+        self.assertEqual(count_numeric_leaves([shared, shared]), 4)
 
 
 if __name__ == "__main__": unittest.main()

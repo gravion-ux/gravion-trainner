@@ -164,13 +164,17 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
         if folded not in seen_folded:
             seen_folded.add(folded)
             unique.append(item)
-    matched = [item for item in unique if item.casefold() in normalized]
-    matched_folded = {item.casefold() for item in matched}
+    # Match on the stripped folded phrase: padding around
+    # an expectation is not part of the phrase, so
+    # " ip address " must match the same output as
+    # "ip address" instead of never matching.
+    matched = [item for item in unique if item.strip().casefold() in normalized]
+    matched_folded = {item.strip().casefold() for item in matched}
     score = len(matched) / len(unique)
     return {
         "score": round(score, 4),
         "matched": matched,
-        "missing": [item for item in unique if item.casefold() not in matched_folded],
+        "missing": [item for item in unique if item.strip().casefold() not in matched_folded],
     }
 
 
