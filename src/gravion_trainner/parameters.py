@@ -226,8 +226,12 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
         if not path.is_file():
             # A missing file listed twice is one missing
             # file, not two: report each missing path once.
-            if str(path) not in seen_missing:
-                seen_missing.add(str(path))
+            # Spellings that name the same file ("./w.json"
+            # beside "w.json") are one missing file too, so
+            # dedupe on the normalized absolute spelling.
+            missing_key = str(path.absolute())
+            if missing_key not in seen_missing:
+                seen_missing.add(missing_key)
                 missing.append(str(path))
             continue
         resolved = path.resolve()
@@ -306,7 +310,13 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             # entry with no usable id is still a gap, so it is
             # named "<unnamed>" instead of vanishing.
             name = model.get("id") if isinstance(model, dict) else None
-            missing_count.append(name if isinstance(name, str) and name else "<unnamed>")
+            # A whitespace-only id names no model: report
+            # it as "<unnamed>", as the duplicate check
+            # below already treats it, instead of listing
+            # blank space as a model name.
+            missing_count.append(
+                name.strip() if isinstance(name, str) and name.strip() else "<unnamed>"
+            )
             continue
         # The same model listed twice must not inflate the
         # catalog total: a duplicated id is a catalog error,

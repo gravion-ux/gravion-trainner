@@ -686,5 +686,31 @@ class CliTests(unittest.TestCase):
             self.assertIn(name, gravion_trainner.__all__)
 
 
+class ParameterNamingTests(unittest.TestCase):
+    def test_whitespace_only_id_named_unnamed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "  ", "name": "Blank"},
+                            {"id": "a", "parameter_count": 10},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+            self.assertEqual(result["models_missing_count"], ["<unnamed>"])
+
+    def test_missing_path_spellings_dedupe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "weights.json"
+            dotted = Path(tmp) / "." / "weights.json"
+            result = count_parameters_in_paths([missing, dotted])
+            self.assertEqual(len(result["missing"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
