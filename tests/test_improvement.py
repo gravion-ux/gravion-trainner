@@ -100,6 +100,11 @@ class ParameterTests(unittest.TestCase):
         # silently.
         self.assertEqual(count_numeric_leaves({"a": (1, (2, 3)), "b": [4]}), 4)
 
+    def test_count_numeric_leaves_counts_set_leaves(self):
+        # Sets from a direct caller hold stored values
+        # too; skipping them would undercount silently.
+        self.assertEqual(count_numeric_leaves({"a": {1, 2}, "b": frozenset({3})}), 3)
+
     def test_count_parameters_in_json_file_rejects_zero_leaves(self):
         # A JSON weights file with no numeric leaves
         # stores no weights: it must fail by name

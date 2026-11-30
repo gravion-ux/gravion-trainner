@@ -30,11 +30,11 @@ def count_numeric_leaves(value: Any) -> int:
             raise ValueError("Weights data contains a non-finite numeric value")
         if isinstance(item, (int, float)):
             total += 1
-        elif isinstance(item, (list, tuple)):
-            # Decoded JSON never carries tuples, but a
-            # direct caller may: tuple leaves are stored
-            # values too, and skipping them would
-            # undercount silently.
+        elif isinstance(item, (list, tuple, set, frozenset)):
+            # Decoded JSON never carries tuples or sets,
+            # but a direct caller may: tuple and set leaves
+            # are stored values too, and skipping them
+            # would undercount silently.
             stack.extend(item)
         elif isinstance(item, dict):
             stack.extend(item.values())
