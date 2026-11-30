@@ -284,6 +284,27 @@ class ParameterTests(unittest.TestCase):
         ]
         self.assertEqual(summarize_mistakes(mistakes)["average_margin"], 0.4)
 
+    def test_summary_ignores_invalid_scores_like_non_finite(self):
+        # Scores are accuracies: an out-of-range, boolean,
+        # string or missing-value score from a direct caller
+        # is not an accuracy, so it must not poison the
+        # margin or route accuracy (or crash the summary).
+        mistakes = [
+            {"prompt": "p1", "rejected": "a", "corrected": "b", "route": "chat",
+             "score_before": 0.2, "score_after": 0.6},
+            {"prompt": "p2", "rejected": "a", "corrected": "b", "route": "chat",
+             "score_before": 0.0, "score_after": 1.5},
+            {"prompt": "p3", "rejected": "a", "corrected": "b", "route": "chat",
+             "score_before": False, "score_after": True},
+            {"prompt": "p4", "rejected": "a", "corrected": "b", "route": "chat",
+             "score_before": "0.2", "score_after": "0.6"},
+            {"prompt": "p5", "rejected": "a", "corrected": "b", "route": "chat",
+             "score_before": None, "score_after": None},
+        ]
+        summary = summarize_mistakes(mistakes)
+        self.assertEqual(summary["average_margin"], 0.4)
+        self.assertEqual(summary["route_accuracy"], {"chat": 0.6})
+
     def test_count_catalog_parameters_rejects_duplicate_model_id(self):
         # The same model listed twice would double-count its
         # parameters; the catalog total must refuse it.

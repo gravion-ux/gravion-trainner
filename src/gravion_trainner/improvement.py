@@ -234,22 +234,31 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         raise ValueError("At least one mistake record is required")
     by_route = Counter(str(mistake.get("route", "unknown")) for mistake in mistakes)
     weakest_route, weakest_count = sorted(by_route.items(), key=lambda item: (-item[1], item[0]))[0]
-    # Only finite margins count: a NaN or infinite score from
-    # a direct caller must not poison the average (and every
-    # priority derived from it) into NaN.
-    margins = [
-        margin
-        for mistake in mistakes
-        if "score_before" in mistake and "score_after" in mistake
-        for margin in [float(mistake["score_after"]) - float(mistake["score_before"])]
-        if math.isfinite(margin)
-    ]
+
+    def valid_score(value: Any) -> float | None:
+        # Scores are accuracies: only a finite number in
+        # 0..1 counts. A NaN, infinite, out-of-range,
+        # boolean or non-numeric score from a direct
+        # caller must not poison the margin or route
+        # accuracy (and every priority derived from
+        # them) with an impossible accuracy.
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        score = float(value)
+        return score if math.isfinite(score) and 0 <= score <= 1 else None
+
+    margins = []
+    for mistake in mistakes:
+        before = valid_score(mistake.get("score_before"))
+        after = valid_score(mistake.get("score_after"))
+        if before is not None and after is not None:
+            margins.append(after - before)
     _, dedup = dedupe_mistakes(mistakes)
     route_scores: dict[str, list[float]] = {}
     for mistake in mistakes:
-        score = mistake.get("score_after")
-        if isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(float(score)):
-            route_scores.setdefault(str(mistake.get("route", "unknown")), []).append(float(score))
+        score = valid_score(mistake.get("score_after"))
+        if score is not None:
+            route_scores.setdefault(str(mistake.get("route", "unknown")), []).append(score)
     route_accuracy = {
         route: round(sum(scores) / len(scores), 4) for route, scores in sorted(route_scores.items())
     }
