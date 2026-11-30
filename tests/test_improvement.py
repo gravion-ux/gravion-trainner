@@ -144,6 +144,15 @@ class ParameterTests(unittest.TestCase):
             # duplicate entry name must not count twice.
             self.assertEqual(count_parameters_in_npz_file(weights), 8)
 
+    def test_count_parameters_in_npz_accepts_uppercase_entry_suffix(self):
+        # Entry suffixes vary by writer (30 Nov 2026 cycle):
+        # an uppercase .NPY entry is still a stored array.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("W.NPY", _npy_bytes("<f8", (3,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 3)
+
     def test_count_parameters_in_paths_counts_each_file_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.json"

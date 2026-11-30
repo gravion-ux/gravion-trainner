@@ -123,7 +123,10 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
             for name in archive.namelist():
                 if name.endswith("/"):
                     continue
-                if not name.endswith(".npy"):
+                # Entry suffixes vary by writer: an uppercase
+                # .NPY entry is still a stored array, not a
+                # non-array entry.
+                if not name.lower().endswith(".npy"):
                     raise ValueError(f"Weights archive contains a non-array entry: {name}")
                 # A zip may carry the same entry name twice; the
                 # stored array is one set of parameters, so a
