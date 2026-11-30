@@ -20,6 +20,7 @@ from gravion_trainner.parameters import (
     capacity_plan,
     count_catalog_parameters,
     count_numeric_leaves,
+    count_parameters_in_json_file,
     count_parameters_in_npz_file,
     count_parameters_in_paths,
 )
@@ -92,6 +93,22 @@ class ParameterTests(unittest.TestCase):
         for _ in range(5000):
             nested = [nested]
         self.assertEqual(count_numeric_leaves(nested), 1)
+
+    def test_count_numeric_leaves_counts_tuple_leaves(self):
+        # Tuple leaves are stored values too: skipping
+        # them would undercount a direct caller's data
+        # silently.
+        self.assertEqual(count_numeric_leaves({"a": (1, (2, 3)), "b": [4]}), 4)
+
+    def test_count_parameters_in_json_file_rejects_zero_leaves(self):
+        # A JSON weights file with no numeric leaves
+        # stores no weights: it must fail by name
+        # instead of reporting a plausible-looking zero.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.json"
+            weights.write_text(json.dumps({"note": "empty"}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no numeric parameters"):
+                count_parameters_in_json_file(weights)
 
     def test_count_parameters_in_paths_reports_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -289,6 +306,54 @@ class ParameterTests(unittest.TestCase):
             weights.write_bytes(b"\x00\x01\x02")
             with self.assertRaisesRegex(ValueError, "Unsupported weights file type"):
                 count_parameters_in_paths([weights])
+
+    def test_count_parameters_in_npz_file_names_unreadable_entry(self):
+        # An entry that cannot be read (encrypted or corrupt)
+        # fails by entry name, not as a raw zip error.
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("a.npy", _npy_bytes("<f4", (3,)))
+            with mock.patch.object(
+                zipfile.ZipFile, "read", side_effect=RuntimeError("encrypted")
+            ):
+                with self.assertRaisesRegex(ValueError, "cannot be read: a.npy"):
+                    count_parameters_in_npz_file(weights)
+
+    def test_count_parameters_in_paths_rejects_directory_by_name(self):
+        # A directory is not a missing file: it must fail by
+        # name instead of hiding in the missing list.
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "directory, not a file"):
+                count_parameters_in_paths([Path(tmp)])
+
+    def test_count_parameters_in_npz_counts_subarray_elements(self):
+        # A subarray dtype stores several numeric elements
+        # per array element: (3,)<f4 over shape (2,) is six
+        # stored parameters, not a non-numeric entry.
+        header = b"{'descr': '(3,)<f4', 'fortran_order': False, 'shape': (2,), }"
+        padding = 64 - ((10 + len(header) + 1) % 64)
+        header = header + b" " * padding + b"\n"
+        payload = b"\x00" * (2 * 3 * 4)
+        entry = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header + payload
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", entry)
+            self.assertEqual(count_parameters_in_npz_file(weights), 6)
+
+    def test_count_parameters_in_npz_rejects_empty_archive(self):
+        # An archive with no array entries stores no
+        # weights: it must fail by name instead of
+        # reporting a plausible-looking zero.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w"):
+                pass
+            with self.assertRaisesRegex(ValueError, "no array entries"):
+                count_parameters_in_npz_file(weights)
 
     def test_count_catalog_parameters_names_counted_entries_missing_id(self):
         # A counted entry with no usable id cannot be deduped,

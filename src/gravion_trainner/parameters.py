@@ -30,7 +30,11 @@ def count_numeric_leaves(value: Any) -> int:
             raise ValueError("Weights data contains a non-finite numeric value")
         if isinstance(item, (int, float)):
             total += 1
-        elif isinstance(item, list):
+        elif isinstance(item, (list, tuple)):
+            # Decoded JSON never carries tuples, but a
+            # direct caller may: tuple leaves are stored
+            # values too, and skipping them would
+            # undercount silently.
             stack.extend(item)
         elif isinstance(item, dict):
             stack.extend(item.values())
@@ -46,7 +50,15 @@ def count_parameters_in_json_file(path: str | Path) -> int:
         raise ValueError(f"Cannot read weights file: {exc}") from exc
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Weights file must contain valid JSON: {weights_path}") from exc
-    return count_numeric_leaves(decoded)
+    total = count_numeric_leaves(decoded)
+    if total == 0:
+        # A JSON weights file with no numeric leaves
+        # stores no weights: reporting zero would hide
+        # a broken or empty file behind a
+        # plausible-looking count, as with an empty
+        # .npz archive.
+        raise ValueError(f"Weights file contains no numeric parameters: {weights_path}")
+    return total
 
 
 _NUMERIC_NPY_KINDS = frozenset("fiuc")
@@ -90,6 +102,22 @@ def _count_npy_array(data: bytes, name: str) -> int:
     # Structured dtypes carry a list descr; only plain numeric arrays
     # count as parameters, and boolean arrays are excluded.
     body = descr[1:] if descr[:1] in ("<", ">", "|", "=") else descr
+    # A subarray dtype ("(3,)<f4") stores several numeric
+    # elements per array element: the subarray size
+    # multiplies the stored count instead of reading as
+    # a non-numeric kind.
+    subarray = 1
+    if body.startswith("("):
+        close = body.find(")")
+        if close < 0:
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+        dims = [part.strip() for part in body[1:close].split(",") if part.strip()]
+        if not dims or any(not dim.isdigit() or int(dim) <= 0 for dim in dims):
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+        for dim in dims:
+            subarray *= int(dim)
+        body = body[close + 1 :]
+        body = body[1:] if body[:1] in ("<", ">", "|", "=") else body
     kind = body[:1]
     if kind not in _NUMERIC_NPY_KINDS:
         return 0
@@ -97,7 +125,7 @@ def _count_npy_array(data: bytes, name: str) -> int:
     if not size_text.isdigit() or int(size_text) <= 0:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     itemsize = int(size_text)
-    count = 1
+    count = subarray
     for dim in shape:
         if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
             raise ValueError(f"Weights archive entry has an invalid shape: {name}")
@@ -119,6 +147,7 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
     try:
         with zipfile.ZipFile(weights_path) as archive:
             total = 0
+            entries = 0
             seen: set[str] = set()
             for name in archive.namelist():
                 if name.endswith("/"):
@@ -134,7 +163,25 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 if name in seen:
                     continue
                 seen.add(name)
-                total += _count_npy_array(archive.read(name), name)
+                entries += 1
+                try:
+                    payload = archive.read(name)
+                except (RuntimeError, zipfile.BadZipFile) as exc:
+                    # An encrypted or corrupt entry cannot be
+                    # counted: fail by entry name instead of
+                    # leaking a raw zip error as the verdict.
+                    raise ValueError(
+                        f"Weights archive entry cannot be read: {name}"
+                    ) from exc
+                total += _count_npy_array(payload, name)
+            if entries == 0:
+                # An archive with no array entries stores
+                # no weights: reporting zero would hide a
+                # broken or empty weights file behind a
+                # plausible-looking count.
+                raise ValueError(
+                    f"Weights archive contains no array entries: {weights_path}"
+                )
             return total
     except OSError as exc:
         raise ValueError(f"Cannot read weights file: {exc}") from exc
@@ -155,6 +202,11 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
     seen_missing: set[str] = set()
     for raw_path in paths:
         path = Path(raw_path)
+        if path.is_dir():
+            # A directory is not a missing file: naming it
+            # as missing hides a caller error behind a
+            # plausible-looking gap in the count.
+            raise ValueError(f"Weights path is a directory, not a file: {path}")
         if not path.is_file():
             # A missing file listed twice is one missing
             # file, not two: report each missing path once.
