@@ -182,6 +182,16 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 raise ValueError(
                     f"Weights archive contains no array entries: {weights_path}"
                 )
+            if total == 0:
+                # An archive whose arrays store no numeric
+                # parameters (only boolean, structured or
+                # zero-size arrays) stores no weights:
+                # reporting zero would hide a broken weights
+                # file behind a plausible-looking count, as
+                # with a zero-leaf JSON weights file.
+                raise ValueError(
+                    f"Weights archive contains no numeric parameters: {weights_path}"
+                )
             return total
     except OSError as exc:
         raise ValueError(f"Cannot read weights file: {exc}") from exc
@@ -225,9 +235,16 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
             # A standalone .npy weights file counts like an
             # .npz entry, by its stored numeric elements.
             try:
-                per_file[str(path)] = _count_npy_array(path.read_bytes(), path.name)
+                count = _count_npy_array(path.read_bytes(), path.name)
             except OSError as exc:
                 raise ValueError(f"Cannot read weights file: {exc}") from exc
+            if count == 0:
+                # A standalone array with no numeric
+                # parameters stores no weights: reporting
+                # zero would hide a broken weights file
+                # behind a plausible-looking count.
+                raise ValueError(f"Weights file contains no numeric parameters: {path}")
+            per_file[str(path)] = count
         elif suffix in ("", ".json"):
             per_file[str(path)] = count_parameters_in_json_file(path)
         else:

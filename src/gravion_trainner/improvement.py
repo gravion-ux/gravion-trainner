@@ -358,6 +358,16 @@ def experiment_gate(
     ):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
             raise ValueError(f"{name} must be a finite number")
+    for name, value in (
+        ("baseline_score", baseline_score),
+        ("candidate_score", candidate_score),
+    ):
+        if not 0 <= float(value) <= 1:
+            # Scores are accuracies: a value outside
+            # 0..1 is not an accuracy, and accepting it
+            # would claim accuracy improved on a number
+            # no accuracy can take.
+            raise ValueError(f"{name} must be between 0 and 1")
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
     if float(min_gain) < 0:

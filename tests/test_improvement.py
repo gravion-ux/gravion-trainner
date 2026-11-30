@@ -339,6 +339,18 @@ class ParameterTests(unittest.TestCase):
             result = count_catalog_parameters(catalog)
             self.assertEqual(result["models_missing_id"], ["<unnamed>"])
 
+    def test_experiment_gate_rejects_scores_outside_accuracy_range(self):
+        # Scores are accuracies: a value outside 0..1
+        # is not an accuracy, and accepting it would
+        # claim accuracy improved on an impossible
+        # number.
+        with self.assertRaisesRegex(ValueError, "baseline_score must be between 0 and 1"):
+            experiment_gate(-0.1, 0.9, True)
+        with self.assertRaisesRegex(ValueError, "candidate_score must be between 0 and 1"):
+            experiment_gate(0.5, 1.5, True)
+        self.assertTrue(experiment_gate(0.0, 1.0, True)["accepted"])
+        self.assertTrue(experiment_gate(1.0, 1.0, True)["accepted"])
+
     def test_experiment_gate_rejects_negative_min_gain(self):
         # A negative minimum gain would accept an
         # accuracy regression as if accuracy had held.
@@ -403,6 +415,27 @@ class ParameterTests(unittest.TestCase):
                 pass
             with self.assertRaisesRegex(ValueError, "no array entries"):
                 count_parameters_in_npz_file(weights)
+
+    def test_count_parameters_in_npz_rejects_archive_without_numeric_parameters(self):
+        # An archive whose arrays store no numeric
+        # parameters (only boolean or zero-size arrays)
+        # stores no weights: it must fail by name instead
+        # of reporting a plausible-looking zero, as with
+        # a zero-leaf JSON weights file.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("flags.npy", _npy_bytes("|b1", (5,)))
+            with self.assertRaisesRegex(ValueError, "no numeric parameters"):
+                count_parameters_in_npz_file(weights)
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f4", (0,)))
+            with self.assertRaisesRegex(ValueError, "no numeric parameters"):
+                count_parameters_in_npz_file(weights)
+            standalone = Path(tmp) / "weights.npy"
+            standalone.write_bytes(_npy_bytes("|b1", (5,)))
+            with self.assertRaisesRegex(ValueError, "no numeric parameters"):
+                count_parameters_in_paths([standalone])
 
     def test_count_catalog_parameters_names_counted_entries_missing_id(self):
         # A counted entry with no usable id cannot be deduped,
