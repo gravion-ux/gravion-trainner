@@ -103,6 +103,29 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_accuracy_report_rejects_disagreeing_label_aliases(self):
+        # Expected and predicted aliases name one label
+        # each: two aliases carrying different values
+        # state two labels for one record, and silently
+        # keeping the first would score it against a
+        # label its author may not have meant.
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "intent": "support", "predicted_intent": "chat"}]
+            )
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat", "predicted": "support"}]
+            )
+        # Aliases agreeing once case and spacing fold are
+        # one label stated twice, and a blank alias falls
+        # through to the stated one.
+        report = accuracy_report(
+            [{"expected_intent": "Chat", "intent": " chat ", "predicted_intent": "", "predicted": "Chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+        self.assertEqual(report["per_intent"]["Chat"]["support"], 1)
+
     def test_compact_report_is_short_and_structured(self):
         report = accuracy_report(
             [

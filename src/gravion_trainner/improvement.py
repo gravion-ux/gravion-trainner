@@ -358,11 +358,21 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         score = valid_score(mistake.get("score_after"))
         if score is not None:
             route_scores.setdefault(str(mistake.get("route", "unknown")), []).append(score)
-    route_accuracy = {
-        route: round(sum(scores) / len(scores), 4) for route, scores in sorted(route_scores.items())
+    raw_route_accuracy = {
+        route: sum(scores) / len(scores) for route, scores in sorted(route_scores.items())
     }
+    route_accuracy = {
+        route: round(accuracy, 4) for route, accuracy in raw_route_accuracy.items()
+    }
+    # Rank the weakest route on the raw accuracy, not
+    # the rounded report value: two routes can both
+    # report 0.9 while their raw accuracies differ,
+    # and the weaker one must still rank first, as
+    # with weakest intents in accuracy_report.
     weakest_accuracy_route = (
-        sorted(route_accuracy.items(), key=lambda item: (item[1], item[0]))[0][0] if route_accuracy else None
+        sorted(raw_route_accuracy.items(), key=lambda item: (item[1], item[0]))[0][0]
+        if raw_route_accuracy
+        else None
     )
     return {
         "total": len(mistakes),

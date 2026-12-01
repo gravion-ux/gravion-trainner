@@ -736,6 +736,31 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(summary["by_route"], {"chat": 2, "support": 1})
         self.assertEqual(len(build_preference_pairs(mistakes)), 3)
 
+    def test_summary_ranks_weakest_accuracy_route_on_raw_accuracy(self):
+        # Both routes report 0.9 after rounding, but the
+        # raw accuracy of b_route is lower: ranking on
+        # the rounded values would name a_route weakest
+        # on alphabetical order alone.
+        mistakes = [
+            {
+                "prompt": "first prompt",
+                "rejected": "wrong",
+                "corrected": "right answer one",
+                "route": "a_route",
+                "score_after": 0.90004,
+            },
+            {
+                "prompt": "second prompt",
+                "rejected": "wrong",
+                "corrected": "right answer two",
+                "route": "b_route",
+                "score_after": 0.90001,
+            },
+        ]
+        summary = summarize_mistakes(mistakes)
+        self.assertEqual(summary["route_accuracy"], {"a_route": 0.9, "b_route": 0.9})
+        self.assertEqual(summary["weakest_accuracy_route"], "b_route")
+
     def test_load_mistakes_accepts_project_log_spellings(self):
         records = [
             {

@@ -8,12 +8,26 @@ _EXPECTED_FIELDS = ("expected_intent", "intent", "expected_route", "route", "mod
 _PREDICTED_FIELDS = ("predicted_intent", "predicted_route", "predicted", "prediction")
 
 
-def _first_text(record: dict[str, Any], fields: tuple[str, ...]) -> str | None:
+def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> str | None:
+    # The aliases name one label: two aliases carrying
+    # different values state two labels for one record,
+    # and silently keeping the first would score the
+    # record against a label its author may not have
+    # meant, as with disagreeing dataset intent fields.
+    # Aliases agreeing once case and spacing fold are
+    # one label stated twice; a blank alias still falls
+    # through to a stated one.
+    stated: set[str] = set()
+    chosen: str | None = None
     for field in fields:
         value = record.get(field)
         if isinstance(value, str) and value.strip():
-            return value.strip()
-    return None
+            stated.add(" ".join(value.split()).casefold())
+            if chosen is None:
+                chosen = value.strip()
+    if len(stated) > 1:
+        raise ValueError(f"{label} fields disagree")
+    return chosen
 
 
 def _finite_score(value: Any, field: str) -> float:
@@ -146,8 +160,8 @@ def accuracy_report(
     for index, record in enumerate(records, start=1):
         if not isinstance(record, dict):
             raise ValueError(f"Record {index} must be an object")
-        expected = _first_text(record, _EXPECTED_FIELDS) or "unknown"
-        predicted = _first_text(record, _PREDICTED_FIELDS)
+        expected = _first_text(record, _EXPECTED_FIELDS, f"Record {index} expected intent") or "unknown"
+        predicted = _first_text(record, _PREDICTED_FIELDS, f"Record {index} predicted intent")
         score = _finite_score(record["score"], f"Record {index} score") if "score" in record else None
         if "correct" in record:
             if not isinstance(record["correct"], bool):
