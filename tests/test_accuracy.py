@@ -302,8 +302,8 @@ class MistakeRegressionTests(unittest.TestCase):
         # reports read 0.9522, but the candidate's raw
         # accuracy from its counts dropped, and the gate
         # must decide on the raw delta.
-        baseline = {"accuracy": 0.9522, "total": 3055, "correct": 2910}
-        candidate = {"accuracy": 0.9522, "total": 3055, "correct": 2909}
+        baseline = {"accuracy": 0.9522, "total": 100000, "correct": 95224}
+        candidate = {"accuracy": 0.9522, "total": 100000, "correct": 95216}
         gate = promotion_gate(baseline, candidate, True)
         self.assertFalse(gate["accepted"])
         self.assertEqual(gate["reason"], "Rejected: overall accuracy dropped.")
@@ -489,6 +489,96 @@ class AccuracyCliTests(unittest.TestCase):
         candidate["regressions"] = [
             {"intent": "chat", "drop": 0.1},
             {"intent": " chat", "drop": 0.2},
+        ]
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, candidate, tests_passed=True)
+
+    def test_gate_rejects_accuracy_numbers_inconsistent_with_counts(self):
+        # A stored accuracy that disagrees with its own
+        # counts beyond four-decimal rounding is a
+        # corrupt report: recomputing silently would
+        # decide promotion on numbers that contradict
+        # each other, as with inconsistent regression
+        # numbers.
+        with self.assertRaises(ValueError):
+            promotion_gate(
+                {"accuracy": 0.99, "total": 10, "correct": 5},
+                {"accuracy": 0.5},
+                tests_passed=True,
+            )
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                baseline={
+                    "per_intent": {
+                        "chat": {"support": 10, "correct": 9, "accuracy": 0.1}
+                    }
+                },
+            )
+        # A malformed accuracy beside valid counts is
+        # waved through today because the counts branch
+        # never looks at it.
+        with self.assertRaises(ValueError):
+            promotion_gate(
+                {"accuracy": "high", "total": 10, "correct": 9},
+                {"accuracy": 0.9},
+                tests_passed=True,
+            )
+        # Consistent numbers within rounding still
+        # decide on the raw counts: both reports read
+        # 0.9522, but the raw accuracy dropped.
+        gate = promotion_gate(
+            {"accuracy": 0.9522, "total": 100000, "correct": 95224},
+            {"accuracy": 0.9522, "total": 100000, "correct": 95216},
+            tests_passed=True,
+        )
+        self.assertFalse(gate["accepted"])
+        self.assertEqual(gate["reason"], "Rejected: overall accuracy dropped.")
+
+    def test_intent_names_match_across_case_variants(self):
+        # Intent names are matched across reports, so a
+        # case variant must not hide behind a mismatched
+        # name: a "Chat" baseline against "chat"
+        # candidate records is one intent, not a drop
+        # to zero, and case-variant duplicates fail
+        # loudly as duplicated padded names do.
+        records = (
+            [{"expected_intent": "chat", "predicted_intent": "chat"}] * 9
+            + [{"expected_intent": "chat", "predicted_intent": "support"}]
+        )
+        report = accuracy_report(records, baseline={"Chat": 0.9})
+        self.assertEqual(report["regressions"], [])
+        self.assertFalse(report["promotion_blocked"])
+        report = accuracy_report(records, baseline={"Chat": 0.95})
+        self.assertEqual([entry["intent"] for entry in report["regressions"]], ["chat"])
+        with self.assertRaises(ValueError):
+            accuracy_report(records, baseline={"Chat": 0.9, "chat": 0.8})
+        # The gate matches per-intent names across
+        # reports the same way.
+        gate = promotion_gate(
+            {"accuracy": 0.9, "per_intent": {"Chat": {"accuracy": 0.9}}},
+            {"accuracy": 0.9, "per_intent": {"chat": {"accuracy": 0.9}}},
+            tests_passed=True,
+        )
+        self.assertTrue(gate["accepted"])
+        # A supplied regression under a case variant
+        # duplicates the recomputed one instead of
+        # blocking twice, and two supplied case
+        # variants of one intent are malformed.
+        baseline = {
+            "accuracy": 0.9,
+            "per_intent": {"chat": {"support": 10, "correct": 9}},
+        }
+        candidate = {
+            "accuracy": 0.95,
+            "per_intent": {"chat": {"support": 10, "correct": 8}},
+            "regressions": [{"intent": "Chat", "drop": 0.1}],
+        }
+        gate = promotion_gate(baseline, candidate, tests_passed=True)
+        self.assertEqual([entry["intent"] for entry in gate["regressions"]], ["chat"])
+        candidate["regressions"] = [
+            {"intent": "chat", "drop": 0.1},
+            {"intent": "Chat", "drop": 0.2},
         ]
         with self.assertRaises(ValueError):
             promotion_gate(baseline, candidate, tests_passed=True)

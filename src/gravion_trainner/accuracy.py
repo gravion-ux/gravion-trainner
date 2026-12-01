@@ -25,6 +25,14 @@ def _finite_score(value: Any, field: str) -> float:
     return score
 
 
+def _fold_intent_name(name: str) -> str:
+    # Intent names are matched across reports, so
+    # letter case and whitespace runs must not split
+    # one intent into two: "Chat", " chat " and
+    # "web  search" fold the way dataset intents do.
+    return " ".join(name.split()).casefold()
+
+
 def _baseline_accuracies(baseline: Any) -> dict[str, float]:
     if baseline is None:
         return {}
@@ -35,17 +43,23 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
         if not isinstance(per_intent, dict):
             raise ValueError("baseline per_intent must be an intent accuracy mapping")
         result: dict[str, float] = {}
+        seen_folded: set[str] = set()
         for intent, stats in per_intent.items():
             # Intent names are matched against candidate
             # support keys, so surrounding whitespace must
             # not hide a regression behind a mismatched
             # name; an empty or duplicated name after
             # normalising is malformed and fails loudly.
+            # Names differing only by letter case or
+            # whitespace runs name one intent twice, as
+            # case-variant catalog ids do, so duplicates
+            # are judged on the folded name.
             name = str(intent).strip()
             if not name:
                 raise ValueError("baseline intent names must not be empty")
-            if name in result:
+            if _fold_intent_name(name) in seen_folded:
                 raise ValueError(f"baseline intent {name} is duplicated")
+            seen_folded.add(_fold_intent_name(name))
             intent = name
             # A malformed baseline entry must fail loudly:
             # dropping the intent silently would hide its
@@ -63,7 +77,26 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
                         raise ValueError(f"baseline support for {intent} must be a positive integer")
                     if isinstance(correct, bool) or not isinstance(correct, int) or not 0 <= correct <= support:
                         raise ValueError(f"baseline correct for {intent} must be an integer within support")
-                    result[str(intent)] = correct / support
+                    raw_accuracy = correct / support
+                    if "accuracy" in stats:
+                        # A stored accuracy beside its own
+                        # counts must agree with them
+                        # (beyond four-decimal rounding):
+                        # silently recomputing past a
+                        # contradicting number would decide
+                        # on a corrupt report, and a
+                        # malformed accuracy must fail
+                        # loudly instead of being skipped
+                        # because the counts branch never
+                        # looked at it.
+                        stored_accuracy = _finite_score(
+                            stats["accuracy"], f"baseline accuracy for {intent}"
+                        )
+                        if abs(stored_accuracy - raw_accuracy) > 0.0002:
+                            raise ValueError(
+                                f"baseline accuracy for {intent} does not match its counts"
+                            )
+                    result[str(intent)] = raw_accuracy
                 elif "accuracy" not in stats:
                     raise ValueError(f"baseline accuracy for {intent} is missing")
                 else:
@@ -72,12 +105,14 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
                 result[str(intent)] = _finite_score(stats, f"baseline accuracy for {intent}")
         return result
     result = {}
+    seen_folded = set()
     for intent, value in baseline.items():
         name = str(intent).strip()
         if not name:
             raise ValueError("baseline intent names must not be empty")
-        if name in result:
+        if _fold_intent_name(name) in seen_folded:
             raise ValueError(f"baseline intent {name} is duplicated")
+        seen_folded.add(_fold_intent_name(name))
         result[name] = _finite_score(value, f"baseline accuracy for {name}")
     return result
 
@@ -175,15 +210,33 @@ def accuracy_report(
     ]
 
     baseline_map = _baseline_accuracies(baseline)
+    folded_support: dict[str, list[str]] = {}
+    for candidate_name in support:
+        folded_support.setdefault(_fold_intent_name(candidate_name), []).append(candidate_name)
     regressions = []
     for intent, baseline_accuracy in sorted(baseline_map.items()):
+        # Match the baseline intent against the
+        # candidate intents on the folded name: a
+        # "Chat" baseline against "chat" records is
+        # one intent, and comparing it against zero
+        # support would invent a drop to 0.0. An exact
+        # name wins; a folded name matching several
+        # candidate intents is ambiguous and fails
+        # loudly instead of picking one silently.
+        if intent in support:
+            candidate_intent: str | None = intent
+        else:
+            matches = folded_support.get(_fold_intent_name(intent), [])
+            if len(matches) > 1:
+                raise ValueError(f"baseline intent {intent} matches multiple candidate intents")
+            candidate_intent = matches[0] if matches else None
         # Decide regressions on the raw accuracy, not
         # the rounded report value: a candidate at
         # 0.90004 reports 0.9, and comparing the rounded
         # value would overstate its drop against a
         # 0.9001 baseline beyond the tolerance.
-        if support[intent]:
-            candidate_accuracy = correct_by_intent[intent] / support[intent]
+        if candidate_intent is not None:
+            candidate_accuracy = correct_by_intent[candidate_intent] / support[candidate_intent]
         else:
             candidate_accuracy = 0.0
         # Decide on the raw drop, report the rounded
@@ -194,7 +247,7 @@ def accuracy_report(
         if raw_drop > tolerance_value:
             regressions.append(
                 {
-                    "intent": intent,
+                    "intent": candidate_intent or intent,
                     "baseline_accuracy": round(float(baseline_accuracy), 4),
                     "candidate_accuracy": round(float(candidate_accuracy), 4),
                     "drop": round(raw_drop, 4),
@@ -242,7 +295,20 @@ def promotion_gate(
                 raise ValueError(f"{label} total must be a positive integer")
             if isinstance(correct, bool) or not isinstance(correct, int) or not 0 <= correct <= total:
                 raise ValueError(f"{label} correct must be an integer within total")
-            return correct / total
+            raw_accuracy = correct / total
+            if "accuracy" in report:
+                # A stored accuracy beside its own
+                # counts must agree with them (beyond
+                # four-decimal rounding), as supplied
+                # regression numbers must agree with
+                # each other: deciding on the counts
+                # while ignoring a contradicting or
+                # malformed accuracy would wave a
+                # corrupt report through the gate.
+                stored_accuracy = _finite_score(report["accuracy"], f"{label} accuracy")
+                if abs(stored_accuracy - raw_accuracy) > 0.0002:
+                    raise ValueError(f"{label} accuracy does not match its counts")
+            return raw_accuracy
         return _finite_score(report.get("accuracy"), f"{label} accuracy")
 
     baseline_accuracy = _overall_accuracy(baseline_report, "baseline")
@@ -266,11 +332,13 @@ def promotion_gate(
                 # duplicate behind a mismatched name: a
                 # normalised duplicate is malformed and
                 # fails loudly, as duplicated baseline
-                # intent names do.
+                # intent names do. Letter case folds the
+                # same way, so "Chat" beside "chat" is
+                # one intent listed twice.
                 name = intent.strip()
-                if name in seen_supplied:
+                if _fold_intent_name(name) in seen_supplied:
                     raise ValueError(f"candidate regression intent {name} is duplicated")
-                seen_supplied.add(name)
+                seen_supplied.add(_fold_intent_name(name))
                 # A kept supplied entry blocks promotion,
                 # so its numbers must be inspectable: a
                 # malformed accuracy or drop field fails
@@ -312,8 +380,17 @@ def promotion_gate(
 
     computed: list[dict[str, Any]] = []
     candidate_map = _per_intent_map(candidate_report)
+    # Per-intent names match across the two reports
+    # on the folded name, as in accuracy_report: a
+    # "Chat" baseline intent against a "chat"
+    # candidate intent is one intent, not a drop to
+    # zero. Folded candidate names are unique
+    # because duplicated folded names were rejected
+    # while reading each report.
+    folded_candidate = {_fold_intent_name(name): name for name in candidate_map}
     for intent, baseline_value in sorted(_per_intent_map(baseline_report).items()):
-        candidate_value = candidate_map.get(intent, 0.0)
+        candidate_name = intent if intent in candidate_map else folded_candidate.get(_fold_intent_name(intent))
+        candidate_value = candidate_map[candidate_name] if candidate_name is not None else 0.0
         # Decide on the raw drop, report the rounded
         # one, as in accuracy_report: rounding first
         # would hide a drop past the tolerance.
@@ -321,7 +398,7 @@ def promotion_gate(
         if raw_drop > tolerance_value:
             computed.append(
                 {
-                    "intent": intent,
+                    "intent": candidate_name or intent,
                     "baseline_accuracy": round(baseline_value, 4),
                     "candidate_accuracy": round(candidate_value, 4),
                     "drop": round(raw_drop, 4),
@@ -330,11 +407,11 @@ def promotion_gate(
     if regressions is None:
         regressions = computed
     else:
-        covered = {entry["intent"] for entry in computed}
+        covered = {_fold_intent_name(entry["intent"]) for entry in computed}
         regressions = computed + [
             entry
             for entry in regressions
-            if str(entry.get("intent", "")).strip() not in covered
+            if _fold_intent_name(str(entry.get("intent", ""))) not in covered
         ]
     # Decide on the raw delta, report the rounded one:
     # a raw drop of 0.000149 rounds to 0.0001 and would
