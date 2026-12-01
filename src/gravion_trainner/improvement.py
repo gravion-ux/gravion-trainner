@@ -137,6 +137,18 @@ def _mistake_tokens(mistake: dict[str, Any]) -> set[str]:
     return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
+def _fold_route_name(value: Any) -> str:
+    # Routes match across the fingerprint, the
+    # near-duplicate check and the summary, so they
+    # fold the way intent names fold across reports:
+    # letter case and whitespace runs must not split
+    # one route into two, or "web  search" and
+    # "web search" dedupe and count as different
+    # routes. A blank route names no route and reads
+    # as "unknown", as in the summary.
+    return " ".join(str(value).split()).casefold() or "unknown"
+
+
 def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     # Word order carries meaning (30 Nov 2026 cycle): a
     # sorted token set fingerprints "dog bites man" and
@@ -149,7 +161,7 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     # of another.
     prompt_tokens = re.findall(r"[^\W_]+", str(mistake.get("prompt", "")).casefold())
     payload = {
-        "route": str(mistake.get("route", "unknown")).strip().casefold(),
+        "route": _fold_route_name(mistake.get("route", "unknown")),
         "prompt": " ".join(prompt_tokens),
         # Internal whitespace runs carry no meaning
         # (30 Nov 2026 cycle): preference pairs already
@@ -196,7 +208,7 @@ def dedupe_mistakes(
             # route, so the near-duplicate route check
             # strips it too instead of treating " chat "
             # and "chat" as different routes.
-            if str(existing.get("route", "unknown")).strip().casefold() != str(mistake.get("route", "unknown")).strip().casefold():
+            if _fold_route_name(existing.get("route", "unknown")) != _fold_route_name(mistake.get("route", "unknown")):
                 continue
             existing_tokens = _mistake_tokens(existing)
             existing_bigrams = _bigrams(existing)
@@ -332,8 +344,8 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     if not mistakes:
         raise ValueError("At least one mistake record is required")
     # Routes fold the way the fingerprint and the
-    # near-duplicate check fold them (stripped and
-    # case-folded): "Chat" and " chat " are one route,
+    # near-duplicate check fold them (case and
+    # whitespace runs folded): "Chat" and " chat " are one route,
     # so counting the exact spellings would split its
     # mistakes, shrink its share and could name the
     # wrong weakest route. The first-seen spelling
@@ -342,7 +354,7 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
 
     def display_route(mistake: dict[str, Any]) -> str:
         name = str(mistake.get("route", "unknown")).strip() or "unknown"
-        return route_display.setdefault(name.casefold(), name)
+        return route_display.setdefault(_fold_route_name(name), name)
 
     by_route = Counter(display_route(mistake) for mistake in mistakes)
     weakest_route, weakest_count = sorted(by_route.items(), key=lambda item: (-item[1], item[0]))[0]

@@ -798,6 +798,36 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(summary["route_accuracy"], {"Chat": 0.5, "support": 0.9})
         self.assertEqual(summary["weakest_accuracy_route"], "Chat")
 
+    def test_route_names_fold_whitespace_runs_everywhere(self):
+        # Whitespace runs carry no meaning in a route
+        # name, as in intent names: "web  search" and
+        # "web search" are one route, so the pair is
+        # an exact duplicate and the summary counts
+        # one route instead of splitting its share.
+        mistakes = [
+            {
+                "prompt": "Explain TLS",
+                "rejected": "bad",
+                "corrected": "encryption authentication",
+                "route": "web  search",
+            },
+            {
+                "prompt": "Explain TLS",
+                "rejected": "bad",
+                "corrected": "encryption authentication",
+                "route": "web search",
+            },
+        ]
+        self.assertEqual(
+            mistake_fingerprint(mistakes[0]), mistake_fingerprint(mistakes[1])
+        )
+        kept, report = dedupe_mistakes(mistakes)
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(report["duplicates"][0]["kind"], "exact")
+        summary = summarize_mistakes(mistakes)
+        self.assertEqual(summary["by_route"], {"web  search": 2})
+        self.assertEqual(summary["weakest_route_share"], 1.0)
+
     def test_load_mistakes_accepts_project_log_spellings(self):
         records = [
             {
@@ -1032,6 +1062,56 @@ class CliTests(unittest.TestCase):
             self.assertEqual(params["capacity_plan"]["current_parameters"], 15)
             # Neither weights nor catalog is a caller error.
             self.assertEqual(cli.main(["params"]), 2)
+
+    def test_cli_accuracy_rejects_duplicate_json_keys(self):
+        # A repeated key keeps only its last value
+        # under a plain decode: the record would score
+        # against "support" and the baseline against
+        # 1.0, with the earlier values gone. The run
+        # must fail instead, as the dataset and mistake
+        # loaders do.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = root / "records.jsonl"
+            records.write_text(
+                '{"expected_intent": "chat", "expected_intent": "support",'
+                ' "predicted_intent": "support"}\n',
+                encoding="utf-8",
+            )
+            output = root / "accuracy.json"
+            self.assertEqual(
+                cli.main(
+                    ["accuracy", "--records", str(records), "--output", str(output)]
+                ),
+                2,
+            )
+            records.write_text(
+                json.dumps(
+                    {"expected_intent": "chat", "predicted_intent": "chat"}
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            baseline = root / "baseline.json"
+            baseline.write_text(
+                '{"per_intent": {"chat": {"accuracy": 0.5},'
+                ' "chat": {"accuracy": 1.0}}}',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                cli.main(
+                    [
+                        "accuracy",
+                        "--records",
+                        str(records),
+                        "--baseline",
+                        str(baseline),
+                        "--output",
+                        str(output),
+                    ]
+                ),
+                2,
+            )
 
     def test_public_api_exports_new_functions(self):
         for name in (

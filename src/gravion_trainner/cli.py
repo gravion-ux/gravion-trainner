@@ -5,6 +5,7 @@ import http.client
 import json
 from pathlib import Path
 import sys
+from typing import Any
 
 from .accuracy import accuracy_report, compact_report
 from .evaluator import OpenAICompatibleClient, evaluate, load_dataset
@@ -24,6 +25,21 @@ from .parameters import (
     count_parameters_in_paths,
 )
 from .projects import project_registry
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # A JSON object carrying the same key twice keeps
+    # only the last value under a plain decode, so an
+    # earlier expected label or baseline accuracy
+    # would vanish silently, as in the dataset and
+    # mistake loaders: fail loudly instead of scoring
+    # against a value nobody can inspect.
+    decoded: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in decoded:
+            raise ValueError(f"JSON object repeats key: {key}")
+        decoded[key] = value
+    return decoded
 
 
 def _write_json(path: str, payload: dict) -> Path:
@@ -132,10 +148,15 @@ def main(argv: list[str] | None = None) -> int:
             records = []
             for line in Path(args.records).read_text(encoding="utf-8-sig").splitlines():
                 if line.strip() and not line.lstrip().startswith("#"):
-                    records.append(json.loads(line))
+                    records.append(
+                        json.loads(line, object_pairs_hook=_reject_duplicate_keys)
+                    )
             baseline = None
             if args.baseline:
-                baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8-sig"))
+                baseline = json.loads(
+                    Path(args.baseline).read_text(encoding="utf-8-sig"),
+                    object_pairs_hook=_reject_duplicate_keys,
+                )
             report = accuracy_report(records, baseline=baseline)
             payload = {**report, "compact": compact_report(report)}
             output = _write_json(args.output, payload)
