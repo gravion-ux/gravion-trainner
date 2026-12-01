@@ -148,14 +148,18 @@ def accuracy_report(
             candidate_accuracy = correct_by_intent[intent] / support[intent]
         else:
             candidate_accuracy = 0.0
-        drop = round(float(baseline_accuracy) - float(candidate_accuracy), 4)
-        if drop > tolerance_value:
+        # Decide on the raw drop, report the rounded
+        # one: rounding first would hide a drop of
+        # 0.000149 behind 0.0001 and wave it through a
+        # 0.0001 tolerance it actually exceeds.
+        raw_drop = float(baseline_accuracy) - float(candidate_accuracy)
+        if raw_drop > tolerance_value:
             regressions.append(
                 {
                     "intent": intent,
                     "baseline_accuracy": round(float(baseline_accuracy), 4),
                     "candidate_accuracy": round(float(candidate_accuracy), 4),
-                    "drop": drop,
+                    "drop": round(raw_drop, 4),
                 }
             )
 
@@ -185,30 +189,48 @@ def promotion_gate(
     baseline_accuracy = _finite_score(baseline_report.get("accuracy"), "baseline accuracy")
     candidate_accuracy = _finite_score(candidate_report.get("accuracy"), "candidate accuracy")
     regressions = candidate_report.get("regressions")
+    if regressions is not None and (
+        not isinstance(regressions, list)
+        or any(not isinstance(entry, dict) for entry in regressions)
+    ):
+        # A malformed regressions field must fail
+        # loudly: treating a truthy non-list as a
+        # regression list would block promotion on a
+        # value nobody can inspect, and treating a
+        # falsy one as no regressions would wave a
+        # broken report through.
+        raise ValueError("candidate regressions must be a list of objects")
     if regressions is None:
         regressions = []
         candidate_map = _baseline_accuracies(candidate_report)
         for intent, baseline_value in sorted(_baseline_accuracies(baseline_report).items()):
             candidate_value = candidate_map.get(intent, 0.0)
-            drop = round(baseline_value - candidate_value, 4)
-            if drop > tolerance_value:
+            # Decide on the raw drop, report the rounded
+            # one, as in accuracy_report: rounding first
+            # would hide a drop past the tolerance.
+            raw_drop = baseline_value - candidate_value
+            if raw_drop > tolerance_value:
                 regressions.append(
                     {
                         "intent": intent,
                         "baseline_accuracy": round(baseline_value, 4),
                         "candidate_accuracy": round(candidate_value, 4),
-                        "drop": drop,
+                        "drop": round(raw_drop, 4),
                     }
                 )
-    delta = round(candidate_accuracy - baseline_accuracy, 4)
-    accepted = tests_passed and delta >= -tolerance_value and not regressions
+    # Decide on the raw delta, report the rounded one:
+    # a raw drop of 0.000149 rounds to 0.0001 and would
+    # pass a 0.0001 tolerance it actually exceeds.
+    raw_delta = candidate_accuracy - baseline_accuracy
+    delta = round(raw_delta, 4)
+    accepted = tests_passed and raw_delta >= -tolerance_value and not regressions
     if not tests_passed:
         reason = "Rejected: regression tests did not pass."
     elif regressions:
         reason = "Rejected: per-intent accuracy regressed."
-    elif delta < -tolerance_value:
+    elif raw_delta < -tolerance_value:
         reason = "Rejected: overall accuracy dropped."
-    elif delta > 0:
+    elif raw_delta > 0:
         reason = "Accepted: tests passed and accuracy improved."
     else:
         reason = "Accepted: tests passed and accuracy held."

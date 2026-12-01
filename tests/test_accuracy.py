@@ -249,6 +249,44 @@ class MistakeRegressionTests(unittest.TestCase):
         self.assertEqual(report["regressions"], [])
         self.assertFalse(report["promotion_blocked"])
 
+    def test_regression_drop_decides_on_raw_drop(self):
+        # 22501/25000 = 0.90004; against a 0.900189
+        # baseline the raw drop is 0.000149, past a
+        # 0.0001 tolerance, but it rounds to 0.0001:
+        # deciding on the rounded drop would wave the
+        # regression through.
+        records = (
+            [{"expected_intent": "chat", "predicted_intent": "chat"}] * 22501
+            + [{"expected_intent": "chat", "predicted_intent": "support"}] * 2499
+        )
+        report = accuracy_report(
+            records, baseline={"chat": 0.900189}, tolerance=0.0001
+        )
+        self.assertEqual([r["intent"] for r in report["regressions"]], ["chat"])
+        self.assertTrue(report["promotion_blocked"])
+
+    def test_promotion_gate_decides_on_raw_delta(self):
+        # A raw drop of 0.000149 rounds to 0.0001 and
+        # would pass a 0.0001 tolerance it exceeds; the
+        # gate must decide on the raw delta.
+        baseline = {"accuracy": 0.900189}
+        candidate = {"accuracy": 0.90004}
+        gate = promotion_gate(baseline, candidate, True, tolerance=0.0001)
+        self.assertFalse(gate["accepted"])
+        self.assertEqual(gate["delta"], -0.0001)
+
+    def test_promotion_gate_rejects_malformed_regressions(self):
+        # A regressions field that is not a list of
+        # objects is a broken report: it must fail
+        # loudly instead of blocking or passing
+        # promotion on an uninspectable value.
+        with self.assertRaises(ValueError):
+            promotion_gate(
+                {"accuracy": 0.9},
+                {"accuracy": 0.9, "regressions": "chat"},
+                True,
+            )
+
     def test_experiment_gate_accepts_accuracy_hold(self):
         self.assertTrue(experiment_gate(0.75, 0.75, True)["accepted"])
         self.assertFalse(experiment_gate(0.75, 0.74, True)["accepted"])
