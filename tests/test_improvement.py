@@ -478,6 +478,35 @@ class ParameterTests(unittest.TestCase):
         self.assertFalse(result["accepted"])
         self.assertEqual(result["delta"], 0.0)
 
+    def test_experiment_gate_reason_uses_raw_delta(self):
+        # A gain of 0.00004 rounds to 0.0 for reporting
+        # but is still an improvement, so the reason
+        # must say improved, not held.
+        result = experiment_gate(0.9, 0.90004, True)
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["delta"], 0.0)
+        self.assertIn("improved", result["reason"])
+
+    def test_dialogue_cross_check_decides_on_raw_spread(self):
+        # The disagreement threshold is a raw spread of
+        # 0.5: a spread just under it stays unflagged
+        # while a spread at it flags.
+        from gravion_trainner.evaluator import EvalCase
+
+        phrases = [f"phrase{i}" for i in range(200)]
+        full = " ".join(phrases)
+        near = " ".join(phrases[:101])  # 0.505, spread 0.495
+        half = " ".join(phrases[:100])  # 0.5, spread 0.5
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=phrases)]
+        report = dialogue_cross_check(
+            cases, {"a": lambda _p: full, "b": lambda _p: near}
+        )
+        self.assertEqual(report["disagreements"], [])
+        report = dialogue_cross_check(
+            cases, {"a": lambda _p: full, "b": lambda _p: half}
+        )
+        self.assertEqual(report["disagreements"], ["c1"])
+
     def test_fingerprint_folds_internal_whitespace(self):
         # Internal whitespace runs carry no meaning, so
         # outputs differing only by spacing fingerprint

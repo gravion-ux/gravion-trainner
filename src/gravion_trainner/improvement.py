@@ -433,7 +433,7 @@ def experiment_gate(
     accepted = tests_passed and raw_delta >= float(min_gain)
     if not tests_passed:
         reason = "Rejected: regression tests did not pass."
-    elif accepted and delta > 0:
+    elif accepted and raw_delta > 0:
         reason = "Accepted: tests passed and accuracy improved."
     elif accepted:
         reason = "Accepted: tests passed and accuracy held."
@@ -476,9 +476,13 @@ def dialogue_cross_check(
             outputs[name] = output
         best = max(scores.values())
         worst = min(scores.values())
-        consensus = round(sum(scores.values()) / len(scores), 4)
-        consensus_total += consensus
-        disagreement = round(best - worst, 4) >= 0.5
+        raw_consensus = sum(scores.values()) / len(scores)
+        consensus = round(raw_consensus, 4)
+        consensus_total += raw_consensus
+        # Decide on the raw spread, report the rounded
+        # one: a raw spread of 0.49996 rounds to 0.5
+        # yet is under the 0.5 disagreement threshold.
+        disagreement = (best - worst) >= 0.5
         entry = {
             "id": case.case_id,
             "scores": scores,
