@@ -275,6 +275,28 @@ class MistakeRegressionTests(unittest.TestCase):
         self.assertFalse(gate["accepted"])
         self.assertEqual(gate["delta"], -0.0001)
 
+    def test_promotion_gate_recomputes_raw_per_intent_accuracy(self):
+        # Per-intent accuracy fields are rounded: the
+        # rounded drop here is 0.0001, inside tolerance,
+        # but the raw drop from the counts is 0.00013
+        # and must block promotion.
+        baseline = {
+            "accuracy": 0.9,
+            "per_intent": {
+                "chat": {"support": 100000, "correct": 90014, "accuracy": 0.9001}
+            },
+        }
+        candidate = {
+            "accuracy": 0.9,
+            "per_intent": {
+                "chat": {"support": 100000, "correct": 90001, "accuracy": 0.9}
+            },
+            "regressions": [],
+        }
+        gate = promotion_gate(baseline, candidate, True, tolerance=0.0001)
+        self.assertFalse(gate["accepted"])
+        self.assertEqual([r["intent"] for r in gate["regressions"]], ["chat"])
+
     def test_promotion_gate_rejects_malformed_regressions(self):
         # A regressions field that is not a list of
         # objects is a broken report: it must fail

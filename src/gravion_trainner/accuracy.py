@@ -40,9 +40,23 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
             # dropping the intent silently would hide its
             # regression and leave promotion unblocked.
             if isinstance(stats, dict):
-                if "accuracy" not in stats:
+                if "support" in stats and "correct" in stats:
+                    # Recompute the raw accuracy from the
+                    # counts: the stored accuracy field is
+                    # rounded, and deciding a regression on
+                    # the rounded value would hide a raw
+                    # drop past the tolerance.
+                    support = stats["support"]
+                    correct = stats["correct"]
+                    if isinstance(support, bool) or not isinstance(support, int) or support <= 0:
+                        raise ValueError(f"baseline support for {intent} must be a positive integer")
+                    if isinstance(correct, bool) or not isinstance(correct, int) or not 0 <= correct <= support:
+                        raise ValueError(f"baseline correct for {intent} must be an integer within support")
+                    result[str(intent)] = correct / support
+                elif "accuracy" not in stats:
                     raise ValueError(f"baseline accuracy for {intent} is missing")
-                result[str(intent)] = _finite_score(stats["accuracy"], f"baseline accuracy for {intent}")
+                else:
+                    result[str(intent)] = _finite_score(stats["accuracy"], f"baseline accuracy for {intent}")
             else:
                 result[str(intent)] = _finite_score(stats, f"baseline accuracy for {intent}")
         return result
