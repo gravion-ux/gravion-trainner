@@ -424,8 +424,13 @@ def experiment_gate(
         # claims accuracy held: the gate only accepts
         # improvements or holds.
         raise ValueError("min_gain must not be negative")
-    delta = round(float(candidate_score) - float(baseline_score), 4)
-    accepted = tests_passed and delta >= float(min_gain)
+    # Decide on the raw delta, report the rounded one:
+    # rounding first would accept a gain below the
+    # minimum (0.00004 rounds to 0.0 yet is under a
+    # 0.0001 minimum) or reject one above it.
+    raw_delta = float(candidate_score) - float(baseline_score)
+    delta = round(raw_delta, 4)
+    accepted = tests_passed and raw_delta >= float(min_gain)
     if not tests_passed:
         reason = "Rejected: regression tests did not pass."
     elif accepted and delta > 0:

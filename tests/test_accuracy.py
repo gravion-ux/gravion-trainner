@@ -233,6 +233,22 @@ class MistakeRegressionTests(unittest.TestCase):
         self.assertEqual(good["accuracy"], 1.0)
         self.assertEqual(bad["accuracy"], 0.0)
 
+    def test_regression_decides_on_raw_accuracy(self):
+        # 22501/25000 = 0.90004 reports as 0.9; against a
+        # 0.9001 baseline the raw drop is 0.00006, inside
+        # a 0.0001 tolerance, so no regression is raised
+        # even though the rounded drop would exceed it.
+        records = (
+            [{"expected_intent": "chat", "predicted_intent": "chat"}] * 22501
+            + [{"expected_intent": "chat", "predicted_intent": "support"}] * 2499
+        )
+        report = accuracy_report(
+            records, baseline={"chat": 0.9001}, tolerance=0.0001
+        )
+        self.assertEqual(report["per_intent"]["chat"]["accuracy"], 0.9)
+        self.assertEqual(report["regressions"], [])
+        self.assertFalse(report["promotion_blocked"])
+
     def test_experiment_gate_accepts_accuracy_hold(self):
         self.assertTrue(experiment_gate(0.75, 0.75, True)["accepted"])
         self.assertFalse(experiment_gate(0.75, 0.74, True)["accepted"])

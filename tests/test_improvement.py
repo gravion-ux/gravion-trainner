@@ -469,6 +469,15 @@ class ParameterTests(unittest.TestCase):
             experiment_gate(0.5, 1.0, True, min_gain=1.5)
         self.assertTrue(experiment_gate(0.0, 1.0, True, min_gain=1.0)["accepted"])
 
+    def test_experiment_gate_decides_on_raw_delta(self):
+        # A gain of 0.00004 rounds to 0.0 for reporting
+        # but is below a 0.0001 minimum gain, so the
+        # gate must reject it instead of accepting the
+        # rounded hold.
+        result = experiment_gate(0.9, 0.90004, True, min_gain=0.0001)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["delta"], 0.0)
+
     def test_fingerprint_folds_internal_whitespace(self):
         # Internal whitespace runs carry no meaning, so
         # outputs differing only by spacing fingerprint

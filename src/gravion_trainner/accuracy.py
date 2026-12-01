@@ -139,7 +139,15 @@ def accuracy_report(
     baseline_map = _baseline_accuracies(baseline)
     regressions = []
     for intent, baseline_accuracy in sorted(baseline_map.items()):
-        candidate_accuracy = per_intent.get(intent, {}).get("accuracy", 0.0)
+        # Decide regressions on the raw accuracy, not
+        # the rounded report value: a candidate at
+        # 0.90004 reports 0.9, and comparing the rounded
+        # value would overstate its drop against a
+        # 0.9001 baseline beyond the tolerance.
+        if support[intent]:
+            candidate_accuracy = correct_by_intent[intent] / support[intent]
+        else:
+            candidate_accuracy = 0.0
         drop = round(float(baseline_accuracy) - float(candidate_accuracy), 4)
         if drop > tolerance_value:
             regressions.append(
