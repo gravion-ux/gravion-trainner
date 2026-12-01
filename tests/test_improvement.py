@@ -557,6 +557,35 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(len(kept), 1)
         self.assertEqual(report["duplicates"][0]["kind"], "exact")
 
+    def test_non_latin_prompts_keep_distinct_mistake_fingerprints(self):
+        # Tokenizing only a-z0-9 drops non-Latin words, so
+        # two different prompts would fingerprint alike
+        # and the second mistake would drop as an exact
+        # duplicate nobody wrote, as dataset cases once
+        # did. Near-duplicate scoring must see the words
+        # too, or a repeated non-Latin mistake inflates
+        # the training signal.
+        left = {
+            "prompt": "मुझे मदद चाहिए",
+            "rejected": "गलत उत्तर",
+            "corrected": "सही उत्तर",
+            "route": "chat",
+        }
+        right = dict(left, prompt="कृपया सहायता करें")
+        self.assertNotEqual(mistake_fingerprint(left), mistake_fingerprint(right))
+        kept, _ = dedupe_mistakes([left, right])
+        self.assertEqual(len(kept), 2)
+        near = {
+            "prompt": "मुझे अपने खाते का पासवर्ड बदलना है",
+            "rejected": "खाता बंद है",
+            "corrected": "पासवर्ड रीसेट लिंक का उपयोग करें",
+            "route": "support",
+        }
+        repeated = dict(near, corrected="पासवर्ड रीसेट लिंक का उपयोग करें अभी")
+        kept, report = dedupe_mistakes([near, repeated])
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(report["duplicates"][0]["kind"], "near")
+
     def test_experiment_gate_rejects_negative_min_gain(self):
         # A negative minimum gain would accept an
         # accuracy regression as if accuracy had held.
@@ -766,6 +795,49 @@ class ImprovementTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 load_mistakes(path)
+
+    def test_load_mistakes_rejects_conflicting_aliases(self):
+        # Two aliases carrying different values state two
+        # rejected outputs (or two routes) for one record;
+        # keeping the first silently would train on a
+        # record nobody wrote, as conflicting dataset
+        # intent aliases once evaluated against an intent
+        # the author may not have meant. Aliases that
+        # agree once case and spacing fold are one value
+        # stated twice and load as that value.
+        conflicting = [
+            {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "rejected_output": "TLS is a cipher suite",
+                "corrected": "TLS provides encryption",
+            },
+            {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "corrected": "TLS provides encryption",
+                "route": "chat",
+                "module": "support",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            for record in conflicting:
+                path.write_text(json.dumps(record), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "fields disagree"):
+                    load_mistakes(path)
+            agreeing = {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "rejected_output": " tls  is a file format ",
+                "corrected": "TLS provides encryption",
+                "route": "chat",
+                "module": " Chat ",
+            }
+            path.write_text(json.dumps(agreeing), encoding="utf-8")
+            mistakes = load_mistakes(path)
+        self.assertEqual(mistakes[0]["rejected"], "TLS is a file format")
+        self.assertEqual(mistakes[0]["route"], "chat")
 
     def test_load_mistakes_rejects_bad_score(self):
         with tempfile.TemporaryDirectory() as tmp:

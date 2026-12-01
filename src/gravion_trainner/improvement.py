@@ -23,15 +23,28 @@ _ROUTE_FIELDS = ("route", "module", "expected_intent", "expected_route", "model_
 
 
 def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:
+    # The aliases name one field: two aliases carrying
+    # different values state two outputs (or two routes)
+    # for one record, and silently keeping the first
+    # would train on a record nobody wrote. Aliases
+    # agreeing once case and spacing fold are one value
+    # stated twice; a blank alias still falls through
+    # to a stated one.
+    stated: set[str] = set()
     fallback: Any = None
+    chosen: Any = None
     for field in fields:
         if field in raw:
             value = raw[field]
             if fallback is None:
                 fallback = value
             if isinstance(value, str) and value.strip():
-                return value
-    return fallback
+                stated.add(" ".join(value.split()).casefold())
+                if chosen is None:
+                    chosen = value
+    if len(stated) > 1:
+        raise ValueError(f"{fields[0]} fields disagree")
+    return chosen if chosen is not None else fallback
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -82,12 +95,18 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
         if not isinstance(raw, dict):
             raise ValueError(f"Line {line_number} must contain a JSON object")
         record: dict[str, Any] = {}
-        for field, aliases in _FIELD_ALIASES.items():
-            value = _aliased_value(raw, aliases)
+        try:
+            aliased = {
+                field: _aliased_value(raw, aliases)
+                for field, aliases in _FIELD_ALIASES.items()
+            }
+            route = _aliased_value(raw, _ROUTE_FIELDS)
+        except ValueError as exc:
+            raise ValueError(f"Line {line_number}: {exc}") from exc
+        for field, value in aliased.items():
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Line {line_number} requires a non-empty string field {field}")
             record[field] = value.strip()
-        route = _aliased_value(raw, _ROUTE_FIELDS)
         if route is None:
             route = "unknown"
         if not isinstance(route, str) or not route.strip():
@@ -109,7 +128,12 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
 
 def _mistake_tokens(mistake: dict[str, Any]) -> set[str]:
     text = " ".join(str(mistake.get(field, "")) for field in ("prompt", "corrected"))
-    return set(re.findall(r"[a-z0-9]+", text.casefold()))
+    # Unicode word characters, not only a-z0-9: a
+    # prompt written in a non-Latin script must
+    # contribute its words, or near-duplicate scoring
+    # sees no tokens and a repeated mistake inflates
+    # the training signal.
+    return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
 def mistake_fingerprint(mistake: dict[str, Any]) -> str:
@@ -117,7 +141,12 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     # sorted token set fingerprints "dog bites man" and
     # "man bites dog" alike, so the prompt keeps its
     # token order and repeats.
-    prompt_tokens = re.findall(r"[a-z0-9]+", str(mistake.get("prompt", "")).casefold())
+    # Unicode word characters, as in _mistake_tokens:
+    # tokenizing only a-z0-9 drops non-Latin words, so
+    # two different prompts would fingerprint alike
+    # and one mistake would drop as an exact duplicate
+    # of another.
+    prompt_tokens = re.findall(r"[^\W_]+", str(mistake.get("prompt", "")).casefold())
     payload = {
         "route": str(mistake.get("route", "unknown")).strip().casefold(),
         "prompt": " ".join(prompt_tokens),
@@ -153,7 +182,7 @@ def dedupe_mistakes(
         # ordered token pairs and a reorder scores low.
         def _bigrams(record: dict[str, Any]) -> set[tuple[str, str]]:
             words = re.findall(
-                r"[a-z0-9]+",
+                r"[^\W_]+",
                 " ".join(str(record.get(field, "")) for field in ("prompt", "corrected")).casefold(),
             )
             return set(zip(words, words[1:]))
