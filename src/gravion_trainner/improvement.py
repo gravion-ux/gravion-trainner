@@ -318,8 +318,14 @@ def check_mistake_regressions(
     cases = mistake_regression_cases(mistakes)
     if not cases:
         raise ValueError("At least one usable mistake record is required")
+    # Compare through the same folding that decides
+    # whether a record carries preference signal: a
+    # rejected output repeated with different spacing
+    # or case is still the rejected output, and a
+    # strip-and-casefold comparison would let it pass
+    # as a fix.
     rejected_by_prompt = {
-        str(mistake["prompt"]): str(mistake["rejected"]).strip().casefold()
+        _normalized_output(mistake["prompt"]): _normalized_output(mistake["rejected"])
         for mistake in mistakes
     }
     results = []
@@ -327,7 +333,7 @@ def check_mistake_regressions(
     for case in cases:
         output = responder(case.prompt)
         scored = score_output(output, case.expected_contains)
-        ok = scored["score"] >= 1.0 and output.strip().casefold() != rejected_by_prompt.get(case.prompt, "")
+        ok = scored["score"] >= 1.0 and _normalized_output(output) != rejected_by_prompt.get(_normalized_output(case.prompt), "")
         passed += int(ok)
         results.append({"id": case.case_id, "intent": case.intent, "passed": ok, **scored, "output": output})
     return {

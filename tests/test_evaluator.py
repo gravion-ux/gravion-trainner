@@ -233,6 +233,23 @@ class ScoreOutputPaddingTests(unittest.TestCase):
         self.assertEqual(result["missing"], [])
 
 
+class CaseIdWhitespaceFoldTests(unittest.TestCase):
+    def test_case_ids_differing_only_by_whitespace_runs_are_duplicates(self):
+        # "case 1" beside "case  1" is one case listed
+        # twice, as "Case-1" beside "case-1" already is.
+        import tempfile
+
+        rows = (
+            '{"id": "case 1", "prompt": "p", "expected_contains": ["x"]}\n'
+            '{"id": "case  1", "prompt": "q", "expected_contains": ["y"]}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_dataset(path)
+
+
 class NumericLeafCycleTests(unittest.TestCase):
     def test_cyclic_container_fails_loudly(self):
         cyclic: list = [1.0]

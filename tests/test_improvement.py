@@ -11,6 +11,7 @@ from gravion_trainner import cli
 from gravion_trainner.evaluator import EvalCase
 from gravion_trainner.improvement import (
     build_preference_pairs,
+    check_mistake_regressions,
     dedupe_mistakes,
     dialogue_cross_check,
     experiment_gate,
@@ -1174,6 +1175,25 @@ class ParameterNamingTests(unittest.TestCase):
                 archive.writestr("b.npy", _npy_bytes("<f4", (3,)))
             result = count_parameters_in_paths([weights])
             self.assertEqual(result["current_parameters"], 5)
+
+
+class RejectedOutputRespacingTests(unittest.TestCase):
+    def test_rejected_output_repeated_with_new_spacing_still_fails(self):
+        # A responder repeating the rejected output with
+        # different internal spacing has not fixed the
+        # mistake, even when the key terms score.
+        mistakes = [
+            {
+                "prompt": "capital of peru",
+                "rejected": "The capital of Peru is Lima city",
+                "corrected": "The capital of Peru is Lima",
+                "route": "chat",
+            }
+        ]
+        result = check_mistake_regressions(
+            mistakes, lambda prompt: "The capital of Peru  is Lima city"
+        )
+        self.assertEqual(result["passed"], 0)
 
 
 if __name__ == "__main__":
