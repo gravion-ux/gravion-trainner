@@ -126,6 +126,50 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertEqual(report["accuracy"], 1.0)
         self.assertEqual(report["per_intent"]["Chat"]["support"], 1)
 
+    def test_accuracy_report_folds_intent_names_when_scoring_records(self):
+        # Intent names fold the way they match across
+        # reports: a case-variant prediction is the
+        # expected intent, not a confusion, and records
+        # stating one intent under case variants group
+        # into one per_intent entry instead of two
+        # entries the promotion gate rejects as
+        # duplicated.
+        report = accuracy_report(
+            [
+                {"expected_intent": "Chat", "predicted_intent": "chat"},
+                {"expected_intent": "chat", "predicted_intent": "CHAT", "correct": True},
+                {"expected_intent": "web  search", "predicted_intent": "web search"},
+            ]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+        self.assertEqual(report["confusion_pairs"], [])
+        self.assertEqual(report["per_intent"]["Chat"]["support"], 2)
+        self.assertNotIn("chat", report["per_intent"])
+        gate = promotion_gate(
+            {"accuracy": 1.0, "per_intent": {"chat": {"accuracy": 1.0}}},
+            report,
+            tests_passed=True,
+        )
+        self.assertTrue(gate["accepted"])
+        # A correct flag denying a case-variant match
+        # still contradicts its predicted label, and
+        # case-variant predictions share one confusion
+        # pair under the first-seen spelling.
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "Chat", "correct": False}]
+            )
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat", "predicted_intent": "Support"},
+                {"expected_intent": "chat", "predicted_intent": "support"},
+            ]
+        )
+        self.assertEqual(
+            report["confusion_pairs"],
+            [{"expected": "chat", "predicted": "Support", "count": 2}],
+        )
+
     def test_compact_report_is_short_and_structured(self):
         report = accuracy_report(
             [

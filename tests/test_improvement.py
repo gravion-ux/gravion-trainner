@@ -761,6 +761,43 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(summary["route_accuracy"], {"a_route": 0.9, "b_route": 0.9})
         self.assertEqual(summary["weakest_accuracy_route"], "b_route")
 
+    def test_summary_folds_route_names_like_dedupe(self):
+        # Routes fold the way the fingerprint and the
+        # near-duplicate check fold them: "Chat" and
+        # " chat " are one route, so counting the exact
+        # spellings would split its mistakes, shrink
+        # its share and could name the wrong weakest
+        # route. The first-seen spelling names it.
+        mistakes = [
+            {
+                "prompt": "explain gravity simply",
+                "rejected": "echo fallback",
+                "corrected": "gravity pulls masses together",
+                "route": "Chat",
+                "score_after": 0.5,
+            },
+            {
+                "prompt": "describe ocean tides",
+                "rejected": "echo fallback",
+                "corrected": "the moon pulls ocean water",
+                "route": " chat ",
+                "score_after": 0.5,
+            },
+            {
+                "prompt": "reset a forgotten password",
+                "rejected": "echo fallback",
+                "corrected": "use the account recovery link",
+                "route": "support",
+                "score_after": 0.9,
+            },
+        ]
+        summary = summarize_mistakes(mistakes)
+        self.assertEqual(summary["by_route"], {"Chat": 2, "support": 1})
+        self.assertEqual(summary["weakest_route"], "Chat")
+        self.assertEqual(summary["weakest_route_share"], 0.6667)
+        self.assertEqual(summary["route_accuracy"], {"Chat": 0.5, "support": 0.9})
+        self.assertEqual(summary["weakest_accuracy_route"], "Chat")
+
     def test_load_mistakes_accepts_project_log_spellings(self):
         records = [
             {

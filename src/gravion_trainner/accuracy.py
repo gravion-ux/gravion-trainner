@@ -156,23 +156,42 @@ def accuracy_report(
     score_counts: Counter[str] = Counter()
     confusion: Counter[tuple[str, str]] = Counter()
     correct_total = 0
+    # Intent names fold the way they match across
+    # reports: "Chat", " chat " and "web  search" state
+    # one intent, so records are grouped and scored on
+    # the folded name and the first-seen spelling names
+    # the intent in the report. Scoring on the exact
+    # spelling would mark a case-variant prediction
+    # wrong and split one intent into two per_intent
+    # entries the promotion gate then rejects as
+    # duplicated.
+    expected_display: dict[str, str] = {}
+    predicted_display: dict[str, str] = {}
 
     for index, record in enumerate(records, start=1):
         if not isinstance(record, dict):
             raise ValueError(f"Record {index} must be an object")
-        expected = _first_text(record, _EXPECTED_FIELDS, f"Record {index} expected intent") or "unknown"
-        predicted = _first_text(record, _PREDICTED_FIELDS, f"Record {index} predicted intent")
+        expected_name = _first_text(record, _EXPECTED_FIELDS, f"Record {index} expected intent") or "unknown"
+        expected_fold = _fold_intent_name(expected_name)
+        expected = expected_display.setdefault(expected_fold, expected_name)
+        predicted_name = _first_text(record, _PREDICTED_FIELDS, f"Record {index} predicted intent")
+        predicted = (
+            predicted_display.setdefault(_fold_intent_name(predicted_name), predicted_name)
+            if predicted_name is not None
+            else None
+        )
+        labels_match = predicted is not None and _fold_intent_name(predicted) == expected_fold
         score = _finite_score(record["score"], f"Record {index} score") if "score" in record else None
         if "correct" in record:
             if not isinstance(record["correct"], bool):
                 raise ValueError(f"Record {index} correct must be a boolean")
             correct = record["correct"]
-            if predicted is not None and correct != (predicted == expected):
+            if predicted is not None and correct != labels_match:
                 raise ValueError(
                     f"Record {index} correct flag contradicts its predicted label"
                 )
         elif predicted is not None:
-            correct = predicted == expected
+            correct = labels_match
         elif score is not None:
             correct = score >= threshold
         else:
@@ -184,7 +203,7 @@ def accuracy_report(
         if correct:
             correct_total += 1
             correct_by_intent[expected] += 1
-        elif predicted != expected:
+        elif _fold_intent_name(predicted) != expected_fold:
             confusion[(expected, predicted)] += 1
         if score is not None:
             score_totals[expected] += score
@@ -224,26 +243,18 @@ def accuracy_report(
     ]
 
     baseline_map = _baseline_accuracies(baseline)
-    folded_support: dict[str, list[str]] = {}
-    for candidate_name in support:
-        folded_support.setdefault(_fold_intent_name(candidate_name), []).append(candidate_name)
+    # Candidate intents are grouped on the folded
+    # name above, so each folded name names exactly
+    # one candidate intent.
+    folded_support = {_fold_intent_name(name): name for name in support}
     regressions = []
     for intent, baseline_accuracy in sorted(baseline_map.items()):
         # Match the baseline intent against the
         # candidate intents on the folded name: a
         # "Chat" baseline against "chat" records is
         # one intent, and comparing it against zero
-        # support would invent a drop to 0.0. An exact
-        # name wins; a folded name matching several
-        # candidate intents is ambiguous and fails
-        # loudly instead of picking one silently.
-        if intent in support:
-            candidate_intent: str | None = intent
-        else:
-            matches = folded_support.get(_fold_intent_name(intent), [])
-            if len(matches) > 1:
-                raise ValueError(f"baseline intent {intent} matches multiple candidate intents")
-            candidate_intent = matches[0] if matches else None
+        # support would invent a drop to 0.0.
+        candidate_intent = folded_support.get(_fold_intent_name(intent))
         # Decide regressions on the raw accuracy, not
         # the rounded report value: a candidate at
         # 0.90004 reports 0.9, and comparing the rounded

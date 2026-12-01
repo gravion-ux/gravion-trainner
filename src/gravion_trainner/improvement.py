@@ -331,7 +331,20 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     """Summarize mistake numbers: route counts, weakest route and margins."""
     if not mistakes:
         raise ValueError("At least one mistake record is required")
-    by_route = Counter(str(mistake.get("route", "unknown")) for mistake in mistakes)
+    # Routes fold the way the fingerprint and the
+    # near-duplicate check fold them (stripped and
+    # case-folded): "Chat" and " chat " are one route,
+    # so counting the exact spellings would split its
+    # mistakes, shrink its share and could name the
+    # wrong weakest route. The first-seen spelling
+    # names the route in the summary.
+    route_display: dict[str, str] = {}
+
+    def display_route(mistake: dict[str, Any]) -> str:
+        name = str(mistake.get("route", "unknown")).strip() or "unknown"
+        return route_display.setdefault(name.casefold(), name)
+
+    by_route = Counter(display_route(mistake) for mistake in mistakes)
     weakest_route, weakest_count = sorted(by_route.items(), key=lambda item: (-item[1], item[0]))[0]
 
     def valid_score(value: Any) -> float | None:
@@ -357,7 +370,7 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     for mistake in mistakes:
         score = valid_score(mistake.get("score_after"))
         if score is not None:
-            route_scores.setdefault(str(mistake.get("route", "unknown")), []).append(score)
+            route_scores.setdefault(display_route(mistake), []).append(score)
     raw_route_accuracy = {
         route: sum(scores) / len(scores) for route, scores in sorted(route_scores.items())
     }
