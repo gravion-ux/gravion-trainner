@@ -887,6 +887,29 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(report["disagreements"], ["tls"])
         self.assertEqual(report["results"][0]["spread"], 1.0)
 
+    def test_dialogue_cross_check_survives_a_failing_responder(self):
+        # One responder raising on a prompt scores zero for
+        # that case and is named as a failure; the check
+        # still completes for the remaining responders.
+        def broken(prompt):
+            raise RuntimeError("responder down")
+
+        cases = [EvalCase("tls", "Explain TLS", ["encryption", "authentication"])]
+        report = dialogue_cross_check(
+            cases,
+            {
+                "model-a": lambda prompt: "TLS provides encryption and authentication.",
+                "model-b": broken,
+                "model-c": lambda prompt: None,
+            },
+        )
+        result = report["results"][0]
+        self.assertEqual(result["scores"]["model-a"], 1.0)
+        self.assertEqual(result["scores"]["model-b"], 0.0)
+        self.assertEqual(result["scores"]["model-c"], 0.0)
+        self.assertEqual(result["failures"], {"model-b": "RuntimeError", "model-c": "ValueError"})
+        self.assertEqual(report["disagreements"], ["tls"])
+
 
 class CliTests(unittest.TestCase):
     def test_cli_params_and_improve_write_reports(self):

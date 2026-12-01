@@ -115,6 +115,24 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertEqual(compact["duplicates_removed"], 2)
         self.assertNotIn("results", compact)
 
+    def test_compact_report_only_slices_ranked_lists(self):
+        # A mapping or bare string under a ranked-list key
+        # is not a top three: slicing it would crash the
+        # summary or report its first characters as entries.
+        compact = compact_report(
+            {
+                "accuracy": 0.5,
+                "confusion_pairs": {"chat": "support"},
+                "regressions": "none",
+            }
+        )
+        self.assertNotIn("top_confusions", compact)
+        self.assertNotIn("regressions", compact)
+        ranked = compact_report(
+            {"confusion_pairs": [["a", "b"], ["c", "d"], ["e", "f"], ["g", "h"]]}
+        )
+        self.assertEqual(len(ranked["top_confusions"]), 3)
+
 
 class DedupTests(unittest.TestCase):
     def test_dedupe_cases_removes_exact_and_near_duplicates(self):

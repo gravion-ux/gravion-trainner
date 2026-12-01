@@ -536,10 +536,20 @@ def dialogue_cross_check(
     for case in cases:
         scores: dict[str, float] = {}
         outputs: dict[str, str] = {}
+        failures: dict[str, str] = {}
         for name, responder in responders.items():
-            output = responder(case.prompt)
-            scores[name] = float(score_output(output, case.expected_contains)["score"])
-            outputs[name] = output
+            # One responder failing on one prompt must not
+            # abort the whole cross-check: it scores zero
+            # for that case and the failure is named, so
+            # the remaining responders still compare.
+            try:
+                output = responder(case.prompt)
+                scores[name] = float(score_output(output, case.expected_contains)["score"])
+                outputs[name] = output
+            except Exception as exc:  # noqa: BLE001 - responder boundary
+                scores[name] = 0.0
+                outputs[name] = ""
+                failures[name] = type(exc).__name__
         best = max(scores.values())
         worst = min(scores.values())
         raw_consensus = sum(scores.values()) / len(scores)
@@ -557,6 +567,8 @@ def dialogue_cross_check(
             "disagreement": disagreement,
             "outputs": outputs,
         }
+        if failures:
+            entry["failures"] = failures
         results.append(entry)
         if disagreement:
             disagreements.append(case.case_id)

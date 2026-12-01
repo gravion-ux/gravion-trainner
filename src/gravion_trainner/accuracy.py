@@ -501,9 +501,13 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
     weakest = report.get("weakest_intents") or report.get("weakest_route")
     if weakest:
         compact["weakest"] = weakest[:3] if isinstance(weakest, list) else weakest
-    if report.get("confusion_pairs"):
+    # Only lists slice into a top three: a mapping or a
+    # bare string under these keys is not a ranked list,
+    # and slicing it would crash the summary or report
+    # its first characters as if they were entries.
+    if isinstance(report.get("confusion_pairs"), list) and report["confusion_pairs"]:
         compact["top_confusions"] = report["confusion_pairs"][:3]
-    if report.get("regressions"):
+    if isinstance(report.get("regressions"), list) and report["regressions"]:
         compact["regressions"] = report["regressions"][:3]
     dedup = report.get("dedup")
     if isinstance(dedup, dict):
