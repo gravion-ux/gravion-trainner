@@ -208,9 +208,37 @@ def promotion_gate(
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
     tolerance_value = _finite_score(tolerance, "tolerance")
-    baseline_accuracy = _finite_score(baseline_report.get("accuracy"), "baseline accuracy")
-    candidate_accuracy = _finite_score(candidate_report.get("accuracy"), "candidate accuracy")
+
+    def _overall_accuracy(report: dict[str, Any], label: str) -> float:
+        # Recompute the raw overall accuracy from the
+        # counts when the report carries them: the
+        # stored accuracy field is rounded, and two
+        # reports can both read 0.9522 while their raw
+        # accuracies differ by a real drop.
+        if "correct" in report or "total" in report:
+            total = report.get("total")
+            correct = report.get("correct")
+            if isinstance(total, bool) or not isinstance(total, int) or total <= 0:
+                raise ValueError(f"{label} total must be a positive integer")
+            if isinstance(correct, bool) or not isinstance(correct, int) or not 0 <= correct <= total:
+                raise ValueError(f"{label} correct must be an integer within total")
+            return correct / total
+        return _finite_score(report.get("accuracy"), f"{label} accuracy")
+
+    baseline_accuracy = _overall_accuracy(baseline_report, "baseline")
+    candidate_accuracy = _overall_accuracy(candidate_report, "candidate")
     regressions = candidate_report.get("regressions")
+    if regressions is not None and isinstance(regressions, list):
+        for entry in regressions:
+            # A supplied regression entry with no usable
+            # intent cannot be inspected or matched
+            # against the recomputation: fail loudly
+            # instead of blocking promotion on an
+            # anonymous entry.
+            if isinstance(entry, dict):
+                intent = entry.get("intent")
+                if not isinstance(intent, str) or not intent.strip():
+                    raise ValueError("candidate regression entries must name an intent")
     if regressions is not None and (
         not isinstance(regressions, list)
         or any(not isinstance(entry, dict) for entry in regressions)

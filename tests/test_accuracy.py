@@ -297,6 +297,35 @@ class MistakeRegressionTests(unittest.TestCase):
         self.assertFalse(gate["accepted"])
         self.assertEqual([r["intent"] for r in gate["regressions"]], ["chat"])
 
+    def test_promotion_gate_recomputes_raw_overall_accuracy(self):
+        # Overall accuracy fields are rounded: both
+        # reports read 0.9522, but the candidate's raw
+        # accuracy from its counts dropped, and the gate
+        # must decide on the raw delta.
+        baseline = {"accuracy": 0.9522, "total": 3055, "correct": 2910}
+        candidate = {"accuracy": 0.9522, "total": 3055, "correct": 2909}
+        gate = promotion_gate(baseline, candidate, True)
+        self.assertFalse(gate["accepted"])
+        self.assertEqual(gate["reason"], "Rejected: overall accuracy dropped.")
+        with self.assertRaises(ValueError):
+            promotion_gate(
+                {"accuracy": 0.9, "total": 10, "correct": 11},
+                {"accuracy": 0.9},
+                True,
+            )
+
+    def test_promotion_gate_rejects_anonymous_regression_entries(self):
+        # A supplied regression entry with no usable
+        # intent cannot be inspected or matched against
+        # the recomputation: it must fail loudly instead
+        # of blocking promotion anonymously.
+        with self.assertRaises(ValueError):
+            promotion_gate(
+                {"accuracy": 0.9},
+                {"accuracy": 0.9, "regressions": [{"drop": 0.1}]},
+                True,
+            )
+
     def test_promotion_gate_rejects_malformed_regressions(self):
         # A regressions field that is not a list of
         # objects is a broken report: it must fail
