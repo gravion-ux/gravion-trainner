@@ -221,6 +221,10 @@ def promotion_gate(
     tolerance: float = 0.0,
 ) -> dict[str, Any]:
     """Accept a candidate only when tests pass and accuracy holds or improves."""
+    if not isinstance(baseline_report, dict):
+        raise ValueError("baseline report must be an object")
+    if not isinstance(candidate_report, dict):
+        raise ValueError("candidate report must be an object")
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
     tolerance_value = _finite_score(tolerance, "tolerance")
@@ -271,10 +275,19 @@ def promotion_gate(
                 # so its numbers must be inspectable: a
                 # malformed accuracy or drop field fails
                 # loudly instead of blocking on a value
-                # nobody can verify.
+                # nobody can verify. When all three
+                # numbers are supplied they must also
+                # agree with each other: a drop that does
+                # not match its own accuracies (beyond
+                # four-decimal rounding) is malformed.
+                numbers: dict[str, float] = {}
                 for field in ("baseline_accuracy", "candidate_accuracy", "drop"):
                     if field in entry:
-                        _finite_score(entry[field], f"candidate regression {field}")
+                        numbers[field] = _finite_score(entry[field], f"candidate regression {field}")
+                if len(numbers) == 3:
+                    expected_drop = numbers["baseline_accuracy"] - numbers["candidate_accuracy"]
+                    if abs(numbers["drop"] - expected_drop) > 0.0002:
+                        raise ValueError("candidate regression drop does not match its accuracies")
     if regressions is not None and (
         not isinstance(regressions, list)
         or any(not isinstance(entry, dict) for entry in regressions)

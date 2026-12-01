@@ -426,6 +426,49 @@ class AccuracyCliTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             promotion_gate(baseline, candidate, tests_passed=True)
 
+    def test_promotion_gate_rejects_inconsistent_regression_numbers(self):
+        # A supplied regression entry whose drop does
+        # not match its own accuracies blocks promotion
+        # on numbers nobody can verify; a consistent
+        # entry within four-decimal rounding is kept
+        # and still blocks.
+        baseline = {"accuracy": 0.9}
+        inconsistent = {
+            "accuracy": 0.95,
+            "regressions": [
+                {
+                    "intent": "chat",
+                    "baseline_accuracy": 0.9,
+                    "candidate_accuracy": 0.85,
+                    "drop": 0.01,
+                }
+            ],
+        }
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, inconsistent, tests_passed=True)
+        consistent = {
+            "accuracy": 0.95,
+            "regressions": [
+                {
+                    "intent": "chat",
+                    "baseline_accuracy": 0.9,
+                    "candidate_accuracy": 0.85,
+                    "drop": 0.05,
+                }
+            ],
+        }
+        gate = promotion_gate(baseline, consistent, tests_passed=True)
+        self.assertFalse(gate["accepted"])
+
+    def test_promotion_gate_rejects_non_object_reports(self):
+        # A baseline or candidate that is not a report
+        # object must fail loudly instead of crashing
+        # or waving a broken report through the gate.
+        with self.assertRaises(ValueError):
+            promotion_gate(None, {"accuracy": 0.9}, tests_passed=True)
+        with self.assertRaises(ValueError):
+            promotion_gate({"accuracy": 0.9}, "candidate", tests_passed=True)
+
     def test_promotion_gate_normalises_supplied_regression_intents(self):
         # A supplied regression intent padded with
         # whitespace must still match the recomputed
