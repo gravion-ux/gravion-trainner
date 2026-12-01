@@ -245,6 +245,7 @@ def promotion_gate(
     candidate_accuracy = _overall_accuracy(candidate_report, "candidate")
     regressions = candidate_report.get("regressions")
     if regressions is not None and isinstance(regressions, list):
+        seen_supplied: set[str] = set()
         for entry in regressions:
             # A supplied regression entry with no usable
             # intent cannot be inspected or matched
@@ -255,6 +256,17 @@ def promotion_gate(
                 intent = entry.get("intent")
                 if not isinstance(intent, str) or not intent.strip():
                     raise ValueError("candidate regression entries must name an intent")
+                # Supplied intent names are matched
+                # against the recomputed regressions, so
+                # surrounding whitespace must not hide a
+                # duplicate behind a mismatched name: a
+                # normalised duplicate is malformed and
+                # fails loudly, as duplicated baseline
+                # intent names do.
+                name = intent.strip()
+                if name in seen_supplied:
+                    raise ValueError(f"candidate regression intent {name} is duplicated")
+                seen_supplied.add(name)
                 # A kept supplied entry blocks promotion,
                 # so its numbers must be inspectable: a
                 # malformed accuracy or drop field fails
@@ -307,7 +319,9 @@ def promotion_gate(
     else:
         covered = {entry["intent"] for entry in computed}
         regressions = computed + [
-            entry for entry in regressions if entry.get("intent") not in covered
+            entry
+            for entry in regressions
+            if str(entry.get("intent", "")).strip() not in covered
         ]
     # Decide on the raw delta, report the rounded one:
     # a raw drop of 0.000149 rounds to 0.0001 and would

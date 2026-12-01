@@ -426,6 +426,30 @@ class AccuracyCliTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             promotion_gate(baseline, candidate, tests_passed=True)
 
+    def test_promotion_gate_normalises_supplied_regression_intents(self):
+        # A supplied regression intent padded with
+        # whitespace must still match the recomputed
+        # regression it duplicates, and two supplied
+        # entries for one intent after normalising are
+        # malformed and fail loudly.
+        baseline = {
+            "accuracy": 0.9,
+            "per_intent": {"chat": {"support": 10, "correct": 9}},
+        }
+        candidate = {
+            "accuracy": 0.95,
+            "per_intent": {"chat": {"support": 10, "correct": 8}},
+            "regressions": [{"intent": " chat ", "drop": 0.1}],
+        }
+        gate = promotion_gate(baseline, candidate, tests_passed=True)
+        self.assertEqual([entry["intent"] for entry in gate["regressions"]], ["chat"])
+        candidate["regressions"] = [
+            {"intent": "chat", "drop": 0.1},
+            {"intent": " chat", "drop": 0.2},
+        ]
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, candidate, tests_passed=True)
+
     def test_public_api_exports_accuracy_tools(self):
         for name in (
             "accuracy_report",
