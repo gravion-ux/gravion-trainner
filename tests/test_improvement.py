@@ -555,6 +555,23 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "cannot be read: a.npy"):
                     count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_paths_rejects_bare_string_and_bad_items(self):
+        # A bare string is one path, not a list of them:
+        # iterating it character by character would report
+        # single letters as missing files behind a
+        # plausible-looking zero total. A non-path item
+        # must fail as a ValueError naming the problem,
+        # not leak a raw TypeError from Path().
+        with self.assertRaises(ValueError):
+            count_parameters_in_paths("weights")
+        with self.assertRaises(ValueError):
+            count_parameters_in_paths([5])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "weights.json"
+            path.write_text('{"w": [1.0, 2.0]}', encoding="utf-8")
+            counted = count_parameters_in_paths((path,))
+            self.assertEqual(counted["current_parameters"], 2)
+
     def test_count_parameters_in_paths_rejects_directory_by_name(self):
         # A directory is not a missing file: it must fail by
         # name instead of hiding in the missing list.
@@ -699,6 +716,22 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(mistakes[0]["rejected"], "TLS is a file format")
         self.assertEqual(mistakes[0]["corrected"], "TLS provides encryption and authentication")
         self.assertEqual(mistakes[0]["route"], "chat")
+
+    def test_load_mistakes_rejects_duplicate_json_keys(self):
+        # A mistake line carrying the same key twice keeps
+        # only the last value under a plain decode, so the
+        # earlier prompt would vanish silently: fail loudly
+        # instead of training on a record nobody wrote, as
+        # the dataset and weights loaders already do.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(
+                '{"prompt": "first prompt", "prompt": "second prompt",'
+                ' "rejected": "bad", "corrected": "good"}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                load_mistakes(path)
 
     def test_load_mistakes_rejects_bad_score(self):
         with tempfile.TemporaryDirectory() as tmp:

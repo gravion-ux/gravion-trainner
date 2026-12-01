@@ -107,8 +107,6 @@ def _count_npy_array(data: bytes, name: str) -> int:
         raise ValueError(f"Weights archive entry is not a .npy array: {name}")
     major = data[6]
     if major == 1:
-        if len(data) < 10:
-            raise ValueError(f"Weights archive entry has a truncated header: {name}")
         header_len = struct.unpack_from("<H", data, 8)[0]
         header_start = 10
     elif major in (2, 3):
@@ -240,13 +238,19 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
         raise ValueError(f"Weights file must be a valid .npz archive: {weights_path}") from exc
 
 
-def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
+def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) -> dict[str, Any]:
     """Count parameters across stored weights files, reporting missing files.
 
     JSON files are counted by numeric leaves and .npz files by stored
     numeric array elements. The same file listed more than once is
     counted once, so a duplicated path cannot inflate the total.
     """
+    if isinstance(paths, (str, bytes)) or not isinstance(paths, (list, tuple)):
+        # A bare string is one path, not a list of them:
+        # iterating it character by character would report
+        # single letters as missing files behind a
+        # plausible-looking zero total.
+        raise ValueError("Weights paths must be a list of file paths")
     if not paths:
         # No weights files at all stores no count:
         # reporting zero would hide a caller error
@@ -258,6 +262,11 @@ def count_parameters_in_paths(paths: list[str | Path]) -> dict[str, Any]:
     seen: set[Path] = set()
     seen_missing: set[str] = set()
     for raw_path in paths:
+        if not isinstance(raw_path, (str, os.PathLike)):
+            # A non-path item is a caller error: name it
+            # as a ValueError instead of leaking a raw
+            # TypeError from Path().
+            raise ValueError(f"Weights path must be a string or path: {raw_path!r}")
         path = Path(raw_path)
         if path.is_dir():
             # A directory is not a missing file: naming it
