@@ -86,9 +86,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "params":
-            counts = count_parameters_in_paths(args.weights)
-            payload = {"counts": counts}
-            current = counts["current_parameters"]
+            if not args.weights and not args.catalog:
+                raise ValueError("params requires --weights or --catalog")
+            payload = {}
+            current = 0
+            if args.weights:
+                counts = count_parameters_in_paths(args.weights)
+                payload["counts"] = counts
+                current = counts["current_parameters"]
             if args.catalog:
                 catalog = count_catalog_parameters(args.catalog)
                 payload["catalog"] = catalog

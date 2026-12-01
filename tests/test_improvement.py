@@ -916,6 +916,38 @@ class CliTests(unittest.TestCase):
             self.assertEqual(improve["summary"]["weakest_route"], "chat")
             self.assertTrue(improve["methods"])
 
+    def test_cli_params_catalog_only(self):
+        # A catalog-only params run must report the
+        # catalog total: counting an empty weights list
+        # first would fail the run before the catalog
+        # is ever read.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            catalog = root / "catalog.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "m1", "parameter_count": 10},
+                            {"id": "m2", "parameter_count": 5},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            params_out = root / "params.json"
+            self.assertEqual(
+                cli.main(
+                    ["params", "--catalog", str(catalog), "--output", str(params_out)]
+                ),
+                0,
+            )
+            params = json.loads(params_out.read_text(encoding="utf-8"))
+            self.assertEqual(params["catalog"]["catalog_parameters"], 15)
+            self.assertEqual(params["capacity_plan"]["current_parameters"], 15)
+            # Neither weights nor catalog is a caller error.
+            self.assertEqual(cli.main(["params"]), 2)
+
     def test_public_api_exports_new_functions(self):
         for name in (
             "project_registry",

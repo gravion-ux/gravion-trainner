@@ -233,6 +233,31 @@ class MistakeRegressionTests(unittest.TestCase):
         self.assertEqual(good["accuracy"], 1.0)
         self.assertEqual(bad["accuracy"], 0.0)
 
+    def test_regression_case_key_terms_cover_non_latin_text(self):
+        # Key terms key the regression case to the
+        # corrected output: tokenizing only a-z drops
+        # every word of a non-Latin correction, so the
+        # case falls back to demanding the whole
+        # corrected text verbatim and a correct answer
+        # in other words scores zero.
+        mistakes = [
+            {
+                "prompt": "मदद चाहिए",
+                "rejected": "नहीं पता",
+                "corrected": "कृपया अपना खाता विवरण साझा करें",
+                "route": "support",
+            }
+        ]
+        cases = mistake_regression_cases(mistakes)
+        terms = cases[0].expected_contains
+        self.assertGreaterEqual(len(terms), 3)
+        self.assertTrue(all(" " not in term for term in terms))
+        self.assertNotIn(mistakes[0]["corrected"], terms)
+        reordered = check_mistake_regressions(
+            mistakes, lambda prompt: "खाता विवरण साझा करें, कृपया अपना"
+        )
+        self.assertEqual(reordered["accuracy"], 1.0)
+
     def test_regression_decides_on_raw_accuracy(self):
         # 22501/25000 = 0.90004 reports as 0.9; against a
         # 0.9001 baseline the raw drop is 0.00006, inside
@@ -313,6 +338,95 @@ class MistakeRegressionTests(unittest.TestCase):
                 {"accuracy": 0.9},
                 True,
             )
+
+    def test_promotion_gate_rejects_per_intent_counts_contradicting_overall(self):
+        # The gate reads overall accuracy from the report
+        # counts and per-intent regressions from the
+        # per_intent counts: a candidate claiming 100 of
+        # 100 overall while its per_intent counts cover
+        # only 20 records must fail loudly instead of
+        # being accepted on unreconciled counts.
+        baseline = {
+            "total": 100,
+            "correct": 90,
+            "accuracy": 0.9,
+            "per_intent": {
+                "chat": {"support": 50, "correct": 45, "accuracy": 0.9},
+                "coder": {"support": 50, "correct": 45, "accuracy": 0.9},
+            },
+        }
+        candidate = {
+            "total": 100,
+            "correct": 100,
+            "accuracy": 1.0,
+            "per_intent": {
+                "chat": {"support": 10, "correct": 10, "accuracy": 1.0},
+                "coder": {"support": 10, "correct": 10, "accuracy": 1.0},
+            },
+        }
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, candidate, True)
+        # The same contradiction on the baseline side is
+        # malformed too, and counted intents that exceed
+        # the overall counts fail even beside an
+        # accuracy-only intent.
+        with self.assertRaises(ValueError):
+            promotion_gate(candidate, baseline, True)
+        partial = {
+            "total": 15,
+            "correct": 15,
+            "accuracy": 1.0,
+            "per_intent": {
+                "chat": {"support": 20, "correct": 20, "accuracy": 1.0},
+                "coder": {"accuracy": 1.0},
+            },
+        }
+        with self.assertRaises(ValueError):
+            promotion_gate(
+                {"total": 20, "correct": 20, "accuracy": 1.0,
+                 "per_intent": {"chat": {"support": 20, "correct": 20}}},
+                partial,
+                True,
+            )
+        # Reports whose counts reconcile still decide
+        # normally, including reports built by
+        # accuracy_report itself.
+        records = (
+            [{"expected_intent": "chat", "predicted_intent": "chat"}] * 9
+            + [{"expected_intent": "chat", "predicted_intent": "support"}]
+        )
+        gate = promotion_gate(
+            accuracy_report(records), accuracy_report(records), tests_passed=True
+        )
+        self.assertTrue(gate["accepted"])
+
+    def test_promotion_gate_rejects_accuracy_only_counts_contradicting_accuracy(self):
+        # A report with no overall counts is decided on
+        # its stored accuracy, so per_intent counts that
+        # cover every intent must still reconcile with
+        # that accuracy: a candidate claiming 1.0 while
+        # its own counts say 5 of 10 must fail loudly
+        # instead of being accepted on the stored number.
+        baseline = {"accuracy": 0.4}
+        candidate = {
+            "accuracy": 1.0,
+            "per_intent": {
+                "chat": {"support": 10, "correct": 5, "accuracy": 0.5}
+            },
+        }
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, candidate, True)
+        # Counts that reconcile with the stored accuracy
+        # (beyond four-decimal rounding) still decide
+        # normally.
+        reconciled = {
+            "accuracy": 0.5,
+            "per_intent": {
+                "chat": {"support": 10, "correct": 5, "accuracy": 0.5}
+            },
+        }
+        gate = promotion_gate(baseline, reconciled, True)
+        self.assertTrue(gate["accepted"])
 
     def test_promotion_gate_rejects_anonymous_regression_entries(self):
         # A supplied regression entry with no usable
@@ -481,7 +595,10 @@ class AccuracyCliTests(unittest.TestCase):
         }
         candidate = {
             "accuracy": 0.95,
-            "per_intent": {"chat": {"support": 10, "correct": 8}},
+            "per_intent": {
+                "chat": {"support": 10, "correct": 8},
+                "coder": {"support": 30, "correct": 30},
+            },
             "regressions": [{"intent": " chat ", "drop": 0.1}],
         }
         gate = promotion_gate(baseline, candidate, tests_passed=True)
@@ -571,7 +688,10 @@ class AccuracyCliTests(unittest.TestCase):
         }
         candidate = {
             "accuracy": 0.95,
-            "per_intent": {"chat": {"support": 10, "correct": 8}},
+            "per_intent": {
+                "chat": {"support": 10, "correct": 8},
+                "coder": {"support": 30, "correct": 30},
+            },
             "regressions": [{"intent": "Chat", "drop": 0.1}],
         }
         gate = promotion_gate(baseline, candidate, tests_passed=True)

@@ -313,6 +313,58 @@ def promotion_gate(
 
     baseline_accuracy = _overall_accuracy(baseline_report, "baseline")
     candidate_accuracy = _overall_accuracy(candidate_report, "candidate")
+
+    def _check_per_intent_counts(report: dict[str, Any], label: str) -> None:
+        # The gate decides overall accuracy from the
+        # report counts and per-intent regressions from
+        # the per_intent counts, so the two must describe
+        # the same records: a report claiming 100 correct
+        # of 100 overall while its per_intent counts cover
+        # only 20 records would wave a candidate through
+        # on counts nobody reconciled. When every intent
+        # carries counts the sums must equal the overall
+        # counts; when only some do, the counted sums must
+        # still fit inside them.
+        per_intent = report.get("per_intent")
+        if not isinstance(per_intent, dict) or not per_intent:
+            return
+        # Validate the per-intent entries first so the
+        # sums below only ever add checked counts.
+        _baseline_accuracies(report)
+        support_sum = 0
+        correct_sum = 0
+        counted = 0
+        for stats in per_intent.values():
+            if isinstance(stats, dict) and "support" in stats and "correct" in stats:
+                counted += 1
+                support_sum += stats["support"]
+                correct_sum += stats["correct"]
+        if "total" in report or "correct" in report:
+            if counted == len(per_intent):
+                if support_sum != report["total"] or correct_sum != report["correct"]:
+                    raise ValueError(
+                        f"{label} per_intent counts do not match its overall counts"
+                    )
+            elif support_sum > report["total"] or correct_sum > report["correct"]:
+                raise ValueError(
+                    f"{label} per_intent counts do not match its overall counts"
+                )
+        elif counted == len(per_intent):
+            # With no overall counts the gate decides on
+            # the stored accuracy, so counts covering
+            # every intent must still reconcile with it
+            # (beyond four-decimal rounding): a report
+            # claiming 1.0 while its own counts say 5 of
+            # 10 would be accepted on a number its counts
+            # contradict.
+            stored_accuracy = _finite_score(report.get("accuracy"), f"{label} accuracy")
+            if abs(stored_accuracy - correct_sum / support_sum) > 0.0002:
+                raise ValueError(
+                    f"{label} per_intent counts do not match its accuracy"
+                )
+
+    _check_per_intent_counts(baseline_report, "baseline")
+    _check_per_intent_counts(candidate_report, "candidate")
     regressions = candidate_report.get("regressions")
     if regressions is not None and isinstance(regressions, list):
         seen_supplied: set[str] = set()

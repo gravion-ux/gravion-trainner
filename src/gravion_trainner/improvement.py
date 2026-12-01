@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
@@ -250,7 +251,28 @@ def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any
 def _key_terms(text: str) -> list[str]:
     stopwords = {"the", "and", "for", "with", "that", "this", "from", "your", "you", "are", "is", "to", "of", "a", "an"}
     terms: list[str] = []
-    for token in re.findall(r"[A-Za-z][A-Za-z0-9_-]*", text):
+    # Unicode letters and marks, not only a-z:
+    # tokenizing only Latin letters drops every word
+    # of a non-Latin correction, so its regression
+    # case falls back to demanding the whole
+    # corrected text verbatim instead of keying on
+    # its terms. Combining marks belong to their
+    # word, so a script written with them still
+    # tokenizes into whole words.
+    tokens: list[str] = []
+    current: list[str] = []
+    for char in text:
+        category = unicodedata.category(char)
+        if category[0] in "LMN" or (current and char in "-_"):
+            current.append(char)
+        elif current:
+            tokens.append("".join(current))
+            current = []
+    if current:
+        tokens.append("".join(current))
+    for token in tokens:
+        if not unicodedata.category(token[0]).startswith("L"):
+            continue
         folded = token.casefold()
         if len(folded) >= 4 and folded not in stopwords and folded not in {term.casefold() for term in terms}:
             terms.append(token)
