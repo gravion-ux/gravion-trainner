@@ -1,4 +1,5 @@
 import json
+import os
 import struct
 import tempfile
 import unittest
@@ -189,6 +190,39 @@ class ParameterTests(unittest.TestCase):
             result = count_parameters_in_paths([weights, weights, Path(tmp) / "." / "weights.json"])
         self.assertEqual(result["current_parameters"], 3)
         self.assertEqual(len(result["per_file"]), 1)
+
+    def test_count_parameters_in_paths_counts_hardlinked_file_once(self):
+        # A hard link names the same stored weights file
+        # under a second path: counting both spellings
+        # would double the verified total.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.json"
+            weights.write_text(json.dumps({"w": [1, 2, 3]}), encoding="utf-8")
+            linked = Path(tmp) / "linked.json"
+            os.link(weights, linked)
+            result = count_parameters_in_paths([weights, linked])
+        self.assertEqual(result["current_parameters"], 3)
+        self.assertEqual(len(result["per_file"]), 1)
+
+    def test_count_parameters_in_npz_rejects_duplicate_header_keys(self):
+        # A header dict repeating a key keeps only the
+        # last value under a plain decode, so a shape
+        # stated twice must fail instead of counting the
+        # surviving value silently.
+        header = (
+            b"{'descr': '<f8', 'fortran_order': False, "
+            b"'shape': (2,), 'shape': (5,), }"
+        )
+        padding = 64 - ((10 + len(header) + 1) % 64)
+        header = header + b" " * padding + b"\n"
+        payload = b"\x00" * (5 * 8)
+        entry = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header + payload
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", entry)
+            with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                count_parameters_in_npz_file(weights)
 
     def test_count_parameters_in_paths_dedupes_missing_and_counts_npy(self):
         # A missing path listed twice is reported once, and

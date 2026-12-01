@@ -120,7 +120,26 @@ def _count_npy_array(data: bytes, name: str) -> int:
     if header_end > len(data):
         raise ValueError(f"Weights archive entry has a truncated header: {name}")
     try:
-        header = ast.literal_eval(data[header_start:header_end].decode("latin1").strip())
+        header_tree = ast.parse(
+            data[header_start:header_end].decode("latin1").strip(), mode="eval"
+        )
+        # A header dict carrying the same key twice keeps
+        # only the last value under a plain decode, so an
+        # earlier shape or descr would vanish silently:
+        # fail loudly instead of counting a shape the
+        # header states twice.
+        if isinstance(header_tree.body, ast.Dict):
+            seen_keys: set[str] = set()
+            for key_node in header_tree.body.keys:
+                if isinstance(key_node, ast.Constant) and isinstance(
+                    key_node.value, str
+                ):
+                    if key_node.value in seen_keys:
+                        raise ValueError(
+                            f"Weights archive entry has an invalid .npy header: {name}"
+                        )
+                    seen_keys.add(key_node.value)
+        header = ast.literal_eval(header_tree)
     except (SyntaxError, ValueError) as exc:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}") from exc
     if not isinstance(header, dict):
@@ -259,7 +278,7 @@ def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) 
         raise ValueError("At least one weights path is required")
     per_file: dict[str, int] = {}
     missing: list[str] = []
-    seen: set[Path] = set()
+    seen: set[tuple[int, int]] = set()
     seen_missing: set[str] = set()
     for raw_path in paths:
         if not isinstance(raw_path, (str, os.PathLike)):
@@ -287,10 +306,15 @@ def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) 
                 seen_missing.add(missing_key)
                 missing.append(str(path))
             continue
-        resolved = path.resolve()
-        if resolved in seen:
+        # Dedupe on the stored file itself, not its
+        # spelling: a hard link or symlink naming the
+        # same weights file is one set of parameters,
+        # and counting it twice would inflate the total.
+        file_stat = path.stat()
+        identity = (file_stat.st_dev, file_stat.st_ino)
+        if identity in seen:
             continue
-        seen.add(resolved)
+        seen.add(identity)
         suffix = path.suffix.lower()
         if suffix == ".npz":
             per_file[str(path)] = count_parameters_in_npz_file(path)
