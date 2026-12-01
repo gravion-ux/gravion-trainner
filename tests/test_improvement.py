@@ -463,6 +463,41 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "twice"):
                 count_catalog_parameters(catalog)
 
+    def test_count_catalog_parameters_rejects_respaced_and_canonical_duplicate(self):
+        # Ids fold the way intent names and case ids
+        # fold: a whitespace run or a canonically
+        # equivalent spelling must not disguise a
+        # duplicated id and double-count its
+        # parameters.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "web search", "parameter_count": 10},
+                            {"id": "web  search", "parameter_count": 10},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "caf\u00e9-model", "parameter_count": 10},
+                            {"id": "cafe\u0301-model", "parameter_count": 10},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+
     def test_json_weights_and_catalog_reject_duplicate_keys(self):
         # A repeated JSON key keeps only its last value
         # under a plain decode, so earlier leaves would
@@ -1238,6 +1273,35 @@ class RejectedOutputRespacingTests(unittest.TestCase):
             mistakes, lambda prompt: "The capital of Peru  is Lima city"
         )
         self.assertEqual(result["passed"], 0)
+
+    def test_earlier_rejected_output_for_same_prompt_still_fails(self):
+        # One prompt can carry several known rejected
+        # outputs: repeating any of them is not a fix,
+        # even when the repeated output scores the key
+        # terms and a later record for the same prompt
+        # names a different rejected output.
+        mistakes = [
+            {
+                "prompt": "capital of peru",
+                "rejected": "The capital of Peru is Lima city",
+                "corrected": "The capital of Peru is Lima",
+                "route": "chat",
+            },
+            {
+                "prompt": "capital of peru",
+                "rejected": "Lima is the capital city of Peru",
+                "corrected": "Lima is the capital of Peru",
+                "route": "chat",
+            },
+        ]
+        result = check_mistake_regressions(
+            mistakes, lambda prompt: "The capital of Peru is Lima city"
+        )
+        self.assertEqual(result["passed"], 0)
+        fixed = check_mistake_regressions(
+            mistakes, lambda prompt: "The capital of Peru is Lima"
+        )
+        self.assertEqual(fixed["passed"], fixed["total"])
 
 
 if __name__ == "__main__":

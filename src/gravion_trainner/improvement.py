@@ -325,17 +325,24 @@ def check_mistake_regressions(
     # rejected output repeated with different spacing
     # or case is still the rejected output, and a
     # strip-and-casefold comparison would let it pass
-    # as a fix.
-    rejected_by_prompt = {
-        _normalized_output(mistake["prompt"]): _normalized_output(mistake["rejected"])
-        for mistake in mistakes
-    }
+    # as a fix. One prompt can carry several known
+    # rejected outputs (the dedupe keeps records that
+    # differ in their rejected or corrected text), so
+    # every rejected output for the prompt is kept: a
+    # single last-seen value would let a responder
+    # repeat an earlier rejected output and still pass
+    # whenever it scores the key terms.
+    rejected_by_prompt: dict[str, set[str]] = {}
+    for mistake in mistakes:
+        rejected_by_prompt.setdefault(_normalized_output(mistake["prompt"]), set()).add(
+            _normalized_output(mistake["rejected"])
+        )
     results = []
     passed = 0
     for case in cases:
         output = responder(case.prompt)
         scored = score_output(output, case.expected_contains)
-        ok = scored["score"] >= 1.0 and _normalized_output(output) != rejected_by_prompt.get(_normalized_output(case.prompt), "")
+        ok = scored["score"] >= 1.0 and _normalized_output(output) not in rejected_by_prompt.get(_normalized_output(case.prompt), set())
         passed += int(ok)
         results.append({"id": case.case_id, "intent": case.intent, "passed": ok, **scored, "output": output})
     return {

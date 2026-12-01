@@ -5,6 +5,7 @@ import json
 import math
 import os
 import struct
+import unicodedata
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -390,8 +391,17 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         # missing-count report.
         if isinstance(model, dict):
             entry_id = model.get("id")
+            # Ids fold the way intent names and case ids
+            # fold: whitespace runs and canonically
+            # equivalent spellings name one model, so
+            # "web  search" beside "web search" (or a
+            # decomposed accent beside its composed form)
+            # must not disguise a duplicate and
+            # double-count its parameters.
             normalized_entry_id = (
-                entry_id.strip().casefold() if isinstance(entry_id, str) else ""
+                " ".join(unicodedata.normalize("NFC", entry_id).split()).casefold()
+                if isinstance(entry_id, str)
+                else ""
             )
             if normalized_entry_id:
                 if normalized_entry_id in seen_ids:
@@ -416,11 +426,17 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             continue
         # Duplicate ids were rejected above across every
         # entry; here only the unnamed case remains. Ids
-        # compare stripped and case-folded, so padding or
-        # letter case cannot disguise a duplicate, and a
-        # whitespace-only id names no model.
+        # compare folded (whitespace runs collapsed,
+        # canonically equivalent spellings unified, case
+        # folded), so padding or letter case cannot
+        # disguise a duplicate, and a whitespace-only id
+        # names no model.
         model_id = model.get("id")
-        normalized_id = model_id.strip().casefold() if isinstance(model_id, str) else ""
+        normalized_id = (
+            " ".join(unicodedata.normalize("NFC", model_id).split()).casefold()
+            if isinstance(model_id, str)
+            else ""
+        )
         if not normalized_id:
             # A counted entry with no usable id cannot be
             # deduped, so a duplicated unnamed entry could
