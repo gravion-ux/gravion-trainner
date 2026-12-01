@@ -122,11 +122,19 @@ def accuracy_report(
             stats["average_score"] = round(score_totals[intent] / score_counts[intent], 4)
         per_intent[intent] = stats
 
+    # Rank weakest intents on the raw accuracy, not
+    # the rounded report value: two intents can both
+    # report 0.9 while their raw accuracies differ,
+    # and the weaker one must still rank first.
     weakest_intents = [
         intent
         for intent, _ in sorted(
             per_intent.items(),
-            key=lambda item: (item[1]["accuracy"], -item[1]["support"], item[0]),
+            key=lambda item: (
+                correct_by_intent[item[0]] / support[item[0]],
+                -item[1]["support"],
+                item[0],
+            ),
         )
     ]
     confusion_pairs = [
@@ -200,24 +208,41 @@ def promotion_gate(
         # falsy one as no regressions would wave a
         # broken report through.
         raise ValueError("candidate regressions must be a list of objects")
+    # Always recompute per-intent regressions from
+    # the reports themselves when both carry
+    # per_intent data: a supplied empty regressions
+    # list must not wave a real per-intent drop
+    # through the gate. Supplied entries for intents
+    # the recomputation does not cover are kept.
+    def _per_intent_map(report: dict[str, Any]) -> dict[str, float]:
+        if isinstance(report, dict) and "per_intent" in report:
+            return _baseline_accuracies(report)
+        return {}
+
+    computed: list[dict[str, Any]] = []
+    candidate_map = _per_intent_map(candidate_report)
+    for intent, baseline_value in sorted(_per_intent_map(baseline_report).items()):
+        candidate_value = candidate_map.get(intent, 0.0)
+        # Decide on the raw drop, report the rounded
+        # one, as in accuracy_report: rounding first
+        # would hide a drop past the tolerance.
+        raw_drop = baseline_value - candidate_value
+        if raw_drop > tolerance_value:
+            computed.append(
+                {
+                    "intent": intent,
+                    "baseline_accuracy": round(baseline_value, 4),
+                    "candidate_accuracy": round(candidate_value, 4),
+                    "drop": round(raw_drop, 4),
+                }
+            )
     if regressions is None:
-        regressions = []
-        candidate_map = _baseline_accuracies(candidate_report)
-        for intent, baseline_value in sorted(_baseline_accuracies(baseline_report).items()):
-            candidate_value = candidate_map.get(intent, 0.0)
-            # Decide on the raw drop, report the rounded
-            # one, as in accuracy_report: rounding first
-            # would hide a drop past the tolerance.
-            raw_drop = baseline_value - candidate_value
-            if raw_drop > tolerance_value:
-                regressions.append(
-                    {
-                        "intent": intent,
-                        "baseline_accuracy": round(baseline_value, 4),
-                        "candidate_accuracy": round(candidate_value, 4),
-                        "drop": round(raw_drop, 4),
-                    }
-                )
+        regressions = computed
+    else:
+        covered = {entry["intent"] for entry in computed}
+        regressions = computed + [
+            entry for entry in regressions if entry.get("intent") not in covered
+        ]
     # Decide on the raw delta, report the rounded one:
     # a raw drop of 0.000149 rounds to 0.0001 and would
     # pass a 0.0001 tolerance it actually exceeds.

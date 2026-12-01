@@ -287,6 +287,35 @@ class MistakeRegressionTests(unittest.TestCase):
                 True,
             )
 
+    def test_weakest_ranking_and_gate_recompute_regressions(self):
+        # Weakest ranking uses raw accuracy: both
+        # intents report 0.9, but support is raw-weaker
+        # and must rank first despite lower support.
+        records = (
+            [{"expected_intent": "chat", "predicted_intent": "chat"}] * 90004
+            + [{"expected_intent": "chat", "predicted_intent": "support"}] * 9996
+            + [{"expected_intent": "support", "predicted_intent": "support"}] * 90001
+            + [{"expected_intent": "support", "predicted_intent": "chat"}] * 9999
+        )
+        report = accuracy_report(records)
+        self.assertEqual(report["per_intent"]["chat"]["accuracy"], 0.9)
+        self.assertEqual(report["per_intent"]["support"]["accuracy"], 0.9)
+        self.assertEqual(report["weakest_intents"][0], "support")
+        # A supplied empty regressions list must not
+        # wave a real per-intent drop through the gate.
+        baseline = {
+            "accuracy": 0.95,
+            "per_intent": {"chat": {"accuracy": 0.95}},
+        }
+        candidate = {
+            "accuracy": 0.95,
+            "per_intent": {"chat": {"accuracy": 0.9}},
+            "regressions": [],
+        }
+        gate = promotion_gate(baseline, candidate, True)
+        self.assertFalse(gate["accepted"])
+        self.assertEqual([r["intent"] for r in gate["regressions"]], ["chat"])
+
     def test_experiment_gate_accepts_accuracy_hold(self):
         self.assertTrue(experiment_gate(0.75, 0.75, True)["accepted"])
         self.assertFalse(experiment_gate(0.75, 0.74, True)["accepted"])
