@@ -392,6 +392,40 @@ class AccuracyCliTests(unittest.TestCase):
             self.assertEqual(payload["accuracy"], 0.5)
             self.assertEqual(payload["compact"]["weakest"], ["support", "chat"])
 
+    def test_baseline_intent_names_are_normalised_and_checked(self):
+        # A baseline intent padded with whitespace must
+        # still match the candidate intent, or its
+        # regression hides behind the mismatched name;
+        # empty and duplicated names fail loudly.
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "support"}],
+            baseline={" chat ": 1.0},
+        )
+        self.assertEqual([entry["intent"] for entry in report["regressions"]], ["chat"])
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                baseline={"chat": 1.0, " chat": 0.5},
+            )
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                baseline={"  ": 1.0},
+            )
+
+    def test_promotion_gate_rejects_malformed_regression_numbers(self):
+        # A supplied regression entry blocks promotion,
+        # so a malformed accuracy or drop field must
+        # fail loudly instead of blocking on a value
+        # nobody can verify.
+        baseline = {"accuracy": 0.9}
+        candidate = {
+            "accuracy": 0.95,
+            "regressions": [{"intent": "chat", "drop": "big"}],
+        }
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, candidate, tests_passed=True)
+
     def test_public_api_exports_accuracy_tools(self):
         for name in (
             "accuracy_report",

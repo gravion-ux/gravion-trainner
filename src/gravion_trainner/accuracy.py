@@ -36,6 +36,17 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
             raise ValueError("baseline per_intent must be an intent accuracy mapping")
         result: dict[str, float] = {}
         for intent, stats in per_intent.items():
+            # Intent names are matched against candidate
+            # support keys, so surrounding whitespace must
+            # not hide a regression behind a mismatched
+            # name; an empty or duplicated name after
+            # normalising is malformed and fails loudly.
+            name = str(intent).strip()
+            if not name:
+                raise ValueError("baseline intent names must not be empty")
+            if name in result:
+                raise ValueError(f"baseline intent {name} is duplicated")
+            intent = name
             # A malformed baseline entry must fail loudly:
             # dropping the intent silently would hide its
             # regression and leave promotion unblocked.
@@ -60,10 +71,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
             else:
                 result[str(intent)] = _finite_score(stats, f"baseline accuracy for {intent}")
         return result
-    return {
-        str(intent): _finite_score(value, f"baseline accuracy for {intent}")
-        for intent, value in baseline.items()
-    }
+    result = {}
+    for intent, value in baseline.items():
+        name = str(intent).strip()
+        if not name:
+            raise ValueError("baseline intent names must not be empty")
+        if name in result:
+            raise ValueError(f"baseline intent {name} is duplicated")
+        result[name] = _finite_score(value, f"baseline accuracy for {name}")
+    return result
 
 
 def accuracy_report(
@@ -239,6 +255,14 @@ def promotion_gate(
                 intent = entry.get("intent")
                 if not isinstance(intent, str) or not intent.strip():
                     raise ValueError("candidate regression entries must name an intent")
+                # A kept supplied entry blocks promotion,
+                # so its numbers must be inspectable: a
+                # malformed accuracy or drop field fails
+                # loudly instead of blocking on a value
+                # nobody can verify.
+                for field in ("baseline_accuracy", "candidate_accuracy", "drop"):
+                    if field in entry:
+                        _finite_score(entry[field], f"candidate regression {field}")
     if regressions is not None and (
         not isinstance(regressions, list)
         or any(not isinstance(entry, dict) for entry in regressions)
