@@ -40,7 +40,7 @@ def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:
             if fallback is None:
                 fallback = value
             if isinstance(value, str) and value.strip():
-                stated.add(" ".join(value.split()).casefold())
+                stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if chosen is None:
                     chosen = value
     if len(stated) > 1:
@@ -134,7 +134,7 @@ def _mistake_tokens(mistake: dict[str, Any]) -> set[str]:
     # contribute its words, or near-duplicate scoring
     # sees no tokens and a repeated mistake inflates
     # the training signal.
-    return set(re.findall(r"[^\W_]+", text.casefold()))
+    return set(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).casefold()))
 
 
 def _fold_route_name(value: Any) -> str:
@@ -146,7 +146,9 @@ def _fold_route_name(value: Any) -> str:
     # "web search" dedupe and count as different
     # routes. A blank route names no route and reads
     # as "unknown", as in the summary.
-    return " ".join(str(value).split()).casefold() or "unknown"
+    if value is None:
+        return "unknown"
+    return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold() or "unknown"
 
 
 def mistake_fingerprint(mistake: dict[str, Any]) -> str:
@@ -159,7 +161,7 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     # two different prompts would fingerprint alike
     # and one mistake would drop as an exact duplicate
     # of another.
-    prompt_tokens = re.findall(r"[^\W_]+", str(mistake.get("prompt", "")).casefold())
+    prompt_tokens = re.findall(r"[^\W_]+", unicodedata.normalize("NFC", str(mistake.get("prompt", ""))).casefold())
     payload = {
         "route": _fold_route_name(mistake.get("route", "unknown")),
         "prompt": " ".join(prompt_tokens),
@@ -168,8 +170,8 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
         # fold them away, so the fingerprint folds them
         # too instead of treating "a  b" and "a b" as
         # different mistakes.
-        "rejected": " ".join(str(mistake.get("rejected", "")).split()).casefold(),
-        "corrected": " ".join(str(mistake.get("corrected", "")).split()).casefold(),
+        "rejected": " ".join(unicodedata.normalize("NFC", str(mistake.get("rejected", ""))).split()).casefold(),
+        "corrected": " ".join(unicodedata.normalize("NFC", str(mistake.get("corrected", ""))).split()).casefold(),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -196,7 +198,7 @@ def dedupe_mistakes(
         def _bigrams(record: dict[str, Any]) -> set[tuple[str, str]]:
             words = re.findall(
                 r"[^\W_]+",
-                " ".join(str(record.get(field, "")) for field in ("prompt", "corrected")).casefold(),
+                unicodedata.normalize("NFC", " ".join(str(record.get(field, "")) for field in ("prompt", "corrected"))).casefold(),
             )
             return set(zip(words, words[1:]))
 
@@ -235,7 +237,7 @@ def dedupe_mistakes(
 def _normalized_output(value: Any) -> str:
     """Fold case and whitespace so cosmetic-only differences
     between rejected and corrected outputs carry no signal."""
-    return " ".join(str(value).split()).casefold()
+    return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold()
 
 
 def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -359,7 +361,8 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     route_display: dict[str, str] = {}
 
     def display_route(mistake: dict[str, Any]) -> str:
-        name = str(mistake.get("route", "unknown")).strip() or "unknown"
+        raw_name = mistake.get("route", "unknown")
+        name = (str(raw_name).strip() if raw_name is not None else "") or "unknown"
         return route_display.setdefault(_fold_route_name(name), name)
 
     by_route = Counter(display_route(mistake) for mistake in mistakes)

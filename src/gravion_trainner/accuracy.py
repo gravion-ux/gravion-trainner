@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import unicodedata
 from collections import Counter, defaultdict
 from typing import Any
 
@@ -22,7 +23,7 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
     for field in fields:
         value = record.get(field)
         if isinstance(value, str) and value.strip():
-            stated.add(" ".join(value.split()).casefold())
+            stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
             if chosen is None:
                 chosen = value.strip()
     if len(stated) > 1:
@@ -44,7 +45,7 @@ def _fold_intent_name(name: str) -> str:
     # letter case and whitespace runs must not split
     # one intent into two: "Chat", " chat " and
     # "web  search" fold the way dataset intents do.
-    return " ".join(name.split()).casefold()
+    return " ".join(unicodedata.normalize("NFC", name).split()).casefold()
 
 
 def _baseline_accuracies(baseline: Any) -> dict[str, float]:

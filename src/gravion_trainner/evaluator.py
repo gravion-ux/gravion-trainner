@@ -6,6 +6,7 @@ import ipaddress
 import json
 import os
 import re
+import unicodedata
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -76,7 +77,7 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         # twice, not two cases. Internal whitespace runs
         # fold too, as expected phrases below already do:
         # "case 1" beside "case  1" is the same disguise.
-        folded_id = " ".join(case_id.split()).casefold()
+        folded_id = " ".join(unicodedata.normalize("NFC", case_id).split()).casefold()
         if folded_id in seen_ids:
             raise ValueError(f"Line {line_number}: duplicate case id {case_id!r}")
         seen_ids.add(folded_id)
@@ -86,7 +87,7 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         # Fold internal whitespace runs too: "new  york"
         # and "new york" are the same expectation, and
         # scoring already matches them alike.
-        folded = [" ".join(item.split()).casefold() for item in expected]
+        folded = [" ".join(unicodedata.normalize("NFC", item).split()).casefold() for item in expected]
         if len(set(folded)) != len(folded):
             raise ValueError(f"Line {line_number}: expected_contains must not contain duplicate phrases")
         intent = "unknown"
@@ -102,7 +103,7 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                 value = raw[field]
                 if not isinstance(value, str) or not value.strip():
                     raise ValueError(f"Line {line_number}: {field} must be a non-empty string")
-                stated_intents.add(" ".join(value.split()).casefold())
+                stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
                     intent = value.strip()
         if len(stated_intents) > 1:
@@ -120,7 +121,7 @@ def _tokens(text: str) -> set[str]:
     # written in a non-Latin script must contribute its
     # words, or two different prompts tokenize alike and
     # dedupe as near-duplicates nobody wrote.
-    return set(re.findall(r"[^\W_]+", text.casefold()))
+    return set(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).casefold()))
 
 
 def case_fingerprint(case: EvalCase) -> str:
@@ -129,14 +130,14 @@ def case_fingerprint(case: EvalCase) -> str:
         # Fold internal whitespace as the loader does, so
         # "web  search" and "web search" state one intent
         # and fingerprint alike.
-        "intent": " ".join(case.intent.split()).casefold(),
+        "intent": " ".join(unicodedata.normalize("NFC", case.intent).split()).casefold(),
         # Keep token order: word order carries meaning, so
         # "dog bites man" and "man bites dog" are not duplicates.
-        "prompt": " ".join(re.findall(r"[^\W_]+", case.prompt.casefold())),
+        "prompt": " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", case.prompt).casefold())),
         # Fold internal whitespace runs in expected
         # phrases as the loader does, so fingerprints
         # agree on what counts as the same expectation.
-        "expected": sorted({" ".join(item.split()).casefold() for item in case.expected_contains}),
+        "expected": sorted({" ".join(unicodedata.normalize("NFC", item).split()).casefold() for item in case.expected_contains}),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -174,7 +175,7 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # Same intent folding as the fingerprint: a
             # whitespace variant of one intent must not let
             # a near-duplicate slip past the intent gate.
-            if " ".join(existing.intent.split()).casefold() != " ".join(case.intent.split()).casefold():
+            if " ".join(unicodedata.normalize("NFC", existing.intent).split()).casefold() != " ".join(unicodedata.normalize("NFC", case.intent).split()).casefold():
                 continue
             score = _similarity(existing, case)
             if score >= float(near_threshold) and score > near_score:
@@ -205,14 +206,14 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
     # "new york" as one expectation, so scoring must too,
     # or a phrase the dataset accepts can never match an
     # output that spaces it normally.
-    normalized = " ".join(output.split()).casefold()
+    normalized = " ".join(unicodedata.normalize("NFC", output).split()).casefold()
     # Phrases that differ only in case or padding state one
     # expectation, so score over the distinct folded phrases:
     # listing "ip address" twice must not count it twice.
     unique: list[str] = []
     seen_folded: set[str] = set()
     for item in expected_contains:
-        folded = " ".join(item.split()).casefold()
+        folded = " ".join(unicodedata.normalize("NFC", item).split()).casefold()
         if folded not in seen_folded:
             seen_folded.add(folded)
             unique.append(item)
@@ -221,9 +222,9 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
     # " ip address " must match the same output as
     # "ip address" instead of never matching.
     matched = [
-        item for item in unique if " ".join(item.split()).casefold() in normalized
+        item for item in unique if " ".join(unicodedata.normalize("NFC", item).split()).casefold() in normalized
     ]
-    matched_folded = {" ".join(item.split()).casefold() for item in matched}
+    matched_folded = {" ".join(unicodedata.normalize("NFC", item).split()).casefold() for item in matched}
     score = len(matched) / len(unique)
     return {
         "score": round(score, 4),
@@ -231,7 +232,7 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
         "missing": [
             item
             for item in unique
-            if " ".join(item.split()).casefold() not in matched_folded
+            if " ".join(unicodedata.normalize("NFC", item).split()).casefold() not in matched_folded
         ],
     }
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import gravion_trainner
 from gravion_trainner import cli
-from gravion_trainner.evaluator import EvalCase
+from gravion_trainner.evaluator import EvalCase, score_output
 from gravion_trainner.improvement import (
     build_preference_pairs,
     check_mistake_regressions,
@@ -557,6 +557,50 @@ class ParameterTests(unittest.TestCase):
         kept, report = dedupe_mistakes([base, spaced])
         self.assertEqual(len(kept), 1)
         self.assertEqual(report["duplicates"][0]["kind"], "exact")
+
+    def test_canonically_equivalent_text_folds_alike(self):
+        # Composed and decomposed spellings of one
+        # word are the same text: without NFC folding
+        # the decomposed form tokenizes without its
+        # accent, so the pair fingerprints apart and
+        # a repeated mistake inflates the training
+        # signal instead of deduping.
+        composed = "caf\u00e9 au lait"
+        decomposed = "cafe\u0301 au lait"
+        base = {
+            "prompt": composed,
+            "rejected": "wrong",
+            "corrected": "right",
+            "route": "chat",
+        }
+        twin = dict(base, prompt=decomposed)
+        self.assertEqual(mistake_fingerprint(base), mistake_fingerprint(twin))
+        kept, report = dedupe_mistakes([base, twin])
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(report["duplicates"][0]["kind"], "exact")
+        # Scoring folds the same way: a composed
+        # expectation matches decomposed output.
+        result = score_output(decomposed, [composed])
+        self.assertEqual(result["score"], 1.0)
+
+    def test_none_route_reads_as_unknown(self):
+        # A direct caller may pass route=None for a
+        # record with no stated route: it names no
+        # route, so it must fold to "unknown" like a
+        # missing route instead of inventing a route
+        # literally named "none".
+        base = {
+            "prompt": "hello",
+            "rejected": "wrong",
+            "corrected": "right",
+            "route": None,
+        }
+        twin = dict(base, route="unknown")
+        self.assertEqual(mistake_fingerprint(base), mistake_fingerprint(twin))
+        kept, _ = dedupe_mistakes([base, twin])
+        self.assertEqual(len(kept), 1)
+        summary = summarize_mistakes([base, twin])
+        self.assertEqual(summary["by_route"], {"unknown": 2})
 
     def test_non_latin_prompts_keep_distinct_mistake_fingerprints(self):
         # Tokenizing only a-z0-9 drops non-Latin words, so
