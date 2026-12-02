@@ -108,6 +108,16 @@ def main(argv: list[str] | None = None) -> int:
             current = 0
             if args.weights:
                 counts = count_parameters_in_paths(args.weights)
+                if not counts["per_file"]:
+                    # Every listed weights file is missing, so
+                    # no stored weights were counted: reporting
+                    # zero would present a mistyped path as a
+                    # verified empty model in the capacity
+                    # plan, as with an empty weights file.
+                    raise ValueError(
+                        "No weights files could be counted; missing: "
+                        + ", ".join(counts["missing"])
+                    )
                 payload["counts"] = counts
                 current = counts["current_parameters"]
             if args.catalog:

@@ -1123,6 +1123,23 @@ class ImprovementTests(unittest.TestCase):
         methods = propose_methods(base)
         self.assertTrue(all(0 <= item["priority_score"] <= 1 for item in methods))
 
+    def test_propose_methods_rejects_summary_inconsistent_with_by_route(self):
+        # The ranking targets weakest_route and scores it
+        # by weakest_route_share, so a summary whose route
+        # counts contradict either value would aim seed
+        # expansion at a route the counts do not support.
+        base = summarize_mistakes(MISTAKES)
+        with self.assertRaisesRegex(ValueError, "by_route counts do not match"):
+            propose_methods({**base, "by_route": {"chat": 2, "support": 2}})
+        with self.assertRaisesRegex(ValueError, "weakest_route does not match"):
+            propose_methods({**base, "weakest_route": "support"})
+        with self.assertRaisesRegex(ValueError, "weakest_route_share does not match"):
+            propose_methods({**base, "weakest_route_share": 0.9})
+        with self.assertRaisesRegex(ValueError, "duplicated"):
+            propose_methods({**base, "by_route": {"chat": 2, "Chat": 1}})
+        # The measured summary itself still ranks.
+        self.assertEqual(propose_methods(base)[0]["method"], "seed_expansion")
+
     def test_experiment_gate_requires_tests_and_gain(self):
         self.assertTrue(experiment_gate(0.5, 0.75, True)["accepted"])
         self.assertFalse(experiment_gate(0.5, 0.75, False)["accepted"])
@@ -1225,6 +1242,28 @@ class CliTests(unittest.TestCase):
             self.assertEqual(params["capacity_plan"]["current_parameters"], 15)
             # Neither weights nor catalog is a caller error.
             self.assertEqual(cli.main(["params"]), 2)
+
+    def test_cli_params_rejects_all_missing_weights(self):
+        # A weights run where every listed file is missing
+        # counts no stored weights: succeeding with a zero
+        # capacity plan would present a mistyped path as a
+        # verified empty model.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            params_out = root / "params.json"
+            self.assertEqual(
+                cli.main(
+                    [
+                        "params",
+                        "--weights",
+                        str(root / "missing.json"),
+                        "--output",
+                        str(params_out),
+                    ]
+                ),
+                2,
+            )
+            self.assertFalse(params_out.exists())
 
     def test_cli_accuracy_rejects_duplicate_json_keys(self):
         # A repeated key keeps only its last value

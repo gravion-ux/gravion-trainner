@@ -493,6 +493,33 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
         # aim seed expansion and retraining at a target
         # no route answers to.
         raise ValueError("Summary weakest_route must be a non-empty string")
+    by_route = summary.get("by_route")
+    if by_route is not None:
+        # The ranking reads weakest_route and its share as
+        # measured facts, so when the summary carries the
+        # route counts they must reconcile with them: a
+        # share or weakest route the counts contradict
+        # would rank seed expansion on numbers nobody
+        # measured, as a stored accuracy contradicting
+        # its own counts would mislead the promotion gate.
+        if not isinstance(by_route, dict) or not by_route:
+            raise ValueError("Summary by_route must be a non-empty route count mapping")
+        folded_counts: dict[str, int] = {}
+        for route_name, route_count in by_route.items():
+            if not isinstance(route_name, str) or not route_name.strip():
+                raise ValueError("Summary by_route route names must be non-empty strings")
+            if _fold_route_name(route_name) in folded_counts:
+                raise ValueError(f"Summary by_route route {route_name} is duplicated")
+            if isinstance(route_count, bool) or not isinstance(route_count, int) or route_count <= 0:
+                raise ValueError(f"Summary by_route count for {route_name} must be a positive integer")
+            folded_counts[_fold_route_name(route_name)] = route_count
+        if sum(folded_counts.values()) != total:
+            raise ValueError("Summary by_route counts do not match its total")
+        weakest_count = max(folded_counts.values())
+        if folded_counts.get(_fold_route_name(weakest_route)) != weakest_count:
+            raise ValueError("Summary weakest_route does not match its by_route counts")
+        if abs(weakest_share - weakest_count / total) > 0.0002:
+            raise ValueError("Summary weakest_route_share does not match its by_route counts")
     margin_signal = 0.5 if average_margin is None else max(0.0, min(1.0, 1.0 - float(average_margin)))
 
     methods = [
