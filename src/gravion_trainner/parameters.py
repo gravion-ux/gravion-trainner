@@ -7,6 +7,8 @@ import os
 import struct
 import unicodedata
 import zipfile
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +51,16 @@ def count_numeric_leaves(value: Any) -> int:
             if not (math.isfinite(item.real) and math.isfinite(item.imag)):
                 raise ValueError("Weights data contains a non-finite numeric value")
             total += 2
-        elif isinstance(item, (int, float)):
+        elif isinstance(item, Decimal):
+            # Decoded JSON never carries Decimal leaves, but
+            # a direct caller may: a Decimal is a stored
+            # numeric value, and skipping it would
+            # undercount silently. A NaN or Infinity
+            # Decimal is not a stored parameter.
+            if not item.is_finite():
+                raise ValueError("Weights data contains a non-finite numeric value")
+            total += 1
+        elif isinstance(item, (int, float, Fraction)):
             total += 1
         elif isinstance(item, (list, tuple, set, frozenset)):
             # Decoded JSON never carries tuples or sets,
@@ -100,6 +111,12 @@ def count_parameters_in_json_file(path: str | Path) -> int:
 
 
 _NUMERIC_NPY_KINDS = frozenset("fiuc")
+_NUMERIC_NPY_SIZES = {
+    "f": frozenset({2, 4, 8, 16}),
+    "i": frozenset({1, 2, 4, 8}),
+    "u": frozenset({1, 2, 4, 8}),
+    "c": frozenset({8, 16, 32}),
+}
 
 
 def _count_npy_array(data: bytes, name: str) -> int:
@@ -180,6 +197,12 @@ def _count_npy_array(data: bytes, name: str) -> int:
     if not size_text.isdigit() or int(size_text) <= 0:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     itemsize = int(size_text)
+    # Each numeric kind stores only its real element
+    # sizes: a descr such as "<f3" or "<c4" names no
+    # stored array, so counting its shape at the stated
+    # size would report parameters no file holds.
+    if itemsize not in _NUMERIC_NPY_SIZES[kind]:
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     count = subarray
     for dim in shape:
         if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:

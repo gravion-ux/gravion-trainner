@@ -114,6 +114,23 @@ class ParameterTests(unittest.TestCase):
         # too; skipping them would undercount silently.
         self.assertEqual(count_numeric_leaves({"a": {1, 2}, "b": frozenset({3})}), 3)
 
+    def test_count_numeric_leaves_counts_decimal_and_fraction_leaves(self):
+        # Decimal and Fraction leaves from a direct
+        # caller are stored numeric values: skipping
+        # them would undercount silently, and a
+        # non-finite Decimal is not a stored parameter.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        self.assertEqual(
+            count_numeric_leaves({"a": [Decimal("1.5"), Fraction(1, 3)], "b": 2}),
+            3,
+        )
+        with self.assertRaises(ValueError):
+            count_numeric_leaves([Decimal("NaN")])
+        with self.assertRaises(ValueError):
+            count_numeric_leaves([Decimal("Infinity")])
+
     def test_count_parameters_in_json_file_rejects_zero_leaves(self):
         # A JSON weights file with no numeric leaves
         # stores no weights: it must fail by name
@@ -151,6 +168,18 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("w.npy", _npy_bytes("<f8", (2,))[:-1])
             with self.assertRaisesRegex(ValueError, "truncated payload"):
                 count_parameters_in_npz_file(weights)
+
+    def test_count_parameters_in_npz_rejects_invalid_element_sizes(self):
+        # A descr such as "<f3" or "<c4" names no stored
+        # array: counting its shape at the stated size
+        # would report parameters no file holds.
+        for descr in ("<f3", "<i3", "<u5", "<c4"):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes(descr, (2,)))
+                with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                    count_parameters_in_npz_file(weights)
 
     def test_count_parameters_in_npz_ignores_structured_arrays(self):
         header = b"{'descr': [('x', '<f8'), ('n', '<i4')], 'fortran_order': False, 'shape': (3,), }"
