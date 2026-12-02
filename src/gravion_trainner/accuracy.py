@@ -89,8 +89,12 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
             # Names differing only by letter case or
             # whitespace runs name one intent twice, as
             # case-variant catalog ids do, so duplicates
-            # are judged on the folded name.
-            name = str(intent).strip()
+            # are judged on the folded name. A non-text
+            # name from a direct caller is malformed, not
+            # an intent to coerce into text.
+            if not isinstance(intent, str):
+                raise ValueError("baseline intent names must be text")
+            name = intent.strip()
             if not name:
                 raise ValueError("baseline intent names must not be empty")
             if _fold_intent_name(name) in seen_folded:
@@ -153,7 +157,9 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
     result = {}
     seen_folded = set()
     for intent, value in baseline.items():
-        name = str(intent).strip()
+        if not isinstance(intent, str):
+            raise ValueError("baseline intent names must be text")
+        name = intent.strip()
         if not name:
             raise ValueError("baseline intent names must not be empty")
         if _fold_intent_name(name) in seen_folded:
@@ -412,7 +418,15 @@ def promotion_gate(
                     raise ValueError(
                         f"{label} per_intent counts do not match its overall counts"
                     )
-            elif support_sum > report["total"] or correct_sum > report["correct"]:
+            elif (
+                support_sum > report["total"]
+                or correct_sum > report["correct"]
+                # The uncounted records can add at most
+                # one correct each, so counted counts that
+                # leave the overall correct unreachable
+                # describe different records too.
+                or correct_sum + (report["total"] - support_sum) < report["correct"]
+            ):
                 raise ValueError(
                     f"{label} per_intent counts do not match its overall counts"
                 )

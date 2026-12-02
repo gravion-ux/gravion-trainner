@@ -900,6 +900,38 @@ class AccuracyCliTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             promotion_gate(baseline, candidate, tests_passed=True)
 
+    def test_promotion_gate_rejects_non_text_intent_names(self):
+        baseline = {"accuracy": 0.9, "per_intent": {5: 0.9}}
+        candidate = {"accuracy": 0.9}
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, candidate, True)
+        with self.assertRaises(ValueError):
+            promotion_gate(candidate, baseline, True)
+
+    def test_promotion_gate_rejects_unreachable_partial_counts(self):
+        # Counted intents covering 90 records with none
+        # correct cannot sit inside an overall 100 of
+        # 100: the 10 uncounted records add at most 10
+        # correct, so the counts describe different
+        # records and must fail loudly.
+        baseline = {
+            "accuracy": 0.0,
+            "correct": 0,
+            "total": 100,
+            "per_intent": {"chat": {"support": 100, "correct": 0, "accuracy": 0.0}},
+        }
+        candidate = {
+            "accuracy": 1.0,
+            "correct": 100,
+            "total": 100,
+            "per_intent": {
+                "chat": {"support": 90, "correct": 0, "accuracy": 0.0},
+                "support": {"accuracy": 1.0},
+            },
+        }
+        with self.assertRaises(ValueError):
+            promotion_gate(baseline, candidate, True)
+
     def test_public_api_exports_accuracy_tools(self):
         for name in (
             "accuracy_report",
