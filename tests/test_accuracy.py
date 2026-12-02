@@ -314,6 +314,9 @@ class AccuracyReportTests(unittest.TestCase):
             {"accuracy": 0.5, "promotion_blocked": "no"},
             {"dedup": {"removed": -1}},
             {"gate": {"accepted": "yes"}},
+            {"case_count": 5, "total": 3, "correct": 3},
+            {"dedup": {"input": 4, "kept": 3, "removed": 2}},
+            {"dedup": {"input": "4", "kept": 3, "removed": 1}},
         ):
             with self.assertRaises(ValueError):
                 compact_report(bad)

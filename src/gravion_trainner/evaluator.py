@@ -454,7 +454,16 @@ def evaluate(
                 "score": raw_score,
             }
         )
-    average = sum(item["score"] for item in results) / len(results)
+    # Average the raw coverage, not the rounded
+    # per-case scores: each reported score rounds to
+    # four places, so averaging the rounded values
+    # can move the reported average across a rounding
+    # boundary the raw coverage never crosses, as
+    # with the consensus average in the cross-check.
+    average = sum(
+        len(item["matched"]) / (len(item["matched"]) + len(item["missing"]))
+        for item in results
+    ) / len(results)
     accuracy = accuracy_report(records, baseline=baseline)
     report = {
         "model": client.model,

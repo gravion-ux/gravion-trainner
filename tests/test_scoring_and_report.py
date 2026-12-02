@@ -104,6 +104,19 @@ class EvaluateReportTests(unittest.TestCase):
         report = evaluate(cases, client)
         self.assertEqual(report["average_score"], 0.3333)
 
+    def test_average_uses_raw_coverage_not_rounded_scores(self):
+        # Averaging the rounded per-case scores (0.0 and
+        # 0.3333) reports 0.1666; the raw coverage
+        # average (0 and 1/3) is 0.1667.
+        cases = [
+            EvalCase("none", "p1", ["alpha"]),
+            EvalCase("third", "p2", ["alpha", "beta", "gamma"]),
+        ]
+        client = ScriptedClient({"p1": "neither", "p2": "alpha only"})
+        report = evaluate(cases, client)
+        self.assertEqual(report["average_score"], 0.1667)
+
+
     def test_rounded_perfect_score_with_missing_phrase_is_not_correct(self):
         # Missing one of 20,000 phrases rounds the
         # reported score to 1.0, but raw coverage is

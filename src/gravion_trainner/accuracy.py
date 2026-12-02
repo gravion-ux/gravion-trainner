@@ -605,6 +605,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
     if "total" in report and "correct" in report and report["correct"] > report["total"]:
         raise ValueError("correct must not exceed total")
     if (
+        "case_count" in report
+        and "total" in report
+        and report["case_count"] != report["total"]
+    ):
+        # case_count and total count the same evaluated
+        # cases: a report stating both with different
+        # values quotes two sizes for one run, and the
+        # log would carry whichever a reader picks.
+        raise ValueError("case_count does not match total")
+    if (
         "accuracy" in report
         and "total" in report
         and "correct" in report
@@ -634,6 +644,22 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         removed = dedup.get("removed", 0)
         if isinstance(removed, bool) or not isinstance(removed, int) or removed < 0:
             raise ValueError("dedup removed must be a non-negative integer")
+        for dedup_key in ("input", "kept"):
+            if dedup_key in dedup:
+                dedup_value = dedup[dedup_key]
+                if (
+                    isinstance(dedup_value, bool)
+                    or not isinstance(dedup_value, int)
+                    or dedup_value < 0
+                ):
+                    raise ValueError(f"dedup {dedup_key} must be a non-negative integer")
+        if "input" in dedup and "kept" in dedup:
+            # Dedupe accounts for every input case as
+            # kept or removed: counts that do not add
+            # up state a dedupe nobody ran, and quoting
+            # only the removed count would hide it.
+            if dedup["input"] != dedup["kept"] + removed:
+                raise ValueError("dedup counts do not add up")
         compact["duplicates_removed"] = removed
     gate = report.get("gate")
     if isinstance(gate, dict) and "accepted" in gate:
