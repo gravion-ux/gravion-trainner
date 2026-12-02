@@ -307,6 +307,42 @@ class TokenlessPromptFingerprintTests(unittest.TestCase):
         self.assertEqual(report["duplicates"][0]["kind"], "exact")
 
 
+class EvaluateClientModelTests(unittest.TestCase):
+    def test_evaluate_requires_a_usable_model_name_before_running(self):
+        # The report names the model that produced
+        # every output: a client without a usable
+        # model name must fail before any case runs,
+        # not crash on the report after every case
+        # already ran or file results under a name
+        # nobody can review.
+        calls = []
+
+        class NoModelClient:
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        class BadModelClient:
+            model = 123
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        class BlankModelClient:
+            model = "   "
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        for client in (NoModelClient(), BadModelClient(), BlankModelClient()):
+            with self.assertRaises(ValueError):
+                evaluate([case], client)
+        self.assertEqual(calls, [])
+
+
 class IncorrectIntentNameTests(unittest.TestCase):
     def test_intent_named_incorrect_still_counts_misses(self):
         # Correctness must not ride on a predicted

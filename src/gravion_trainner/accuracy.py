@@ -183,6 +183,13 @@ def accuracy_report(
     ``tolerance`` against ``baseline`` are reported as regressions and
     block promotion.
     """
+    if not isinstance(records, (list, tuple)):
+        # A bare value or mapping is not a list of
+        # records: iterating it would crash on a
+        # non-iterable or score its keys instead of
+        # naming the caller error, as with a bare
+        # mistakes list.
+        raise ValueError("records must be a list of accuracy records")
     if not records:
         raise ValueError("At least one accuracy record is required")
     tolerance_value = _finite_score(tolerance, "tolerance")

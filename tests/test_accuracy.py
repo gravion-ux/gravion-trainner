@@ -21,6 +21,16 @@ from gravion_trainner.improvement import (
 
 
 class AccuracyReportTests(unittest.TestCase):
+    def test_records_must_be_a_list_of_records(self):
+        # A bare value or mapping is not a list of
+        # records: iterating it crashes on a
+        # non-iterable or scores its keys instead of
+        # naming the caller error, as with a bare
+        # mistakes list.
+        for bad_records in (123, {"expected_intent": "chat"}, "chat", None):
+            with self.assertRaises(ValueError):
+                accuracy_report(bad_records)
+
     def test_per_intent_accuracy_confusions_and_weakest_ranking(self):
         report = accuracy_report(
             [

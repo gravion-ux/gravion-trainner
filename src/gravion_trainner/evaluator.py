@@ -414,6 +414,16 @@ def evaluate(
     # cleanly before any case runs.
     if not callable(getattr(client, "complete", None)):
         raise ValueError("Client must provide a complete method")
+    model_name = getattr(client, "model", None)
+    if not isinstance(model_name, str) or not model_name.strip():
+        # The report names the model that produced
+        # every output: a client without a usable
+        # model name would crash on the report after
+        # every case already ran, or file its results
+        # under a name nobody can review. Fail before
+        # any case runs, as with a missing complete
+        # method.
+        raise ValueError("Client must provide a model name")
     unique_cases, dedup = dedupe_cases(cases)
     results = []
     records = []

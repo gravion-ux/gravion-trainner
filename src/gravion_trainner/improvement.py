@@ -232,6 +232,17 @@ def dedupe_mistakes(
             value = mistake.get(field)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"mistake {field} must be a non-empty string")
+        route = mistake.get("route")
+        if route is not None and not isinstance(route, str):
+            # A stated route that is not a string is
+            # malformed, not a route to coerce into text:
+            # stringifying it would invent a route such
+            # as "['x']" and aim training and summaries
+            # at a route nobody wrote, as a non-string
+            # dataset intent is rejected at load time. A
+            # missing or None route still reads as
+            # "unknown".
+            raise ValueError("mistake route must be a string")
         fingerprint = mistake_fingerprint(mistake)
         if fingerprint in fingerprints:
             duplicates.append({"prompt": mistake.get("prompt", ""), "kind": "exact"})

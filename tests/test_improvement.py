@@ -860,6 +860,29 @@ class ParameterTests(unittest.TestCase):
         summary = summarize_mistakes([base, twin])
         self.assertEqual(summary["by_route"], {"unknown": 2})
 
+    def test_non_string_route_rejected_cleanly(self):
+        # A stated route that is not a string is
+        # malformed, not a route to coerce into text:
+        # stringifying it invents a route such as
+        # "['x']" and aims summaries and preference
+        # pairs at a route nobody wrote, as a
+        # non-string dataset intent is rejected at
+        # load time.
+        base = {
+            "prompt": "hello there friend",
+            "rejected": "wrong answer",
+            "corrected": "right answer",
+            "route": "chat",
+        }
+        for bad_route in (123, ["chat"], {"name": "chat"}, True):
+            record = dict(base, route=bad_route)
+            with self.assertRaises(ValueError):
+                dedupe_mistakes([record])
+            with self.assertRaises(ValueError):
+                summarize_mistakes([record])
+            with self.assertRaises(ValueError):
+                build_preference_pairs([record])
+
     def test_non_latin_prompts_keep_distinct_mistake_fingerprints(self):
         # Tokenizing only a-z0-9 drops non-Latin words, so
         # two different prompts would fingerprint alike
