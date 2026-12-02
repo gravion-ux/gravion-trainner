@@ -253,6 +253,15 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 class OpenAICompatibleClient:
     def __init__(self, base_url: str | None = None, model: str | None = None,
                  api_key: str | None = None, timeout: int = 60):
+        # A non-string base_url or model is malformed
+        # input, not a string to trim: fail as a
+        # ValueError like every other client validation
+        # instead of leaking a raw AttributeError or
+        # TypeError from the string handling below.
+        if base_url is not None and not isinstance(base_url, str):
+            raise ValueError("base_url must be a string")
+        if model is not None and not isinstance(model, str):
+            raise ValueError("model must be a string")
         self.base_url = (base_url or os.getenv("GRAVION_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
         self.model = (model or os.getenv("GRAVION_MODEL", "")).strip()
         self.api_key = api_key if api_key is not None else os.getenv("GRAVION_API_KEY", os.getenv("OPENAI_API_KEY", ""))

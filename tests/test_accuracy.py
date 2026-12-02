@@ -80,6 +80,32 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertTrue(report["promotion_blocked"])
         self.assertEqual(report["regressions"][0]["intent"], "support")
 
+    def test_baseline_partial_counts_fail_loudly(self):
+        # An entry carrying one count beside an accuracy
+        # states counts nobody can reconcile: the counts
+        # branch needs both numbers, so a lone support or
+        # correct value must fail loudly instead of being
+        # skipped while the accuracy beside it decides.
+        records = [{"expected_intent": "support", "predicted_intent": "chat"}]
+        for stats in (
+            {"support": 3, "accuracy": 1.0},
+            {"correct": 3, "accuracy": 1.0},
+            {"support": "lots", "accuracy": 1.0},
+        ):
+            with self.assertRaisesRegex(ValueError, "both support and correct"):
+                accuracy_report(records, baseline={"per_intent": {"support": stats}})
+        # Complete counts and a bare accuracy both still
+        # drive regression detection.
+        report = accuracy_report(
+            records,
+            baseline={"per_intent": {"support": {"support": 2, "correct": 2, "accuracy": 1.0}}},
+        )
+        self.assertTrue(report["promotion_blocked"])
+        report = accuracy_report(
+            records, baseline={"per_intent": {"support": {"accuracy": 1.0}}}
+        )
+        self.assertTrue(report["promotion_blocked"])
+
     def test_promotion_gate_accepts_hold_when_tests_pass(self):
         baseline = accuracy_report([{"expected_intent": "chat", "predicted_intent": "chat"}])
         candidate = accuracy_report([{"expected_intent": "chat", "predicted_intent": "chat"}], baseline=baseline)

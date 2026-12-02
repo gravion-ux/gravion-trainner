@@ -88,7 +88,17 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
             # dropping the intent silently would hide its
             # regression and leave promotion unblocked.
             if isinstance(stats, dict):
-                if "support" in stats and "correct" in stats:
+                if "support" in stats or "correct" in stats:
+                    # Counts reconcile only as a pair: an
+                    # entry carrying one count beside an
+                    # accuracy states a number nobody can
+                    # verify, and skipping it while the
+                    # accuracy decides would wave a
+                    # malformed entry through the gate.
+                    if "support" not in stats or "correct" not in stats:
+                        raise ValueError(
+                            f"baseline counts for {intent} must carry both support and correct"
+                        )
                     # Recompute the raw accuracy from the
                     # counts: the stored accuracy field is
                     # rounded, and deciding a regression on

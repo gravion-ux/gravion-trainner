@@ -153,6 +153,19 @@ class TrainnerValidationTests(unittest.TestCase):
     def test_rejects_query_string_and_fragment(self):
         with self.assertRaisesRegex(ValueError, "query string or fragment"):
             OpenAICompatibleClient(base_url="https://api.example.com/v1?token=x", model="test")
+    def test_rejects_non_string_client_arguments(self):
+        # A non-string base_url or model is malformed
+        # input, not a string to trim: it must fail as
+        # a ValueError like every other client
+        # validation instead of leaking a raw
+        # AttributeError or TypeError from the string
+        # handling.
+        with self.assertRaisesRegex(ValueError, "base_url must be a string"):
+            OpenAICompatibleClient(base_url=123, model="test")
+        with self.assertRaisesRegex(ValueError, "base_url must be a string"):
+            OpenAICompatibleClient(base_url=b"https://api.example.com/v1", model="test")
+        with self.assertRaisesRegex(ValueError, "model must be a string"):
+            OpenAICompatibleClient(base_url="https://api.example.com/v1", model=123)
     def test_rejects_empty_expected_phrase_in_dataset(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.jsonl"
