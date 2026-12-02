@@ -348,11 +348,15 @@ def evaluate(
         # Decide correctness on raw coverage, not the
         # rounded score: a case missing one of 20,000
         # phrases reports score 1.0 after rounding, but
-        # it did not cover every expectation.
+        # it did not cover every expectation. State it
+        # as the correct flag, not as a predicted label:
+        # an intent itself named "incorrect" would match
+        # the failure label and count a case that covered
+        # nothing as correct.
         records.append(
             {
                 "expected_intent": case.intent,
-                "predicted_intent": case.intent if not scored["missing"] else "incorrect",
+                "correct": not scored["missing"],
                 "score": scored["score"],
             }
         )

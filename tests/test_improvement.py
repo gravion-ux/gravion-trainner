@@ -685,6 +685,36 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(len(kept), 1)
         self.assertEqual(report["duplicates"][0]["kind"], "near")
 
+    def test_tokenless_mistake_prompts_fingerprint_distinctly(self):
+        # Prompts with no word tokens ("???" vs "!!!")
+        # tokenize to the empty string; fingerprinting
+        # that alone would drop a different mistake as
+        # an exact duplicate of another, as dataset
+        # cases once did.
+        question = {
+            "prompt": "???",
+            "rejected": "no",
+            "corrected": "yes please now",
+            "route": "chat",
+        }
+        bang = dict(question, prompt="!!!")
+        self.assertNotEqual(mistake_fingerprint(question), mistake_fingerprint(bang))
+        # Fully tokenless records carry no tokens for
+        # the near-duplicate check either, so the
+        # fingerprint alone decides: distinct prompts
+        # stay, an identical repeat still drops.
+        tokenless = {
+            "prompt": "???",
+            "rejected": ":-(",
+            "corrected": ":-)",
+            "route": "chat",
+        }
+        other = dict(tokenless, prompt="!!!")
+        kept, report = dedupe_mistakes([tokenless, other, dict(tokenless)])
+        self.assertEqual([item["prompt"] for item in kept], ["???", "!!!"])
+        self.assertEqual(report["removed"], 1)
+        self.assertEqual(report["duplicates"][0]["kind"], "exact")
+
     def test_experiment_gate_rejects_negative_min_gain(self):
         # A negative minimum gain would accept an
         # accuracy regression as if accuracy had held.

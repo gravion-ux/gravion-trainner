@@ -277,6 +277,42 @@ class TokenlessPromptFingerprintTests(unittest.TestCase):
         self.assertEqual(report["duplicates"][0]["kind"], "exact")
 
 
+class IncorrectIntentNameTests(unittest.TestCase):
+    def test_intent_named_incorrect_still_counts_misses(self):
+        # Correctness must not ride on a predicted
+        # label: an intent itself named "incorrect"
+        # would match the failure label and count a
+        # case that covered nothing as correct.
+        class MissingClient:
+            model = "stub-model"
+            def complete(self, prompt):
+                return "an unrelated answer"
+
+        class CoveringClient:
+            model = "stub-model"
+            def complete(self, prompt):
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "incorrect")
+        missed = evaluate([case], MissingClient())
+        self.assertEqual(missed["results"][0]["missing"], ["expectedphrase"])
+        self.assertEqual(missed["accuracy"]["correct"], 0)
+        self.assertEqual(missed["accuracy"]["accuracy"], 0.0)
+        covered = evaluate([case], CoveringClient())
+        self.assertEqual(covered["accuracy"]["correct"], 1)
+        self.assertEqual(covered["accuracy"]["accuracy"], 1.0)
+        # An ordinary miss still reports its confusion
+        # pair against the failure label.
+        ordinary = evaluate(
+            [EvalCase("c2", "say the word", ["expectedphrase"], "chat")],
+            MissingClient(),
+        )
+        self.assertEqual(
+            ordinary["accuracy"]["confusion_pairs"],
+            [{"expected": "chat", "predicted": "incorrect", "count": 1}],
+        )
+
+
 class NumericLeafCycleTests(unittest.TestCase):
     def test_cyclic_container_fails_loudly(self):
         cyclic: list = [1.0]

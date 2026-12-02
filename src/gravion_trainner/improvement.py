@@ -164,7 +164,14 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     prompt_tokens = re.findall(r"[^\W_]+", unicodedata.normalize("NFC", str(mistake.get("prompt", ""))).casefold())
     payload = {
         "route": _fold_route_name(mistake.get("route", "unknown")),
-        "prompt": " ".join(prompt_tokens),
+        # A prompt with no word tokens at all ("???")
+        # tokenizes to the empty string and would
+        # fingerprint like every other tokenless prompt,
+        # so fall back to the folded raw prompt as case
+        # fingerprints do: "???" and "!!!" are different
+        # mistakes, not exact duplicates.
+        "prompt": " ".join(prompt_tokens)
+        or " ".join(unicodedata.normalize("NFC", str(mistake.get("prompt", ""))).split()).casefold(),
         # Internal whitespace runs carry no meaning
         # (30 Nov 2026 cycle): preference pairs already
         # fold them away, so the fingerprint folds them
