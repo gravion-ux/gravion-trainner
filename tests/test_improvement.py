@@ -1037,6 +1037,10 @@ class ImprovementTests(unittest.TestCase):
             propose_methods({**base, "average_margin": float("inf")})
         with self.assertRaises(ValueError):
             propose_methods({**base, "total": True})
+        with self.assertRaises(ValueError):
+            propose_methods({**base, "weakest_route": 123})
+        with self.assertRaises(ValueError):
+            propose_methods({**base, "weakest_route": "  "})
         methods = propose_methods(base)
         self.assertTrue(all(0 <= item["priority_score"] <= 1 for item in methods))
 

@@ -98,6 +98,15 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         self.handler.response_body = {"choices": [{"message": {"content": [{"type": "text", "text": "one"}, {"type": "image", "image": "x"}, {"type": "text", "text": "two"}]}}]}
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
         self.assertEqual(client.complete("hello"), "onetwo")
+    def test_content_list_without_text_part_is_named_broken(self):
+        # A content list carrying no text part holds no
+        # answer; it must surface as a broken response
+        # shape, not as an ordinary empty answer.
+        self.handler.response_body = {"choices": [{"message": {"content": [{"type": "image", "image": "x"}]}}]}
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+            client.complete("hello")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

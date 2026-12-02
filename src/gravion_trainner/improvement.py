@@ -460,12 +460,19 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
         or not math.isfinite(float(average_margin))
     ):
         raise ValueError("Summary average_margin must be a finite number")
+    weakest_route = summary.get("weakest_route", "unknown")
+    if not isinstance(weakest_route, str) or not weakest_route.strip():
+        # Every route-targeted method names this value as
+        # its target: a non-string or blank route would
+        # aim seed expansion and retraining at a target
+        # no route answers to.
+        raise ValueError("Summary weakest_route must be a non-empty string")
     margin_signal = 0.5 if average_margin is None else max(0.0, min(1.0, 1.0 - float(average_margin)))
 
     methods = [
         {
             "method": "seed_expansion",
-            "target": summary.get("weakest_route", "unknown"),
+            "target": weakest_route,
             "priority_score": round(0.45 + 0.55 * weakest_share, 4),
             "reason": "Weakest route carries the largest share of mistakes.",
         },
@@ -477,13 +484,13 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
         },
         {
             "method": "margin_retrain",
-            "target": summary.get("weakest_route", "unknown"),
+            "target": weakest_route,
             "priority_score": round(0.30 + 0.50 * margin_signal, 4),
             "reason": "Low score margins point at weak decision boundaries.",
         },
         {
             "method": "route_rule_fix",
-            "target": summary.get("weakest_route", "unknown"),
+            "target": weakest_route,
             "priority_score": round(0.25 + 0.45 * weakest_share, 4),
             "reason": "Repeated mistakes on one route often need a routing fix.",
         },

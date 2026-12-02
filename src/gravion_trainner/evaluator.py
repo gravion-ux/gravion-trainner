@@ -311,7 +311,15 @@ class OpenAICompatibleClient:
             if isinstance(content, list):
                 parts = [part["text"] for part in content if isinstance(part, dict)
                          and part.get("type") == "text" and isinstance(part.get("text"), str)]
-                return "".join(parts)
+                joined = "".join(parts)
+                if not joined:
+                    # A content list with no text part carries
+                    # no answer: returning an empty string
+                    # would score it as an ordinary wrong
+                    # answer instead of naming the broken
+                    # response shape.
+                    raise TypeError("message content has no text part")
+                return joined
             raise TypeError("message content is not text")
         except (KeyError, IndexError, TypeError) as exc:
             raise RuntimeError("Endpoint returned an unexpected chat-completions response") from exc
