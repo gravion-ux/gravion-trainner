@@ -1,5 +1,7 @@
 import json
 import os
+from decimal import Decimal
+from fractions import Fraction
 import socket
 import sys
 import tempfile
@@ -156,6 +158,19 @@ class TrainnerValidationTests(unittest.TestCase):
     def test_allows_loopback_plain_http_endpoint(self):
         client = OpenAICompatibleClient(base_url="http://localhost:11434/v1", model="local-model")
         self.assertEqual(client.model, "local-model")
+    def test_timeout_accepts_decimal_and_fraction(self):
+        # A Decimal or Fraction timeout is a stored
+        # number, as the gates accept: it is judged on
+        # the stored value and kept as the float the
+        # transport takes.
+        client = OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=Decimal("5"))
+        self.assertEqual(client.timeout, 5.0)
+        client = OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=Fraction(3, 2))
+        self.assertEqual(client.timeout, 1.5)
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=Decimal("NaN"))
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=Fraction(1, 2))
     def test_rejects_query_string_and_fragment(self):
         with self.assertRaisesRegex(ValueError, "query string or fragment"):
             OpenAICompatibleClient(base_url="https://api.example.com/v1?token=x", model="test")

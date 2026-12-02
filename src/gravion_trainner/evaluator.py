@@ -338,8 +338,21 @@ class OpenAICompatibleClient:
                 pass
             if not loopback:
                 raise ValueError("HTTP model endpoints are allowed only on loopback; use HTTPS for remote endpoints")
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 300:
+        # A Decimal or Fraction timeout is a stored
+        # number, as the gates accept: judge finiteness
+        # and range on the stored value, then keep the
+        # float the transport takes.
+        if isinstance(timeout, bool) or not isinstance(
+            timeout, (int, float, Decimal, Fraction)
+        ):
             raise ValueError("timeout must be between 1 and 300 seconds")
+        if isinstance(timeout, float) and not math.isfinite(timeout):
+            raise ValueError("timeout must be between 1 and 300 seconds")
+        if isinstance(timeout, Decimal) and not timeout.is_finite():
+            raise ValueError("timeout must be between 1 and 300 seconds")
+        if not 1 <= timeout <= 300:
+            raise ValueError("timeout must be between 1 and 300 seconds")
+        self.timeout = float(timeout)
         if not self.model:
             raise ValueError("Set GRAVION_MODEL to the model identifier supported by your endpoint")
         if not isinstance(self.api_key, str):

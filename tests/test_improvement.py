@@ -182,6 +182,27 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid .npy header"):
                     count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_non_ascii_descr_digits(self):
+        # Only ASCII digits form a descr size: a
+        # superscript digit in the size or subarray
+        # dims names no stored array, so it must fail
+        # as an invalid header instead of reading as
+        # a size.
+        for descr in (b"<f\xb2", b"(\xb2,)<f4"):
+            header = (
+                b"{'descr': '" + descr + b"', 'fortran_order': False, 'shape': (2,), }"
+            )
+            padding = 64 - ((10 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            payload = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
+            payload += b"\x00" * 64
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", payload)
+                with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                    count_parameters_in_npz_file(weights)
+
     def test_count_parameters_in_npz_ignores_structured_arrays(self):
         header = b"{'descr': [('x', '<f8'), ('n', '<i4')], 'fortran_order': False, 'shape': (3,), }"
         padding = 64 - ((10 + len(header) + 1) % 64)

@@ -184,7 +184,13 @@ def _count_npy_array(data: bytes, name: str) -> int:
         if close < 0:
             raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
         dims = [part.strip() for part in body[1:close].split(",") if part.strip()]
-        if not dims or any(not dim.isdigit() or int(dim) <= 0 for dim in dims):
+        # Only ASCII digits form a descr size: other
+        # digit characters are not a stored array's
+        # descr, so they must not read as one, as with
+        # a header lifetime's digits.
+        if not dims or any(
+            not (dim.isascii() and dim.isdigit()) or int(dim) <= 0 for dim in dims
+        ):
             raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
         for dim in dims:
             subarray *= int(dim)
@@ -194,7 +200,7 @@ def _count_npy_array(data: bytes, name: str) -> int:
     if kind not in _NUMERIC_NPY_KINDS:
         return 0
     size_text = body[1:]
-    if not size_text.isdigit() or int(size_text) <= 0:
+    if not (size_text.isascii() and size_text.isdigit()) or int(size_text) <= 0:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     itemsize = int(size_text)
     # Each numeric kind stores only its real element
