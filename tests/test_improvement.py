@@ -790,6 +790,16 @@ class ParameterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dialogue_cross_check("c1", {"a": lambda _p: "x"})
 
+    def test_dialogue_cross_check_rejects_dict_cases(self):
+        # Plain dicts are not EvalCase records: reading
+        # .case_id off one must fail as a caller error,
+        # not leak an AttributeError.
+        with self.assertRaisesRegex(ValueError, "eval case records"):
+            dialogue_cross_check(
+                [{"id": "c1", "prompt": "hi", "expected_contains": ["x"]}],
+                {"a": lambda _p: "x"},
+            )
+
     def test_fingerprint_folds_internal_whitespace(self):
         # Internal whitespace runs carry no meaning, so
         # outputs differing only by spacing fingerprint

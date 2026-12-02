@@ -33,6 +33,12 @@ class TrainnerTests(unittest.TestCase):
     def test_evaluate_fake_client(self):
         report=evaluate([EvalCase("tls", "explain", ["encryption", "authentication"])], FakeClient())
         self.assertEqual(report["average_score"], 1.0)
+    def test_evaluate_rejects_client_without_complete(self):
+        # A plain callable has no complete method: the
+        # caller error must fail cleanly instead of
+        # leaking an AttributeError from the scoring loop.
+        with self.assertRaisesRegex(ValueError, "complete method"):
+            evaluate([EvalCase("tls", "explain", ["encryption"])], lambda prompt: "x")
     def test_missing_dataset_has_actionable_error(self):
         with self.assertRaisesRegex(ValueError, "Cannot read dataset"):
             load_dataset("/path/that/does/not/exist.jsonl")

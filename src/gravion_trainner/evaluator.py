@@ -407,6 +407,13 @@ def evaluate(
 ) -> dict[str, Any]:
     if not cases:
         raise ValueError("At least one evaluation case is required")
+    # A plain callable or other object without a
+    # complete method is a caller error: calling
+    # .complete on one leaks an AttributeError from
+    # inside the scoring loop instead of failing
+    # cleanly before any case runs.
+    if not callable(getattr(client, "complete", None)):
+        raise ValueError("Client must provide a complete method")
     unique_cases, dedup = dedupe_cases(cases)
     results = []
     records = []

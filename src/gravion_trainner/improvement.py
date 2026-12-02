@@ -749,6 +749,13 @@ def dialogue_cross_check(
             raise ValueError("Responder names must be non-empty strings")
     seen_case_ids: set[str] = set()
     for case in cases:
+        # A direct caller may hand over plain dicts
+        # instead of EvalCase records: reading .case_id
+        # off one leaks an AttributeError instead of the
+        # caller error it is, so reject non-records
+        # before any attribute access.
+        if not isinstance(case, EvalCase):
+            raise ValueError("Cases must be eval case records")
         # The dataset loader rejects empty and folded-
         # duplicate case ids, but a direct caller builds
         # EvalCase objects itself: a repeated id would
