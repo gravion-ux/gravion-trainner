@@ -209,6 +209,16 @@ def accuracy_report(
                 raise ValueError(
                     f"Record {index} correct flag contradicts its predicted label"
                 )
+            if predicted is None and score is not None and correct != (score >= threshold):
+                # With no predicted label, the flag and the
+                # score state the record's only verdicts: a
+                # flag that disagrees with the score at the
+                # pass threshold states two verdicts, and
+                # silently keeping the flag would score the
+                # record against a verdict its score denies.
+                raise ValueError(
+                    f"Record {index} correct flag contradicts its score"
+                )
         elif predicted is not None:
             correct = labels_match
         elif score is not None:

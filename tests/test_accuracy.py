@@ -128,6 +128,23 @@ class AccuracyReportTests(unittest.TestCase):
             [{"expected_intent": "chat", "predicted_intent": "chat", "correct": True}]
         )
         self.assertEqual(report["accuracy"], 1.0)
+        # With no predicted label, a correct flag that
+        # disagrees with the score at the pass threshold
+        # states two verdicts for one record.
+        with self.assertRaisesRegex(ValueError, "contradicts its score"):
+            accuracy_report(
+                [{"expected_intent": "chat", "score": 0.1, "correct": True}]
+            )
+        with self.assertRaisesRegex(ValueError, "contradicts its score"):
+            accuracy_report(
+                [{"expected_intent": "chat", "score": 0.9, "correct": False}],
+                pass_threshold=0.5,
+            )
+        agreeing = accuracy_report(
+            [{"expected_intent": "chat", "score": 0.9, "correct": True}],
+            pass_threshold=0.5,
+        )
+        self.assertEqual(agreeing["accuracy"], 1.0)
 
     def test_accuracy_report_rejects_disagreeing_label_aliases(self):
         # Expected and predicted aliases name one label
@@ -259,6 +276,16 @@ class DedupTests(unittest.TestCase):
         self.assertEqual([case.case_id for case in kept], ["a", "d"])
         self.assertEqual(report["removed"], 2)
         self.assertEqual(report["duplicates"][0]["kind"], "exact")
+        # A reused id on different content names two
+        # cases at once, as the loader rejects: dedupe
+        # fails loudly instead of corrupting its report.
+        with self.assertRaisesRegex(ValueError, "duplicate case id"):
+            dedupe_cases(
+                [
+                    EvalCase("a", "Explain TLS encryption", ["encryption"], "chat"),
+                    EvalCase("A", "Reset password", ["reset"], "support"),
+                ]
+            )
 
     def test_dedupe_cases_keeps_word_order_and_phrase_terms_distinct(self):
         # Word order carries meaning: reversed prompts are not

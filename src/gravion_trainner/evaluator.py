@@ -170,8 +170,18 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
     kept: list[EvalCase] = []
     fingerprints: dict[str, str] = {}
     duplicates: list[dict[str, Any]] = []
+    seen_ids: dict[str, str] = {}
     for case in cases:
         fingerprint = case_fingerprint(case)
+        # Case ids name one case, as the loader enforces:
+        # a reused id on different content would make
+        # duplicate_of reporting name two cases at once,
+        # so a direct caller bypassing the loader fails
+        # loudly instead of corrupting the dedup report.
+        folded_id = " ".join(unicodedata.normalize("NFC", case.case_id).split()).casefold()
+        if folded_id in seen_ids and seen_ids[folded_id] != fingerprint:
+            raise ValueError(f"duplicate case id {case.case_id!r}")
+        seen_ids.setdefault(folded_id, fingerprint)
         if fingerprint in fingerprints:
             duplicates.append({"id": case.case_id, "duplicate_of": fingerprints[fingerprint], "kind": "exact"})
             continue
@@ -362,11 +372,19 @@ def evaluate(
         # an intent itself named "incorrect" would match
         # the failure label and count a case that covered
         # nothing as correct.
+        # Carry raw coverage into the accuracy record,
+        # not the rounded report score: the rounded 1.0
+        # beside correct=False states two verdicts, and
+        # the accuracy report rejects a flag that
+        # contradicts its score.
+        raw_score = len(scored["matched"]) / (
+            len(scored["matched"]) + len(scored["missing"])
+        )
         records.append(
             {
                 "expected_intent": case.intent,
                 "correct": not scored["missing"],
-                "score": scored["score"],
+                "score": raw_score,
             }
         )
     average = sum(item["score"] for item in results) / len(results)
