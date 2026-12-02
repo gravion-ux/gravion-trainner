@@ -6,6 +6,8 @@ import math
 import re
 import unicodedata
 from collections import Counter
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable
 
@@ -584,7 +586,14 @@ def experiment_gate(
         ("candidate_score", candidate_score),
         ("min_gain", min_gain),
     ):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        # Scores decoded with parse_float=Decimal or
+        # built as Fractions are stored numbers too, as
+        # the parameter counter accepts Decimal and
+        # Fraction leaves: rejecting them would fail a
+        # verified gate on a number the caller holds.
+        if isinstance(value, bool) or not isinstance(
+            value, (int, float, Decimal, Fraction)
+        ) or not math.isfinite(float(value)):
             raise ValueError(f"{name} must be a finite number")
     for name, value in (
         ("baseline_score", baseline_score),
@@ -649,7 +658,28 @@ def dialogue_cross_check(
         raise ValueError("At least one evaluation case is required")
     if not responders:
         raise ValueError("At least one responder is required")
+    seen_case_ids: set[str] = set()
     for case in cases:
+        # The dataset loader rejects empty and folded-
+        # duplicate case ids, but a direct caller builds
+        # EvalCase objects itself: a repeated id would
+        # make the disagreements list name two cases
+        # with one id, and an empty id or prompt cannot
+        # be reviewed. Fail loudly before any responder
+        # is called, as the loader does at load time.
+        if (
+            not isinstance(case.case_id, str)
+            or not case.case_id.strip()
+            or not isinstance(case.prompt, str)
+            or not case.prompt.strip()
+        ):
+            raise ValueError("Cases must carry a non-empty id and prompt")
+        folded_id = " ".join(
+            unicodedata.normalize("NFC", case.case_id).split()
+        ).casefold()
+        if folded_id in seen_case_ids:
+            raise ValueError(f"Duplicate case id {case.case_id!r}")
+        seen_case_ids.add(folded_id)
         # A case with no usable expected phrases is
         # malformed input, not a responder failure:
         # scoring it raises inside the responder loop,

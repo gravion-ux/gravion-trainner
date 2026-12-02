@@ -625,6 +625,40 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(report["results"][0]["scores"], {"a": 1.0, "b": 0.5})
         self.assertEqual(report["disagreements"], [])
 
+    def test_experiment_gate_accepts_decimal_and_fraction_scores(self):
+        # Scores decoded with parse_float=Decimal or
+        # built as Fractions are stored numbers, as the
+        # parameter counter accepts those leaves.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        self.assertTrue(
+            experiment_gate(Decimal("0.9"), Decimal("0.95"), True)["accepted"]
+        )
+        self.assertTrue(
+            experiment_gate(Fraction(9, 10), Fraction(19, 20), True)["accepted"]
+        )
+        with self.assertRaises(ValueError):
+            experiment_gate(Decimal("NaN"), Decimal("0.9"), True)
+
+    def test_dialogue_cross_check_rejects_duplicate_case_ids(self):
+        # A direct caller bypasses the dataset loader:
+        # folded-duplicate or empty case ids must fail
+        # loudly instead of naming two cases with one id.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [
+            EvalCase(case_id="c1", prompt="hi", expected_contains=["x"]),
+            EvalCase(case_id=" C1 ", prompt="yo", expected_contains=["x"]),
+        ]
+        with self.assertRaises(ValueError):
+            dialogue_cross_check(cases, {"a": lambda _p: "x"})
+        with self.assertRaises(ValueError):
+            dialogue_cross_check(
+                [EvalCase(case_id="", prompt="hi", expected_contains=["x"])],
+                {"a": lambda _p: "x"},
+            )
+
     def test_fingerprint_folds_internal_whitespace(self):
         # Internal whitespace runs carry no meaning, so
         # outputs differing only by spacing fingerprint
