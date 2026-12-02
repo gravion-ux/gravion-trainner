@@ -3,6 +3,8 @@ from __future__ import annotations
 import math
 import unicodedata
 from collections import Counter, defaultdict
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any
 
 _EXPECTED_FIELDS = ("expected_intent", "intent", "expected_route", "route", "module")
@@ -40,12 +42,23 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
 
 
 def _finite_score(value: Any, field: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+    # Scores decoded with parse_float=Decimal or built
+    # as Fractions are stored numbers, as the experiment
+    # gate accepts: rejecting them would fail a verified
+    # report on a number the caller holds. Judge
+    # finiteness and range on the stored value itself,
+    # before converting: float() on a huge int or
+    # Fraction raises OverflowError, leaking a crash
+    # instead of the range verdict.
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, Fraction)):
         raise ValueError(f"{field} must be a finite number")
-    score = float(value)
-    if not 0 <= score <= 1:
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{field} must be a finite number")
+    if isinstance(value, Decimal) and not value.is_finite():
+        raise ValueError(f"{field} must be a finite number")
+    if not 0 <= value <= 1:
         raise ValueError(f"{field} must be between 0 and 1")
-    return score
+    return float(value)
 
 
 def _fold_intent_name(name: str) -> str:

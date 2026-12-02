@@ -40,6 +40,34 @@ class AccuracyReportTests(unittest.TestCase):
             {"expected": "support", "predicted": "chat", "count": 2},
         )
 
+    def test_decimal_and_fraction_scores_are_accepted(self):
+        # Scores decoded with parse_float=Decimal or
+        # built as Fractions are stored numbers, as the
+        # experiment gate accepts: the accuracy report
+        # must score them instead of rejecting them,
+        # and a huge int score must give the range
+        # verdict instead of an OverflowError crash.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat", "score": Decimal("1")},
+                {"expected_intent": "chat", "score": Fraction(1, 2)},
+            ]
+        )
+        self.assertEqual(report["correct"], 1)
+        self.assertEqual(report["per_intent"]["chat"]["average_score"], 0.75)
+        with self.assertRaises(ValueError):
+            accuracy_report([{"expected_intent": "chat", "score": Decimal("NaN")}])
+        with self.assertRaises(ValueError):
+            accuracy_report([{"expected_intent": "chat", "score": 10**400}])
+        with self.assertRaises(ValueError):
+            accuracy_report(
+                [{"expected_intent": "chat", "score": 1.0}],
+                tolerance=Fraction(10**400, 1),
+            )
+
     def test_regressions_block_promotion(self):
         baseline = accuracy_report(
             [

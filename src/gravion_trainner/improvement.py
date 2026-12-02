@@ -198,12 +198,40 @@ def dedupe_mistakes(
     mistakes: list[dict[str, Any]], near_threshold: float = 0.9
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Remove exact and near-duplicate mistakes before training or scoring."""
-    if isinstance(near_threshold, bool) or not isinstance(near_threshold, (int, float)) or not 0 <= float(near_threshold) <= 1:
+    # A Decimal or Fraction threshold is a stored
+    # number, as the gates accept: judge its range on
+    # the stored value, since float() on a huge int
+    # threshold raises OverflowError instead of the
+    # range verdict.
+    if isinstance(near_threshold, bool) or not isinstance(near_threshold, (int, float, Decimal, Fraction)):
         raise ValueError("near_threshold must be between 0 and 1")
+    if isinstance(near_threshold, Decimal) and not near_threshold.is_finite():
+        raise ValueError("near_threshold must be between 0 and 1")
+    if not 0 <= near_threshold <= 1:
+        raise ValueError("near_threshold must be between 0 and 1")
+    if not isinstance(mistakes, (list, tuple)):
+        # A bare string or mapping is not a list of
+        # records: iterating it would fingerprint its
+        # characters or keys instead of naming the
+        # caller error, as with a bare weights path.
+        raise ValueError("mistakes must be a list of mistake records")
     kept: list[dict[str, Any]] = []
     fingerprints: set[str] = set()
     duplicates: list[dict[str, Any]] = []
     for mistake in mistakes:
+        # A direct caller bypassing the loader gets the
+        # loader's verdicts: a record missing its prompt,
+        # rejected or corrected text, or carrying one as
+        # a non-string or blank, is malformed input, not
+        # a mistake to fingerprint under empty text and
+        # crash on later when preference pairs read the
+        # missing field.
+        if not isinstance(mistake, dict):
+            raise ValueError("mistake records must be objects")
+        for field in ("prompt", "rejected", "corrected"):
+            value = mistake.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"mistake {field} must be a non-empty string")
         fingerprint = mistake_fingerprint(mistake)
         if fingerprint in fingerprints:
             duplicates.append({"prompt": mistake.get("prompt", ""), "kind": "exact"})
@@ -418,11 +446,20 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         # boolean or non-numeric score from a direct
         # caller must not poison the margin or route
         # accuracy (and every priority derived from
-        # them) with an impossible accuracy.
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        # them) with an impossible accuracy. Decimal
+        # and Fraction scores are stored numbers, as
+        # the gates accept, and the range is judged on
+        # the stored value: float() on a huge int score
+        # raises OverflowError instead of filtering it.
+        if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, Fraction)):
             return None
-        score = float(value)
-        return score if math.isfinite(score) and 0 <= score <= 1 else None
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
+        if isinstance(value, Decimal) and not value.is_finite():
+            return None
+        if not 0 <= value <= 1:
+            return None
+        return float(value)
 
     margins = []
     for mistake in mistakes:
@@ -478,11 +515,17 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
     if isinstance(total, bool) or not isinstance(total, int) or total <= 0:
         raise ValueError("Summary total must be a positive integer")
     weakest_share_value = summary.get("weakest_route_share", 0.0)
+    # Decimal and Fraction summary numbers are stored
+    # numbers, as the gates accept, and finiteness and
+    # range are judged on the stored value: float() on
+    # a huge int share raises OverflowError instead of
+    # the range verdict.
     if (
         isinstance(weakest_share_value, bool)
-        or not isinstance(weakest_share_value, (int, float))
-        or not math.isfinite(float(weakest_share_value))
-        or not 0 <= float(weakest_share_value) <= 1
+        or not isinstance(weakest_share_value, (int, float, Decimal, Fraction))
+        or (isinstance(weakest_share_value, float) and not math.isfinite(weakest_share_value))
+        or (isinstance(weakest_share_value, Decimal) and not weakest_share_value.is_finite())
+        or not 0 <= weakest_share_value <= 1
     ):
         raise ValueError("Summary weakest_route_share must be a number between 0 and 1")
     weakest_share = float(weakest_share_value)
@@ -493,8 +536,9 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
     # with an arbitrary ranking.
     if average_margin is not None and (
         isinstance(average_margin, bool)
-        or not isinstance(average_margin, (int, float))
-        or not math.isfinite(float(average_margin))
+        or not isinstance(average_margin, (int, float, Decimal, Fraction))
+        or (isinstance(average_margin, float) and not math.isfinite(average_margin))
+        or (isinstance(average_margin, Decimal) and not average_margin.is_finite())
     ):
         raise ValueError("Summary average_margin must be a finite number")
     weakest_route = summary.get("weakest_route", "unknown")
@@ -531,7 +575,18 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
             raise ValueError("Summary weakest_route does not match its by_route counts")
         if abs(weakest_share - weakest_count / total) > 0.0002:
             raise ValueError("Summary weakest_route_share does not match its by_route counts")
-    margin_signal = 0.5 if average_margin is None else max(0.0, min(1.0, 1.0 - float(average_margin)))
+    # Clamp on the stored margin before converting:
+    # float() on a huge int margin raises
+    # OverflowError, while the clamped signal for any
+    # margin at or beyond the ends is already decided.
+    if average_margin is None:
+        margin_signal = 0.5
+    elif average_margin >= 1:
+        margin_signal = 0.0
+    elif average_margin <= 0:
+        margin_signal = 1.0
+    else:
+        margin_signal = 1.0 - float(average_margin)
 
     methods = [
         {
@@ -591,15 +646,24 @@ def experiment_gate(
         # the parameter counter accepts Decimal and
         # Fraction leaves: rejecting them would fail a
         # verified gate on a number the caller holds.
+        # Judge finiteness and range on the stored value
+        # itself, before any float conversion: float()
+        # on a huge int or Fraction raises OverflowError,
+        # leaking a crash instead of the range verdict
+        # below.
         if isinstance(value, bool) or not isinstance(
             value, (int, float, Decimal, Fraction)
-        ) or not math.isfinite(float(value)):
+        ):
+            raise ValueError(f"{name} must be a finite number")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite number")
+        if isinstance(value, Decimal) and not value.is_finite():
             raise ValueError(f"{name} must be a finite number")
     for name, value in (
         ("baseline_score", baseline_score),
         ("candidate_score", candidate_score),
     ):
-        if not 0 <= float(value) <= 1:
+        if not 0 <= value <= 1:
             # Scores are accuracies: a value outside
             # 0..1 is not an accuracy, and accepting it
             # would claim accuracy improved on a number
@@ -607,13 +671,13 @@ def experiment_gate(
             raise ValueError(f"{name} must be between 0 and 1")
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
-    if float(min_gain) > 1:
+    if min_gain > 1:
         # Accuracy gains cannot exceed 1, so a minimum
         # gain above 1 can never be met: rejecting it
         # names the caller error instead of hiding it
         # behind an ordinary accuracy rejection.
         raise ValueError("min_gain must not exceed 1")
-    if float(min_gain) < 0:
+    if min_gain < 0:
         # A negative minimum gain would accept an
         # accuracy regression while the reason text
         # claims accuracy held: the gate only accepts

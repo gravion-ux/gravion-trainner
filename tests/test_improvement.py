@@ -641,6 +641,101 @@ class ParameterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             experiment_gate(Decimal("NaN"), Decimal("0.9"), True)
 
+    def test_experiment_gate_rejects_huge_scores_without_crashing(self):
+        # float() on a huge int or Fraction raises
+        # OverflowError: the gate must give its range
+        # verdict as a ValueError instead of leaking
+        # the conversion crash.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        with self.assertRaises(ValueError):
+            experiment_gate(10**400, 0.9, True)
+        with self.assertRaises(ValueError):
+            experiment_gate(Fraction(10**400, 1), 0.9, True)
+        with self.assertRaises(ValueError):
+            experiment_gate(Decimal("1e999"), 0.9, True)
+        with self.assertRaises(ValueError):
+            experiment_gate(0.9, 0.95, True, min_gain=10**400)
+
+    def test_numeric_validation_rejects_huge_values_without_crashing(self):
+        # The same float() conversion crash hid in the
+        # dedupe thresholds, the mistake summary and
+        # the method ranking: each must give its
+        # verdict instead, and Decimal or Fraction
+        # values count as stored numbers there too.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        from gravion_trainner.evaluator import dedupe_cases
+
+        case = EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])
+        with self.assertRaises(ValueError):
+            dedupe_cases([case], near_threshold=10**400)
+        with self.assertRaises(ValueError):
+            dedupe_mistakes([], near_threshold=10**400)
+        _, report = dedupe_cases([case], near_threshold=Decimal("0.9"))
+        self.assertEqual(report["kept"], 1)
+        summary = summarize_mistakes(
+            [
+                {
+                    "prompt": "p",
+                    "rejected": "r",
+                    "corrected": "c",
+                    "score_after": 10**400,
+                }
+            ]
+        )
+        self.assertEqual(summary["route_accuracy"], {})
+        summary = summarize_mistakes(
+            [
+                {
+                    "prompt": "p",
+                    "rejected": "r",
+                    "corrected": "c",
+                    "score_after": Fraction(1, 2),
+                }
+            ]
+        )
+        self.assertEqual(summary["route_accuracy"], {"unknown": 0.5})
+        with self.assertRaises(ValueError):
+            propose_methods(
+                {"total": 1, "weakest_route": "chat", "weakest_route_share": 10**400}
+            )
+        methods = propose_methods(
+            {
+                "total": 1,
+                "weakest_route": "chat",
+                "weakest_route_share": Decimal("0.5"),
+                "average_margin": 10**400,
+            }
+        )
+        self.assertEqual(methods[0]["method"], "seed_expansion")
+
+    def test_dedupe_mistakes_rejects_malformed_direct_caller_records(self):
+        # A direct caller bypasses the mistake loader:
+        # a record missing its corrected text used to
+        # fingerprint under empty text and crash with
+        # a KeyError when preference pairs read it.
+        with self.assertRaises(ValueError):
+            dedupe_mistakes([{"prompt": "p", "rejected": "r"}])
+        with self.assertRaises(ValueError):
+            build_preference_pairs([{"prompt": "p", "rejected": "r"}])
+        with self.assertRaises(ValueError):
+            summarize_mistakes([{"prompt": "p", "rejected": "r"}])
+        with self.assertRaises(ValueError):
+            dedupe_mistakes(
+                [{"prompt": 5, "rejected": "r", "corrected": "c"}]
+            )
+        with self.assertRaises(ValueError):
+            dedupe_mistakes(
+                [{"prompt": "p", "rejected": "r", "corrected": "  "}]
+            )
+        with self.assertRaises(ValueError):
+            dedupe_mistakes(["not a record"])
+        with self.assertRaises(ValueError):
+            dedupe_mistakes(None)
+
     def test_dialogue_cross_check_rejects_duplicate_case_ids(self):
         # A direct caller bypasses the dataset loader:
         # folded-duplicate or empty case ids must fail

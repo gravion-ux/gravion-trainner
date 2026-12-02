@@ -10,6 +10,8 @@ import unicodedata
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -165,7 +167,16 @@ def _similarity(left: EvalCase, right: EvalCase) -> float:
 
 def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[list[EvalCase], dict[str, Any]]:
     """Remove exact and near-duplicate cases so accuracy stays honest."""
-    if isinstance(near_threshold, bool) or not isinstance(near_threshold, (int, float)) or not 0 <= float(near_threshold) <= 1:
+    # A Decimal or Fraction threshold is a stored
+    # number, as the gates accept: judge its range on
+    # the stored value, since float() on a huge int
+    # threshold raises OverflowError instead of the
+    # range verdict.
+    if isinstance(near_threshold, bool) or not isinstance(near_threshold, (int, float, Decimal, Fraction)):
+        raise ValueError("near_threshold must be between 0 and 1")
+    if isinstance(near_threshold, Decimal) and not near_threshold.is_finite():
+        raise ValueError("near_threshold must be between 0 and 1")
+    if not 0 <= near_threshold <= 1:
         raise ValueError("near_threshold must be between 0 and 1")
     kept: list[EvalCase] = []
     fingerprints: dict[str, str] = {}
