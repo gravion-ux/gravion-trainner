@@ -259,6 +259,24 @@ class CaseIdWhitespaceFoldTests(unittest.TestCase):
                 load_dataset(path)
 
 
+class TokenlessPromptFingerprintTests(unittest.TestCase):
+    def test_distinct_tokenless_prompts_are_not_exact_duplicates(self):
+        # Prompts with no word tokens ("???" vs "!!!")
+        # tokenize to the empty string; fingerprinting
+        # that alone would dedupe two different cases as
+        # exact duplicates.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        question = EvalCase("a", "???", ["x"], "chat")
+        bang = EvalCase("b", "!!!", ["y"], "chat")
+        self.assertNotEqual(case_fingerprint(question), case_fingerprint(bang))
+        cases = [question, bang, EvalCase("c", "???", ["x"], "chat")]
+        kept, report = dedupe_cases(cases)
+        self.assertEqual([case.case_id for case in kept], ["a", "b"])
+        self.assertEqual(report["removed"], 1)
+        self.assertEqual(report["duplicates"][0]["kind"], "exact")
+
+
 class NumericLeafCycleTests(unittest.TestCase):
     def test_cyclic_container_fails_loudly(self):
         cyclic: list = [1.0]

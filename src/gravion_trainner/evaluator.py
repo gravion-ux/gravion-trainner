@@ -133,7 +133,13 @@ def case_fingerprint(case: EvalCase) -> str:
         "intent": " ".join(unicodedata.normalize("NFC", case.intent).split()).casefold(),
         # Keep token order: word order carries meaning, so
         # "dog bites man" and "man bites dog" are not duplicates.
-        "prompt": " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", case.prompt).casefold())),
+        # A prompt with no word tokens at all ("???") would
+        # tokenize to the empty string and fingerprint like
+        # every other tokenless prompt, so fall back to the
+        # folded raw prompt: "???" and "!!!" are different
+        # cases, not exact duplicates.
+        "prompt": " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", case.prompt).casefold()))
+        or " ".join(unicodedata.normalize("NFC", case.prompt).split()).casefold(),
         # Fold internal whitespace runs in expected
         # phrases as the loader does, so fingerprints
         # agree on what counts as the same expectation.
