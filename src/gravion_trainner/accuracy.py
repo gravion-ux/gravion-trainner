@@ -61,6 +61,32 @@ def _finite_score(value: Any, field: str) -> float:
     return float(value)
 
 
+def _exact_score(value: Any, field: str) -> Fraction:
+    # Decisions compare scores against thresholds and
+    # tolerances, so they use the exact stored value,
+    # as the experiment gate does: converting to float
+    # first can move a score across a threshold it
+    # exactly misses (a Fraction 1/3 and a Decimal
+    # 0.33333333333333334 share one float, yet the
+    # fraction is under the threshold).
+    _finite_score(value, field)
+    if isinstance(value, float):
+        # A float score states a decimal accuracy (a
+        # JSON number or a rounded report value), so
+        # its exact value is the decimal it spells:
+        # the binary expansion of 0.9 sits above 9/10
+        # and would invent a drop against a candidate
+        # at exactly 9/10 from its counts.
+        return Fraction(Decimal(str(value)))
+    if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
+        # Fraction(Decimal) materializes 10**exponent:
+        # an exponent this far out names a value below
+        # float resolution, so its float conversion
+        # already decides it, as in the experiment gate.
+        return Fraction(float(value))
+    return Fraction(value)
+
+
 def _fold_intent_name(name: str) -> str:
     # Intent names are matched across reports, so
     # letter case and whitespace runs must not split
@@ -69,7 +95,7 @@ def _fold_intent_name(name: str) -> str:
     return " ".join(unicodedata.normalize("NFC", name).split()).casefold()
 
 
-def _baseline_accuracies(baseline: Any) -> dict[str, float]:
+def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
     if baseline is None:
         return {}
     if not isinstance(baseline, dict):
@@ -78,7 +104,7 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
         per_intent = baseline["per_intent"]
         if not isinstance(per_intent, dict):
             raise ValueError("baseline per_intent must be an intent accuracy mapping")
-        result: dict[str, float] = {}
+        result: dict[str, Fraction] = {}
         seen_folded: set[str] = set()
         for intent, stats in per_intent.items():
             # Intent names are matched against candidate
@@ -127,7 +153,7 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
                         raise ValueError(f"baseline support for {intent} must be a positive integer")
                     if isinstance(correct, bool) or not isinstance(correct, int) or not 0 <= correct <= support:
                         raise ValueError(f"baseline correct for {intent} must be an integer within support")
-                    raw_accuracy = correct / support
+                    raw_accuracy = Fraction(correct, support)
                     if "accuracy" in stats:
                         # A stored accuracy beside its own
                         # counts must agree with them
@@ -139,10 +165,10 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
                         # loudly instead of being skipped
                         # because the counts branch never
                         # looked at it.
-                        stored_accuracy = _finite_score(
+                        stored_accuracy = _exact_score(
                             stats["accuracy"], f"baseline accuracy for {intent}"
                         )
-                        if abs(stored_accuracy - raw_accuracy) > 0.0002:
+                        if abs(stored_accuracy - raw_accuracy) > Fraction(1, 5000):
                             raise ValueError(
                                 f"baseline accuracy for {intent} does not match its counts"
                             )
@@ -150,9 +176,9 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
                 elif "accuracy" not in stats:
                     raise ValueError(f"baseline accuracy for {intent} is missing")
                 else:
-                    result[str(intent)] = _finite_score(stats["accuracy"], f"baseline accuracy for {intent}")
+                    result[str(intent)] = _exact_score(stats["accuracy"], f"baseline accuracy for {intent}")
             else:
-                result[str(intent)] = _finite_score(stats, f"baseline accuracy for {intent}")
+                result[str(intent)] = _exact_score(stats, f"baseline accuracy for {intent}")
         return result
     result = {}
     seen_folded = set()
@@ -165,7 +191,7 @@ def _baseline_accuracies(baseline: Any) -> dict[str, float]:
         if _fold_intent_name(name) in seen_folded:
             raise ValueError(f"baseline intent {name} is duplicated")
         seen_folded.add(_fold_intent_name(name))
-        result[name] = _finite_score(value, f"baseline accuracy for {name}")
+        result[name] = _exact_score(value, f"baseline accuracy for {name}")
     return result
 
 
@@ -192,12 +218,12 @@ def accuracy_report(
         raise ValueError("records must be a list of accuracy records")
     if not records:
         raise ValueError("At least one accuracy record is required")
-    tolerance_value = _finite_score(tolerance, "tolerance")
-    threshold = _finite_score(pass_threshold, "pass_threshold")
+    tolerance_exact = _exact_score(tolerance, "tolerance")
+    threshold = _exact_score(pass_threshold, "pass_threshold")
 
     support: Counter[str] = Counter()
     correct_by_intent: Counter[str] = Counter()
-    score_totals: defaultdict[str, float] = defaultdict(float)
+    score_totals: defaultdict[str, Fraction] = defaultdict(Fraction)
     score_counts: Counter[str] = Counter()
     confusion: Counter[tuple[str, str]] = Counter()
     correct_total = 0
@@ -226,7 +252,7 @@ def accuracy_report(
             else None
         )
         labels_match = predicted is not None and _fold_intent_name(predicted) == expected_fold
-        score = _finite_score(record["score"], f"Record {index} score") if "score" in record else None
+        score = _exact_score(record["score"], f"Record {index} score") if "score" in record else None
         if "correct" in record:
             if not isinstance(record["correct"], bool):
                 raise ValueError(f"Record {index} correct must be a boolean")
@@ -272,7 +298,7 @@ def accuracy_report(
             "accuracy": round(correct_by_intent[intent] / support[intent], 4),
         }
         if score_counts[intent]:
-            stats["average_score"] = round(score_totals[intent] / score_counts[intent], 4)
+            stats["average_score"] = round(float(score_totals[intent] / score_counts[intent]), 4)
         per_intent[intent] = stats
 
     # Rank weakest intents on the raw accuracy, not
@@ -284,7 +310,7 @@ def accuracy_report(
         for intent, _ in sorted(
             per_intent.items(),
             key=lambda item: (
-                correct_by_intent[item[0]] / support[item[0]],
+                Fraction(correct_by_intent[item[0]], support[item[0]]),
                 -item[1]["support"],
                 item[0],
             ),
@@ -316,21 +342,25 @@ def accuracy_report(
         # value would overstate its drop against a
         # 0.9001 baseline beyond the tolerance.
         if candidate_intent is not None:
-            candidate_accuracy = correct_by_intent[candidate_intent] / support[candidate_intent]
+            candidate_accuracy = Fraction(
+                correct_by_intent[candidate_intent], support[candidate_intent]
+            )
         else:
-            candidate_accuracy = 0.0
-        # Decide on the raw drop, report the rounded
+            candidate_accuracy = Fraction(0)
+        # Decide on the exact drop, report the rounded
         # one: rounding first would hide a drop of
         # 0.000149 behind 0.0001 and wave it through a
-        # 0.0001 tolerance it actually exceeds.
-        raw_drop = float(baseline_accuracy) - float(candidate_accuracy)
-        if raw_drop > tolerance_value:
+        # 0.0001 tolerance it actually exceeds, and
+        # float subtraction can read an exact drop past
+        # the tolerance as under it.
+        raw_drop = baseline_accuracy - candidate_accuracy
+        if raw_drop > tolerance_exact:
             regressions.append(
                 {
                     "intent": candidate_intent or intent,
                     "baseline_accuracy": round(float(baseline_accuracy), 4),
                     "candidate_accuracy": round(float(candidate_accuracy), 4),
-                    "drop": round(raw_drop, 4),
+                    "drop": round(float(raw_drop), 4),
                 }
             )
 
@@ -360,9 +390,9 @@ def promotion_gate(
         raise ValueError("candidate report must be an object")
     if not isinstance(tests_passed, bool):
         raise ValueError("tests_passed must be a boolean")
-    tolerance_value = _finite_score(tolerance, "tolerance")
+    tolerance_exact = _exact_score(tolerance, "tolerance")
 
-    def _overall_accuracy(report: dict[str, Any], label: str) -> float:
+    def _overall_accuracy(report: dict[str, Any], label: str) -> Fraction:
         # Recompute the raw overall accuracy from the
         # counts when the report carries them: the
         # stored accuracy field is rounded, and two
@@ -375,7 +405,7 @@ def promotion_gate(
                 raise ValueError(f"{label} total must be a positive integer")
             if isinstance(correct, bool) or not isinstance(correct, int) or not 0 <= correct <= total:
                 raise ValueError(f"{label} correct must be an integer within total")
-            raw_accuracy = correct / total
+            raw_accuracy = Fraction(correct, total)
             if "accuracy" in report:
                 # A stored accuracy beside its own
                 # counts must agree with them (beyond
@@ -385,11 +415,11 @@ def promotion_gate(
                 # while ignoring a contradicting or
                 # malformed accuracy would wave a
                 # corrupt report through the gate.
-                stored_accuracy = _finite_score(report["accuracy"], f"{label} accuracy")
-                if abs(stored_accuracy - raw_accuracy) > 0.0002:
+                stored_accuracy = _exact_score(report["accuracy"], f"{label} accuracy")
+                if abs(stored_accuracy - raw_accuracy) > Fraction(1, 5000):
                     raise ValueError(f"{label} accuracy does not match its counts")
             return raw_accuracy
-        return _finite_score(report.get("accuracy"), f"{label} accuracy")
+        return _exact_score(report.get("accuracy"), f"{label} accuracy")
 
     baseline_accuracy = _overall_accuracy(baseline_report, "baseline")
     candidate_accuracy = _overall_accuracy(candidate_report, "candidate")
@@ -445,8 +475,8 @@ def promotion_gate(
             # claiming 1.0 while its own counts say 5 of
             # 10 would be accepted on a number its counts
             # contradict.
-            stored_accuracy = _finite_score(report.get("accuracy"), f"{label} accuracy")
-            if abs(stored_accuracy - correct_sum / support_sum) > 0.0002:
+            stored_accuracy = _exact_score(report.get("accuracy"), f"{label} accuracy")
+            if abs(stored_accuracy - Fraction(correct_sum, support_sum)) > Fraction(1, 5000):
                 raise ValueError(
                     f"{label} per_intent counts do not match its accuracy"
                 )
@@ -488,13 +518,13 @@ def promotion_gate(
                 # agree with each other: a drop that does
                 # not match its own accuracies (beyond
                 # four-decimal rounding) is malformed.
-                numbers: dict[str, float] = {}
+                numbers: dict[str, Fraction] = {}
                 for field in ("baseline_accuracy", "candidate_accuracy", "drop"):
                     if field in entry:
-                        numbers[field] = _finite_score(entry[field], f"candidate regression {field}")
+                        numbers[field] = _exact_score(entry[field], f"candidate regression {field}")
                 if len(numbers) == 3:
                     expected_drop = numbers["baseline_accuracy"] - numbers["candidate_accuracy"]
-                    if abs(numbers["drop"] - expected_drop) > 0.0002:
+                    if abs(numbers["drop"] - expected_drop) > Fraction(1, 5000):
                         raise ValueError("candidate regression drop does not match its accuracies")
     if regressions is not None and (
         not isinstance(regressions, list)
@@ -513,7 +543,7 @@ def promotion_gate(
     # list must not wave a real per-intent drop
     # through the gate. Supplied entries for intents
     # the recomputation does not cover are kept.
-    def _per_intent_map(report: dict[str, Any]) -> dict[str, float]:
+    def _per_intent_map(report: dict[str, Any]) -> dict[str, Fraction]:
         if isinstance(report, dict) and "per_intent" in report:
             return _baseline_accuracies(report)
         return {}
@@ -530,18 +560,20 @@ def promotion_gate(
     folded_candidate = {_fold_intent_name(name): name for name in candidate_map}
     for intent, baseline_value in sorted(_per_intent_map(baseline_report).items()):
         candidate_name = intent if intent in candidate_map else folded_candidate.get(_fold_intent_name(intent))
-        candidate_value = candidate_map[candidate_name] if candidate_name is not None else 0.0
-        # Decide on the raw drop, report the rounded
+        candidate_value = candidate_map[candidate_name] if candidate_name is not None else Fraction(0)
+        # Decide on the exact drop, report the rounded
         # one, as in accuracy_report: rounding first
-        # would hide a drop past the tolerance.
+        # would hide a drop past the tolerance, and
+        # float subtraction can read an exact drop past
+        # the tolerance as under it.
         raw_drop = baseline_value - candidate_value
-        if raw_drop > tolerance_value:
+        if raw_drop > tolerance_exact:
             computed.append(
                 {
                     "intent": candidate_name or intent,
-                    "baseline_accuracy": round(baseline_value, 4),
-                    "candidate_accuracy": round(candidate_value, 4),
-                    "drop": round(raw_drop, 4),
+                    "baseline_accuracy": round(float(baseline_value), 4),
+                    "candidate_accuracy": round(float(candidate_value), 4),
+                    "drop": round(float(raw_drop), 4),
                 }
             )
     if regressions is None:
@@ -553,17 +585,19 @@ def promotion_gate(
             for entry in regressions
             if _fold_intent_name(str(entry.get("intent", ""))) not in covered
         ]
-    # Decide on the raw delta, report the rounded one:
-    # a raw drop of 0.000149 rounds to 0.0001 and would
-    # pass a 0.0001 tolerance it actually exceeds.
+    # Decide on the exact delta, report the rounded
+    # one: a raw drop of 0.000149 rounds to 0.0001 and
+    # would pass a 0.0001 tolerance it actually
+    # exceeds, and float subtraction can read an exact
+    # drop past the tolerance as under it.
     raw_delta = candidate_accuracy - baseline_accuracy
-    delta = round(raw_delta, 4)
-    accepted = tests_passed and raw_delta >= -tolerance_value and not regressions
+    delta = round(float(raw_delta), 4)
+    accepted = tests_passed and raw_delta >= -tolerance_exact and not regressions
     if not tests_passed:
         reason = "Rejected: regression tests did not pass."
     elif regressions:
         reason = "Rejected: per-intent accuracy regressed."
-    elif raw_delta < -tolerance_value:
+    elif raw_delta < -tolerance_exact:
         reason = "Rejected: overall accuracy dropped."
     elif raw_delta > 0:
         reason = "Accepted: tests passed and accuracy improved."
@@ -571,8 +605,8 @@ def promotion_gate(
         reason = "Accepted: tests passed and accuracy held."
     return {
         "accepted": accepted,
-        "baseline_accuracy": round(baseline_accuracy, 4),
-        "candidate_accuracy": round(candidate_accuracy, 4),
+        "baseline_accuracy": round(float(baseline_accuracy), 4),
+        "candidate_accuracy": round(float(candidate_accuracy), 4),
         "delta": delta,
         "tests_passed": tests_passed,
         "regressions": regressions,

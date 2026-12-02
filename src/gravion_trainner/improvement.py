@@ -563,7 +563,27 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
         or not 0 <= weakest_share_value <= 1
     ):
         raise ValueError("Summary weakest_route_share must be a number between 0 and 1")
-    weakest_share = float(weakest_share_value)
+    # Rank on the exact stored share, report rounded
+    # priorities: converting to float first can move
+    # two raw priorities across each other, as in the
+    # gates.
+    def exact(value: int | float | Decimal | Fraction) -> Fraction:
+        if isinstance(value, float):
+            # A float share or margin states a decimal
+            # quantity (a rounded summary value), so
+            # its exact value is the decimal it spells,
+            # as in the accuracy gates.
+            return Fraction(Decimal(str(value)))
+        if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
+            # Fraction(Decimal) materializes
+            # 10**exponent: an exponent this far out
+            # names a value below float resolution, so
+            # its float conversion already decides it,
+            # as in the experiment gate.
+            return Fraction(float(value))
+        return Fraction(value)
+
+    share_exact = exact(weakest_share_value)
     average_margin = summary.get("average_margin")
     # A NaN or infinite margin must fail loudly instead of
     # silently reading as a strong or weak margin signal,
@@ -613,60 +633,76 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
         weakest_count = max(folded_counts.values())
         if folded_counts.get(_fold_route_name(weakest_route)) != weakest_count:
             raise ValueError("Summary weakest_route does not match its by_route counts")
-        if abs(weakest_share - weakest_count / total) > 0.0002:
+        if abs(share_exact - Fraction(weakest_count, total)) > Fraction(1, 5000):
             raise ValueError("Summary weakest_route_share does not match its by_route counts")
     # Clamp on the stored margin before converting:
     # float() on a huge int margin raises
     # OverflowError, while the clamped signal for any
     # margin at or beyond the ends is already decided.
     if average_margin is None:
-        margin_signal = 0.5
+        margin_signal = Fraction(1, 2)
     elif average_margin >= 1:
-        margin_signal = 0.0
+        margin_signal = Fraction(0)
     elif average_margin <= 0:
-        margin_signal = 1.0
+        margin_signal = Fraction(1)
     else:
-        margin_signal = 1.0 - float(average_margin)
+        margin_signal = Fraction(1) - exact(average_margin)
 
-    methods = [
-        {
-            "method": "seed_expansion",
-            "target": weakest_route,
-            "priority_score": round(0.45 + 0.55 * weakest_share, 4),
-            "reason": "Weakest route carries the largest share of mistakes.",
-        },
-        {
-            "method": "preference_pair_training",
-            "target": "all_routes",
-            "priority_score": round(0.40 + 0.40 * margin_signal, 4),
-            "reason": "Rejected-vs-corrected pairs directly encode the fixes.",
-        },
-        {
-            "method": "margin_retrain",
-            "target": weakest_route,
-            "priority_score": round(0.30 + 0.50 * margin_signal, 4),
-            "reason": "Low score margins point at weak decision boundaries.",
-        },
-        {
-            "method": "route_rule_fix",
-            "target": weakest_route,
-            "priority_score": round(0.25 + 0.45 * weakest_share, 4),
-            "reason": "Repeated mistakes on one route often need a routing fix.",
-        },
-        {
-            "method": "dialogue_cross_check",
-            "target": "all_routes",
-            "priority_score": 0.35,
-            "reason": "Cross-model disagreements expose mistakes single-model eval misses.",
-        },
-        {
-            "method": "catalog_repair",
-            "target": "catalog",
-            "priority_score": 0.20,
-            "reason": "Stale catalog entries can misroute otherwise correct models.",
-        },
+    # Rank on the raw exact priorities, report the
+    # rounded scores: sorting on the rounded values
+    # orders two methods whose raw priorities differ
+    # by less than the rounding step alphabetically
+    # instead of by priority, as with weakest intents
+    # ranked on raw accuracy.
+    raw_methods = [
+        (
+            "seed_expansion",
+            weakest_route,
+            Fraction(45, 100) + Fraction(55, 100) * share_exact,
+            "Weakest route carries the largest share of mistakes.",
+        ),
+        (
+            "preference_pair_training",
+            "all_routes",
+            Fraction(40, 100) + Fraction(40, 100) * margin_signal,
+            "Rejected-vs-corrected pairs directly encode the fixes.",
+        ),
+        (
+            "margin_retrain",
+            weakest_route,
+            Fraction(30, 100) + Fraction(50, 100) * margin_signal,
+            "Low score margins point at weak decision boundaries.",
+        ),
+        (
+            "route_rule_fix",
+            weakest_route,
+            Fraction(25, 100) + Fraction(45, 100) * share_exact,
+            "Repeated mistakes on one route often need a routing fix.",
+        ),
+        (
+            "dialogue_cross_check",
+            "all_routes",
+            Fraction(35, 100),
+            "Cross-model disagreements expose mistakes single-model eval misses.",
+        ),
+        (
+            "catalog_repair",
+            "catalog",
+            Fraction(20, 100),
+            "Stale catalog entries can misroute otherwise correct models.",
+        ),
     ]
-    return sorted(methods, key=lambda item: (-float(item["priority_score"]), str(item["method"])))
+    return [
+        {
+            "method": method,
+            "target": target,
+            "priority_score": round(float(priority), 4),
+            "reason": reason,
+        }
+        for method, target, priority, reason in sorted(
+            raw_methods, key=lambda item: (-item[2], item[0])
+        )
+    ]
 
 
 def experiment_gate(

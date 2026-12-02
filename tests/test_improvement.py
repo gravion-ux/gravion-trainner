@@ -1471,6 +1471,28 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(methods[0]["method"], "seed_expansion")
         self.assertEqual(methods[0]["target"], "chat")
 
+    def test_propose_methods_ranks_on_raw_priority(self):
+        # Priority scores report rounded to four places,
+        # but the ranking must decide on the raw values:
+        # seed expansion's raw priority here is 0.60004
+        # and preference-pair training's is 0.60001, so
+        # seed expansion ranks first even though both
+        # report 0.6 and the rounded tie would order
+        # them alphabetically.
+        from decimal import Decimal
+
+        summary = {
+            "total": 10,
+            "weakest_route": "chat",
+            "weakest_route_share": Decimal("0.2728"),
+            "average_margin": Decimal("0.499975"),
+        }
+        methods = propose_methods(summary)
+        self.assertEqual(methods[0]["method"], "seed_expansion")
+        self.assertEqual(methods[0]["priority_score"], 0.6)
+        self.assertEqual(methods[1]["method"], "preference_pair_training")
+        self.assertEqual(methods[1]["priority_score"], 0.6)
+
     def test_propose_methods_folds_weakest_route_target(self):
         # A padded, capitalised route spelling names the
         # same route the counts fold to, so method targets

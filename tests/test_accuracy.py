@@ -571,6 +571,52 @@ class MistakeRegressionTests(unittest.TestCase):
                 True,
             )
 
+    def test_gate_and_regressions_decide_on_exact_fractions(self):
+        # Regression and gate decisions must use the
+        # exact stored values, not float subtraction:
+        # 30000000000000001/100000000000000000 is
+        # 0.30000000000000001, so the drop to 0.2 is
+        # 0.10000000000000001, past an exact 0.1
+        # tolerance, while float subtraction reads the
+        # baseline as 0.3 and the drop as under 0.1.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        records = (
+            [{"expected_intent": "chat", "predicted_intent": "chat"}] * 2
+            + [{"expected_intent": "chat", "predicted_intent": "support"}] * 8
+        )
+        report = accuracy_report(
+            records,
+            baseline={
+                "per_intent": {
+                    "chat": {
+                        "support": 100000000000000000,
+                        "correct": 30000000000000001,
+                    }
+                }
+            },
+            tolerance=Decimal("0.1"),
+        )
+        self.assertEqual([r["intent"] for r in report["regressions"]], ["chat"])
+        self.assertTrue(report["promotion_blocked"])
+        gate = promotion_gate(
+            {"total": 100000000000000000, "correct": 30000000000000001},
+            {"total": 10, "correct": 2},
+            True,
+            tolerance=Decimal("0.1"),
+        )
+        self.assertFalse(gate["accepted"])
+        self.assertEqual(gate["reason"], "Rejected: overall accuracy dropped.")
+        # A Fraction score of exactly 1/3 is under a
+        # Decimal threshold of 0.33333333333333334 even
+        # though both convert to the same float.
+        scored = accuracy_report(
+            [{"expected_intent": "chat", "score": Fraction(1, 3)}],
+            pass_threshold=Decimal("0.33333333333333334"),
+        )
+        self.assertEqual(scored["accuracy"], 0.0)
+
     def test_promotion_gate_rejects_per_intent_counts_contradicting_overall(self):
         # The gate reads overall accuracy from the report
         # counts and per-intent regressions from the
