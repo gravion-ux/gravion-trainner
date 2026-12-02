@@ -754,6 +754,23 @@ class ParameterTests(unittest.TestCase):
                 {"a": lambda _p: "x"},
             )
 
+    def test_dialogue_cross_check_rejects_malformed_responders(self):
+        # The report sorts responder names and keys scores
+        # by them: a non-mapping responders argument or a
+        # non-string name must fail as a caller error
+        # instead of crashing the sort.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        with self.assertRaises(ValueError):
+            dialogue_cross_check(cases, [lambda _p: "x"])
+        with self.assertRaises(ValueError):
+            dialogue_cross_check(cases, {1: lambda _p: "x"})
+        with self.assertRaises(ValueError):
+            dialogue_cross_check(cases, {"  ": lambda _p: "x"})
+        with self.assertRaises(ValueError):
+            dialogue_cross_check("c1", {"a": lambda _p: "x"})
+
     def test_fingerprint_folds_internal_whitespace(self):
         # Internal whitespace runs carry no meaning, so
         # outputs differing only by spacing fingerprint
@@ -1287,6 +1304,25 @@ class ImprovementTests(unittest.TestCase):
         methods = propose_methods(summarize_mistakes(MISTAKES))
         self.assertEqual(methods[0]["method"], "seed_expansion")
         self.assertEqual(methods[0]["target"], "chat")
+
+    def test_propose_methods_folds_weakest_route_target(self):
+        # A padded, capitalised route spelling names the
+        # same route the counts fold to, so method targets
+        # must use the folded name.
+        summary = {
+            "total": 4,
+            "weakest_route": " Chat ",
+            "weakest_route_share": 0.75,
+            "average_margin": 0.2,
+            "by_route": {"chat": 3, "support": 1},
+        }
+        methods = propose_methods(summary)
+        targets = {
+            method["target"]
+            for method in methods
+            if method["method"] in ("seed_expansion", "margin_retrain", "route_rule_fix")
+        }
+        self.assertEqual(targets, {"chat"})
 
     def test_propose_methods_rejects_non_finite_summary_signals(self):
         # A NaN share or margin must fail loudly instead of

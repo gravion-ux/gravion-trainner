@@ -548,6 +548,11 @@ def propose_methods(summary: dict[str, Any]) -> list[dict[str, Any]]:
         # aim seed expansion and retraining at a target
         # no route answers to.
         raise ValueError("Summary weakest_route must be a non-empty string")
+    # Method targets name routes the way the summary counts
+    # them: folded, so a padded or capitalised spelling aims
+    # seed expansion at the route itself instead of a
+    # spelling no route answers to.
+    weakest_route = _fold_route_name(weakest_route)
     by_route = summary.get("by_route")
     if by_route is not None:
         # The ranking reads weakest_route and its share as
@@ -718,10 +723,21 @@ def dialogue_cross_check(
     test doubles can all take part. A case is a disagreement when the best
     and worst scores differ by at least 0.5.
     """
+    if not isinstance(cases, (list, tuple)):
+        raise ValueError("Cases must be a list of evaluation cases")
     if not cases:
         raise ValueError("At least one evaluation case is required")
+    if not isinstance(responders, dict):
+        raise ValueError("Responders must be a mapping of names to callables")
     if not responders:
         raise ValueError("At least one responder is required")
+    for responder_name in responders:
+        # The report sorts responder names and keys every
+        # score by them: a non-string or blank name crashes
+        # the sort or names a responder nobody can review,
+        # instead of failing as the caller error it is.
+        if not isinstance(responder_name, str) or not responder_name.strip():
+            raise ValueError("Responder names must be non-empty strings")
     seen_case_ids: set[str] = set()
     for case in cases:
         # The dataset loader rejects empty and folded-
