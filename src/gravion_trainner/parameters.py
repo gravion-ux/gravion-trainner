@@ -298,11 +298,12 @@ def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) 
             # file, not two: report each missing path once.
             # Spellings that name the same file ("./w.json"
             # beside "w.json") are one missing file too, so
-            # dedupe on the normalized absolute spelling.
-            # A ".." segment names the same file as well
-            # ("sub/../w.json"), and absolute() alone keeps
-            # it, so normalize the segments away too.
-            missing_key = os.path.normpath(str(path.absolute()))
+            # dedupe on the resolved spelling. A ".."
+            # segment names the same file as well
+            # ("sub/../w.json"), and a symlinked parent
+            # directory does too ("link/w.json" beside
+            # "real/w.json"), so resolve both away.
+            missing_key = os.path.realpath(str(path))
             if missing_key not in seen_missing:
                 seen_missing.add(missing_key)
                 missing.append(str(path))

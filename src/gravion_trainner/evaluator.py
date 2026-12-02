@@ -339,10 +339,14 @@ def evaluate(
         output = client.complete(case.prompt)
         scored = score_output(output, case.expected_contains)
         results.append({"id": case.case_id, "intent": case.intent, **scored, "output": output})
+        # Decide correctness on raw coverage, not the
+        # rounded score: a case missing one of 20,000
+        # phrases reports score 1.0 after rounding, but
+        # it did not cover every expectation.
         records.append(
             {
                 "expected_intent": case.intent,
-                "predicted_intent": case.intent if scored["score"] >= 1.0 else "incorrect",
+                "predicted_intent": case.intent if not scored["missing"] else "incorrect",
                 "score": scored["score"],
             }
         )

@@ -577,6 +577,25 @@ class ParameterTests(unittest.TestCase):
         )
         self.assertEqual(report["disagreements"], ["c1"])
 
+    def test_dialogue_cross_check_uses_raw_coverage_not_rounded_score(self):
+        # 19,999 of 20,000 phrases reports score 1.0
+        # after four-place rounding, but raw coverage
+        # is 0.99995: against 0.5 the raw spread is
+        # 0.49995, under the disagreement threshold.
+        from gravion_trainner.evaluator import EvalCase
+
+        phrases = [chr(0x4E00 + i) for i in range(20_000)]
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=phrases)]
+        report = dialogue_cross_check(
+            cases,
+            {
+                "a": lambda _p: "".join(phrases[:-1]),
+                "b": lambda _p: "".join(phrases[:10_000]),
+            },
+        )
+        self.assertEqual(report["results"][0]["scores"], {"a": 1.0, "b": 0.5})
+        self.assertEqual(report["disagreements"], [])
+
     def test_fingerprint_folds_internal_whitespace(self):
         # Internal whitespace runs carry no meaning, so
         # outputs differing only by spacing fingerprint
@@ -1244,6 +1263,20 @@ class ParameterNamingTests(unittest.TestCase):
             missing = Path(tmp) / "weights.json"
             parented = Path(tmp) / "sub" / ".." / "weights.json"
             result = count_parameters_in_paths([missing, parented])
+            self.assertEqual(len(result["missing"]), 1)
+
+    def test_missing_path_symlinked_parent_dedupes(self):
+        # A symlinked parent directory names the same
+        # missing file as its real directory: reporting
+        # both spellings would list one gap twice.
+        with tempfile.TemporaryDirectory() as tmp:
+            real_dir = Path(tmp) / "real"
+            real_dir.mkdir()
+            link_dir = Path(tmp) / "link"
+            os.symlink(real_dir, link_dir, target_is_directory=True)
+            result = count_parameters_in_paths(
+                [link_dir / "weights.json", real_dir / "weights.json"]
+            )
             self.assertEqual(len(result["missing"]), 1)
 
     def test_npz_case_variant_duplicate_entries_count_once(self):

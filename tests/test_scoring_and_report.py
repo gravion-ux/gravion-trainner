@@ -104,6 +104,19 @@ class EvaluateReportTests(unittest.TestCase):
         report = evaluate(cases, client)
         self.assertEqual(report["average_score"], 0.3333)
 
+    def test_rounded_perfect_score_with_missing_phrase_is_not_correct(self):
+        # Missing one of 20,000 phrases rounds the
+        # reported score to 1.0, but raw coverage is
+        # incomplete, so accuracy must not count the
+        # case as correct.
+        phrases = [chr(0x4E00 + i) for i in range(20_000)]
+        client = ScriptedClient({"p": "".join(phrases[:-1])})
+        report = evaluate([EvalCase("wide", "p", phrases)], client)
+        self.assertEqual(report["results"][0]["score"], 1.0)
+        self.assertEqual(report["results"][0]["missing"], [phrases[-1]])
+        self.assertEqual(report["accuracy"]["correct"], 0)
+        self.assertEqual(report["accuracy"]["accuracy"], 0.0)
+
     def test_report_shape_and_notice(self):
         client = ScriptedClient({"p": "alpha"})
         report = evaluate([EvalCase("only", "p", ["alpha"])], client)

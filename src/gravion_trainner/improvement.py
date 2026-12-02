@@ -593,6 +593,7 @@ def dialogue_cross_check(
     consensus_total = 0.0
     for case in cases:
         scores: dict[str, float] = {}
+        raw_scores: dict[str, float] = {}
         outputs: dict[str, str] = {}
         failures: dict[str, str] = {}
         for name, responder in responders.items():
@@ -602,15 +603,25 @@ def dialogue_cross_check(
             # the remaining responders still compare.
             try:
                 output = responder(case.prompt)
-                scores[name] = float(score_output(output, case.expected_contains)["score"])
+                scored = score_output(output, case.expected_contains)
+                scores[name] = float(scored["score"])
+                # Decide spread and consensus on raw
+                # coverage, not the rounded score: the
+                # reported score rounds to four places,
+                # so 19,999 of 20,000 phrases reports
+                # 1.0 while its raw coverage is 0.99995.
+                raw_scores[name] = len(scored["matched"]) / (
+                    len(scored["matched"]) + len(scored["missing"])
+                )
                 outputs[name] = output
             except Exception as exc:  # noqa: BLE001 - responder boundary
                 scores[name] = 0.0
+                raw_scores[name] = 0.0
                 outputs[name] = ""
                 failures[name] = type(exc).__name__
-        best = max(scores.values())
-        worst = min(scores.values())
-        raw_consensus = sum(scores.values()) / len(scores)
+        best = max(raw_scores.values())
+        worst = min(raw_scores.values())
+        raw_consensus = sum(raw_scores.values()) / len(raw_scores)
         consensus = round(raw_consensus, 4)
         consensus_total += raw_consensus
         # Decide on the raw spread, report the rounded
