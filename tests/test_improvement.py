@@ -8,7 +8,7 @@ from pathlib import Path
 
 import gravion_trainner
 from gravion_trainner import cli
-from gravion_trainner.evaluator import EvalCase, score_output
+from gravion_trainner.evaluator import EvalCase, dedupe_cases, score_output
 from gravion_trainner.improvement import (
     build_preference_pairs,
     check_mistake_regressions,
@@ -17,6 +17,7 @@ from gravion_trainner.improvement import (
     experiment_gate,
     load_mistakes,
     mistake_fingerprint,
+    mistake_regression_cases,
     propose_methods,
     summarize_mistakes,
 )
@@ -800,6 +801,27 @@ class ParameterTests(unittest.TestCase):
                 {"a": lambda _p: "x"},
             )
 
+    def test_dialogue_cross_check_requires_two_callable_responders(self):
+        # A cross-check compares responders against each
+        # other: with one responder the best and worst
+        # scores are the same number, so no case can ever
+        # disagree and a clean report would claim an
+        # agreement nobody measured. A responder that is
+        # not callable is a caller error, not a model
+        # that answered nothing on every case.
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        with self.assertRaisesRegex(ValueError, "two responders"):
+            dialogue_cross_check(cases, {"only": responder})
+        with self.assertRaisesRegex(ValueError, "callables"):
+            dialogue_cross_check(cases, {"a": responder, "b": "not-a-callable"})
+        self.assertEqual(calls, [])
+
     def test_fingerprint_folds_internal_whitespace(self):
         # Internal whitespace runs carry no meaning, so
         # outputs differing only by spacing fingerprint
@@ -859,6 +881,30 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(len(kept), 1)
         summary = summarize_mistakes([base, twin])
         self.assertEqual(summary["by_route"], {"unknown": 2})
+
+    def test_none_or_blank_route_names_unknown_in_pairs_and_cases(self):
+        # The fingerprint and the summary read a missing,
+        # None or blank route as "unknown", so the
+        # preference pairs and regression cases built from
+        # the same records must too: stringifying None
+        # filed them under a route literally named "None",
+        # and a blank spelling built a regression case the
+        # case dedupe rejects as malformed.
+        base = {
+            "prompt": "hello there friend",
+            "rejected": "wrong answer",
+            "corrected": "right answer",
+        }
+        for route in (None, "  "):
+            record = dict(base, route=route)
+            pairs = build_preference_pairs([record])
+            self.assertEqual(pairs[0]["route"], "unknown")
+            cases = mistake_regression_cases([record])
+            self.assertEqual(cases[0].intent, "unknown")
+            dedupe_cases(cases)
+        record = dict(base, route=" chat ")
+        self.assertEqual(build_preference_pairs([record])[0]["route"], "chat")
+        self.assertEqual(mistake_regression_cases([record])[0].intent, "chat")
 
     def test_non_string_route_rejected_cleanly(self):
         # A stated route that is not a string is
@@ -1557,6 +1603,41 @@ class CliTests(unittest.TestCase):
                 2,
             )
             self.assertFalse(params_out.exists())
+
+    def test_cli_dialogue_rejects_two_spellings_of_one_model(self):
+        # Two spellings of one model compare the model
+        # against itself: the client strips padding, so
+        # "--model-a ' m1 '" beside "--model-b m1" names
+        # one responder twice and the cross-check would
+        # report a self-agreement as a comparison.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = root / "dataset.jsonl"
+            dataset.write_text(
+                json.dumps(
+                    {"id": "c1", "prompt": "hi", "expected_contains": ["x"]}
+                ),
+                encoding="utf-8",
+            )
+            output = root / "dialogue.json"
+            for model_a, model_b in (("m1", "m1"), (" m1 ", "m1")):
+                self.assertEqual(
+                    cli.main(
+                        [
+                            "dialogue",
+                            "--dataset",
+                            str(dataset),
+                            "--output",
+                            str(output),
+                            "--model-a",
+                            model_a,
+                            "--model-b",
+                            model_b,
+                        ]
+                    ),
+                    2,
+                )
+            self.assertFalse(output.exists())
 
     def test_cli_accuracy_rejects_duplicate_json_keys(self):
         # A repeated key keeps only its last value

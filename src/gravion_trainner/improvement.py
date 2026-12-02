@@ -162,6 +162,21 @@ def _fold_route_name(value: Any) -> str:
     return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold() or "unknown"
 
 
+def _route_display_name(mistake: dict[str, Any]) -> str:
+    # A missing, None or blank route names no route and
+    # reads as "unknown", as the fingerprint and the
+    # summary already read it: stringifying None would
+    # file the record under a route literally named
+    # "None", and a blank spelling would build a
+    # regression case the case dedupe rejects as
+    # malformed. A stated route keeps its stripped
+    # spelling, as the loader stores it.
+    route = mistake.get("route")
+    if isinstance(route, str) and route.strip():
+        return route.strip()
+    return "unknown"
+
+
 def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     # Word order carries meaning (30 Nov 2026 cycle): a
     # sorted token set fingerprints "dog bites man" and
@@ -312,7 +327,7 @@ def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any
             "prompt": mistake["prompt"],
             "rejected": mistake["rejected"],
             "corrected": mistake["corrected"],
-            "route": mistake.get("route", "unknown"),
+            "route": _route_display_name(mistake),
         }
         for mistake in unique
         if _normalized_output(mistake["rejected"]) != _normalized_output(mistake["corrected"])
@@ -364,7 +379,7 @@ def mistake_regression_cases(mistakes: list[dict[str, Any]]) -> list[EvalCase]:
                 f"mistake-regression-{index}",
                 str(mistake["prompt"]),
                 _key_terms(str(mistake["corrected"])),
-                str(mistake.get("route", "unknown")),
+                _route_display_name(mistake),
             )
         )
     return cases
@@ -751,13 +766,21 @@ def dialogue_cross_check(
         raise ValueError("Responders must be a mapping of names to callables")
     if not responders:
         raise ValueError("At least one responder is required")
-    for responder_name in responders:
+    for responder_name, responder in responders.items():
         # The report sorts responder names and keys every
         # score by them: a non-string or blank name crashes
         # the sort or names a responder nobody can review,
         # instead of failing as the caller error it is.
         if not isinstance(responder_name, str) or not responder_name.strip():
             raise ValueError("Responder names must be non-empty strings")
+        # A responder that is not callable is a caller
+        # error, not a responder that fails every case:
+        # recording it as a per-case TypeError failure
+        # would report a broken mapping as a model that
+        # answered nothing, as evaluate rejects a client
+        # without a complete method before any case runs.
+        if not callable(responder):
+            raise ValueError("Responders must be callables")
     seen_case_ids: set[str] = set()
     for case in cases:
         # A direct caller may hand over plain dicts
@@ -807,6 +830,13 @@ def dialogue_cross_check(
                 f"Case {case.case_id} expected phrases must be a "
                 "non-empty list of non-empty strings"
             )
+    if len(responders) < 2:
+        # A cross-check compares responders against each
+        # other: with one responder the best and worst
+        # scores are the same number, so no case can ever
+        # disagree and a clean report would claim an
+        # agreement nobody measured.
+        raise ValueError("At least two responders are required")
 
     results = []
     disagreements = []

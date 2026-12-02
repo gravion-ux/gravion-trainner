@@ -178,6 +178,14 @@ def main(argv: list[str] | None = None) -> int:
             cases = load_dataset(args.dataset)
             client_a = OpenAICompatibleClient(base_url=args.base_url, model=args.model_a)
             client_b = OpenAICompatibleClient(base_url=args.base_url, model=args.model_b)
+            if client_a.model == client_b.model:
+                # Two spellings of one model compare the
+                # model against itself: the client strips
+                # padding, so "--model-a ' m1 '" beside
+                # "--model-b m1" names one responder twice
+                # and the cross-check would report a
+                # self-agreement as a comparison.
+                raise ValueError("dialogue requires two different models")
             report = dialogue_cross_check(
                 cases,
                 {args.model_a: client_a.complete, args.model_b: client_b.complete},
