@@ -381,7 +381,7 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         raise ValueError("Catalog contains no models")
     total = 0
     counted = 0
-    seen_ids: set[str] = set()
+    seen_ids: set[tuple[str, str]] = set()
     missing_count: list[str] = []
     missing_id: list[str] = []
     for model in models:
@@ -399,17 +399,29 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             # decomposed accent beside its composed form)
             # must not disguise a duplicate and
             # double-count its parameters.
-            normalized_entry_id = (
-                " ".join(unicodedata.normalize("NFC", entry_id).split()).casefold()
-                if isinstance(entry_id, str)
-                else ""
-            )
-            if normalized_entry_id:
-                if normalized_entry_id in seen_ids:
-                    raise ValueError(
-                        f"Catalog lists model id twice: {normalized_entry_id}"
-                    )
-                seen_ids.add(normalized_entry_id)
+            if isinstance(entry_id, str):
+                normalized_entry_id = " ".join(
+                    unicodedata.normalize("NFC", entry_id).split()
+                ).casefold()
+                dedupe_key = ("id", normalized_entry_id) if normalized_entry_id else None
+                display_id = normalized_entry_id
+            elif entry_id is not None:
+                # A non-string id still names one model:
+                # the same value listed twice is one
+                # model listed twice, and skipping it
+                # here would double-count its parameters
+                # behind the missing-id report. Key it
+                # by type and value so 7 and "7" stay
+                # distinct ids.
+                dedupe_key = ("value", f"{type(entry_id).__name__}:{entry_id!r}")
+                display_id = repr(entry_id)
+            else:
+                dedupe_key = None
+                display_id = ""
+            if dedupe_key is not None:
+                if dedupe_key in seen_ids:
+                    raise ValueError(f"Catalog lists model id twice: {display_id}")
+                seen_ids.add(dedupe_key)
         if not isinstance(model, dict) or "parameter_count" not in model:
             # A model without a recorded count understates the
             # catalog total if skipped silently: name it so the

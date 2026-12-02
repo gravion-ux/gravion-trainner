@@ -340,11 +340,30 @@ def check_mistake_regressions(
     results = []
     passed = 0
     for case in cases:
-        output = responder(case.prompt)
-        scored = score_output(output, case.expected_contains)
-        ok = scored["score"] >= 1.0 and _normalized_output(output) not in rejected_by_prompt.get(_normalized_output(case.prompt), set())
+        # One responder failing on one prompt must not
+        # abort the whole regression check, as in the
+        # dialogue cross-check: the case fails, the
+        # failure is named, and the remaining cases
+        # still verify instead of losing every result
+        # to one broken prompt.
+        failure = None
+        try:
+            output = responder(case.prompt)
+            scored = score_output(output, case.expected_contains)
+        except Exception as exc:  # noqa: BLE001 - responder boundary
+            output = ""
+            scored = {
+                "score": 0.0,
+                "matched": [],
+                "missing": list(case.expected_contains),
+            }
+            failure = type(exc).__name__
+        ok = failure is None and scored["score"] >= 1.0 and _normalized_output(output) not in rejected_by_prompt.get(_normalized_output(case.prompt), set())
         passed += int(ok)
-        results.append({"id": case.case_id, "intent": case.intent, "passed": ok, **scored, "output": output})
+        result = {"id": case.case_id, "intent": case.intent, "passed": ok, **scored, "output": output}
+        if failure is not None:
+            result["failure"] = failure
+        results.append(result)
     return {
         "total": len(cases),
         "passed": passed,

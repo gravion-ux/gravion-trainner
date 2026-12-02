@@ -808,6 +808,36 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(result["catalog_parameters"], 150)
         self.assertEqual(result["models_missing_id"], ["<unnamed>"])
 
+    def test_count_catalog_parameters_rejects_duplicate_non_string_id(self):
+        # A non-string id still names one model: the same
+        # value listed twice would double-count its
+        # parameters behind the missing-id report, so the
+        # duplicate fails instead of inflating the total.
+        # A single non-string id keeps the named-gap
+        # behaviour for counted entries.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": 7, "parameter_count": 10},
+                            {"id": 7, "parameter_count": 10},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+            catalog.write_text(
+                json.dumps({"models": [{"id": 7, "parameter_count": 10}]}),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["catalog_parameters"], 10)
+        self.assertEqual(result["models_missing_id"], ["<unnamed>"])
+
     def test_capacity_plan_is_honest_about_target(self):
         plan = capacity_plan(30_000_000_000, current_parameters=12_709_042)
         self.assertFalse(plan["target_reached"])
@@ -1339,6 +1369,43 @@ class RejectedOutputRespacingTests(unittest.TestCase):
             mistakes, lambda prompt: "The capital of Peru is Lima"
         )
         self.assertEqual(fixed["passed"], fixed["total"])
+
+    def test_regression_check_survives_a_failing_responder(self):
+        # One responder raising on a prompt fails that
+        # case and is named as a failure; the check still
+        # completes for the remaining cases instead of
+        # losing every result to one broken prompt.
+        mistakes = [
+            {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "corrected": "TLS provides encryption and authentication",
+                "route": "chat",
+            },
+            {
+                "prompt": "Explain DNS",
+                "rejected": "DNS is a file format",
+                "corrected": "DNS resolves names to addresses",
+                "route": "chat",
+            },
+        ]
+
+        def responder(prompt):
+            if "TLS" in prompt:
+                raise RuntimeError("responder down")
+            return "DNS resolves names to addresses"
+
+        result = check_mistake_regressions(mistakes, responder)
+        self.assertEqual(result["total"], 2)
+        self.assertEqual(result["passed"], 1)
+        self.assertEqual(result["accuracy"], 0.5)
+        self.assertEqual(result["failed"], ["mistake-regression-1"])
+        failed = result["results"][0]
+        self.assertFalse(failed["passed"])
+        self.assertEqual(failed["score"], 0.0)
+        self.assertEqual(failed["output"], "")
+        self.assertEqual(failed["failure"], "RuntimeError")
+        self.assertTrue(result["results"][1]["passed"])
 
 
 if __name__ == "__main__":
