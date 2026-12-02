@@ -561,6 +561,11 @@ def promotion_gate(
 
 def compact_report(report: dict[str, Any]) -> dict[str, Any]:
     """Return a short structured progress summary for token-efficient logs."""
+    if not isinstance(report, dict):
+        # A list or bare value is not a report mapping:
+        # reading keys off it would crash instead of
+        # naming the caller error.
+        raise ValueError("report must be an object")
     compact: dict[str, Any] = {}
     for key in ("accuracy", "average_score", "case_count", "total", "correct", "promotion_blocked"):
         if key in report:

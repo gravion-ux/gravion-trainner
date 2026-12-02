@@ -178,6 +178,12 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         raise ValueError("near_threshold must be between 0 and 1")
     if not 0 <= near_threshold <= 1:
         raise ValueError("near_threshold must be between 0 and 1")
+    if not isinstance(cases, (list, tuple)):
+        # A bare string or mapping is not a list of
+        # cases: iterating it would fingerprint its
+        # characters or keys instead of naming the
+        # caller error, as with a bare mistakes list.
+        raise ValueError("cases must be a list of eval cases")
     kept: list[EvalCase] = []
     fingerprints: dict[str, str] = {}
     duplicates: list[dict[str, Any]] = []
@@ -189,6 +195,8 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         # of non-empty strings, is malformed input, not a
         # case to fingerprint and report under an empty
         # name.
+        if not isinstance(case, EvalCase):
+            raise ValueError("cases must be eval case records")
         if not isinstance(case.case_id, str) or not case.case_id.strip():
             raise ValueError("case id must be a non-empty string")
         if not isinstance(case.prompt, str) or not case.prompt.strip():

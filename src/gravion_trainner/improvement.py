@@ -421,8 +421,17 @@ def check_mistake_regressions(
 
 def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     """Summarize mistake numbers: route counts, weakest route and margins."""
+    if not isinstance(mistakes, (list, tuple)):
+        # A bare string or mapping is not a list of
+        # records: iterating it would count its
+        # characters or keys as mistakes instead of
+        # naming the caller error.
+        raise ValueError("mistakes must be a list of mistake records")
     if not mistakes:
         raise ValueError("At least one mistake record is required")
+    for mistake in mistakes:
+        if not isinstance(mistake, dict):
+            raise ValueError("mistake records must be objects")
     # Routes fold the way the fingerprint and the
     # near-duplicate check fold them (case and
     # whitespace runs folded): "Chat" and " chat " are one route,

@@ -736,6 +736,25 @@ class ParameterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dedupe_mistakes(None)
 
+    def test_dedupe_cases_and_summaries_reject_malformed_direct_caller_input(self):
+        # A bare string, mapping or non-record item is
+        # not a list of cases or mistakes: iterating it
+        # used to crash with AttributeError instead of
+        # naming the caller error.
+        from gravion_trainner.accuracy import compact_report
+        from gravion_trainner.evaluator import dedupe_cases
+
+        with self.assertRaises(ValueError):
+            dedupe_cases("not cases")
+        with self.assertRaises(ValueError):
+            dedupe_cases([{"case_id": "1"}])
+        with self.assertRaises(ValueError):
+            summarize_mistakes("not mistakes")
+        with self.assertRaises(ValueError):
+            summarize_mistakes([42])
+        with self.assertRaises(ValueError):
+            compact_report([])
+
     def test_dialogue_cross_check_rejects_duplicate_case_ids(self):
         # A direct caller bypasses the dataset loader:
         # folded-duplicate or empty case ids must fail
