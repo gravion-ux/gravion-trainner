@@ -301,6 +301,28 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(len(ranked["top_confusions"]), 3)
 
+    def test_compact_report_rejects_malformed_scores_and_counts(self):
+        # The compact summary is what progress logs quote:
+        # a string accuracy, a correct count beyond its
+        # total, or an accuracy contradicting its counts
+        # must fail here instead of travelling into the
+        # log as a plausible number.
+        for bad in (
+            {"accuracy": "0.9", "total": 3, "correct": 2},
+            {"accuracy": 0.9, "total": 3, "correct": 5},
+            {"accuracy": 0.1, "total": 4, "correct": 4},
+            {"accuracy": 0.5, "promotion_blocked": "no"},
+            {"dedup": {"removed": -1}},
+            {"gate": {"accepted": "yes"}},
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        safe = compact_report(
+            {"accuracy": 0.5, "total": 4, "correct": 2, "dedup": {"removed": 1}}
+        )
+        self.assertEqual(safe["accuracy"], 0.5)
+        self.assertEqual(safe["duplicates_removed"], 1)
+
 
 class DedupTests(unittest.TestCase):
     def test_dedupe_cases_removes_exact_and_near_duplicates(self):

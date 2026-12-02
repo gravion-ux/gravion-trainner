@@ -587,6 +587,33 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         # reading keys off it would crash instead of
         # naming the caller error.
         raise ValueError("report must be an object")
+    # A compact summary is what progress logs quote, so
+    # a malformed score or count must fail here instead
+    # of travelling into the log as a plausible number:
+    # scores are finite and in range, counts are whole
+    # numbers, correct fits inside total, and a stated
+    # accuracy agrees with its own counts, as the
+    # promotion gate already requires of full reports.
+    for score_key in ("accuracy", "average_score"):
+        if score_key in report:
+            _finite_score(report[score_key], score_key)
+    for count_key in ("case_count", "total", "correct"):
+        if count_key in report:
+            value = report[count_key]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{count_key} must be a non-negative integer")
+    if "total" in report and "correct" in report and report["correct"] > report["total"]:
+        raise ValueError("correct must not exceed total")
+    if (
+        "accuracy" in report
+        and "total" in report
+        and "correct" in report
+        and report["total"] > 0
+        and abs(float(report["accuracy"]) - report["correct"] / report["total"]) > 0.0002
+    ):
+        raise ValueError("accuracy does not match its counts")
+    if "promotion_blocked" in report and not isinstance(report["promotion_blocked"], bool):
+        raise ValueError("promotion_blocked must be a boolean")
     compact: dict[str, Any] = {}
     for key in ("accuracy", "average_score", "case_count", "total", "correct", "promotion_blocked"):
         if key in report:
@@ -604,8 +631,13 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         compact["regressions"] = report["regressions"][:3]
     dedup = report.get("dedup")
     if isinstance(dedup, dict):
-        compact["duplicates_removed"] = dedup.get("removed", 0)
+        removed = dedup.get("removed", 0)
+        if isinstance(removed, bool) or not isinstance(removed, int) or removed < 0:
+            raise ValueError("dedup removed must be a non-negative integer")
+        compact["duplicates_removed"] = removed
     gate = report.get("gate")
     if isinstance(gate, dict) and "accepted" in gate:
+        if not isinstance(gate["accepted"], bool):
+            raise ValueError("gate accepted must be a boolean")
         compact["gate_accepted"] = gate["accepted"]
     return compact
