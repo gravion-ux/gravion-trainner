@@ -286,6 +286,17 @@ class DedupTests(unittest.TestCase):
                     EvalCase("A", "Reset password", ["reset"], "support"),
                 ]
             )
+        # A direct caller bypassing the loader gets the
+        # loader's verdicts on malformed cases instead of
+        # a fingerprint under an empty name.
+        with self.assertRaisesRegex(ValueError, "case id must be a non-empty string"):
+            dedupe_cases([EvalCase(" ", "Explain TLS", ["encryption"], "chat")])
+        with self.assertRaisesRegex(ValueError, "prompt must be a non-empty string"):
+            dedupe_cases([EvalCase("a", " ", ["encryption"], "chat")])
+        with self.assertRaisesRegex(ValueError, "expected phrases must be a"):
+            dedupe_cases([EvalCase("a", "Explain TLS", [], "chat")])
+        with self.assertRaisesRegex(ValueError, "intent must be a non-empty string"):
+            dedupe_cases([EvalCase("a", "Explain TLS", ["encryption"], " ")])
 
     def test_dedupe_cases_keeps_word_order_and_phrase_terms_distinct(self):
         # Word order carries meaning: reversed prompts are not

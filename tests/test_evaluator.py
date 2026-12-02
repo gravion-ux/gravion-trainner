@@ -166,6 +166,17 @@ class TrainnerValidationTests(unittest.TestCase):
             OpenAICompatibleClient(base_url=b"https://api.example.com/v1", model="test")
         with self.assertRaisesRegex(ValueError, "model must be a string"):
             OpenAICompatibleClient(base_url="https://api.example.com/v1", model=123)
+        # The key travels in an Authorization header, so
+        # whitespace or control characters in it fail at
+        # construction instead of breaking the header.
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1", model="test", api_key="bad key"
+            )
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1", model="test", api_key="bad\nkey"
+            )
     def test_rejects_empty_expected_phrase_in_dataset(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.jsonl"

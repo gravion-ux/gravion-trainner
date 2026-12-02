@@ -172,6 +172,30 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
     duplicates: list[dict[str, Any]] = []
     seen_ids: dict[str, str] = {}
     for case in cases:
+        # A direct caller bypassing the loader gets the
+        # loader's verdicts: a blank id or prompt, or
+        # expected phrases that are not a non-empty list
+        # of non-empty strings, is malformed input, not a
+        # case to fingerprint and report under an empty
+        # name.
+        if not isinstance(case.case_id, str) or not case.case_id.strip():
+            raise ValueError("case id must be a non-empty string")
+        if not isinstance(case.prompt, str) or not case.prompt.strip():
+            raise ValueError(f"Case {case.case_id} prompt must be a non-empty string")
+        if (
+            not isinstance(case.expected_contains, list)
+            or not case.expected_contains
+            or any(
+                not isinstance(item, str) or not item.strip()
+                for item in case.expected_contains
+            )
+        ):
+            raise ValueError(
+                f"Case {case.case_id} expected phrases must be a "
+                "non-empty list of non-empty strings"
+            )
+        if not isinstance(case.intent, str) or not case.intent.strip():
+            raise ValueError(f"Case {case.case_id} intent must be a non-empty string")
         fingerprint = case_fingerprint(case)
         # Case ids name one case, as the loader enforces:
         # a reused id on different content would make
@@ -301,6 +325,13 @@ class OpenAICompatibleClient:
             raise ValueError("Set GRAVION_MODEL to the model identifier supported by your endpoint")
         if not isinstance(self.api_key, str):
             raise ValueError("API key must be a string")
+        if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in self.api_key):
+            # The key travels in an Authorization header:
+            # whitespace or control characters would break
+            # the header or smuggle a second one, so the
+            # malformed key fails here instead of at the
+            # transport.
+            raise ValueError("API key must not contain whitespace or control characters")
 
     def complete(self, prompt: str) -> str:
         if not isinstance(prompt, str) or not prompt.strip():
