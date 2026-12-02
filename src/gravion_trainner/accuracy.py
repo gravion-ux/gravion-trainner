@@ -22,6 +22,14 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
     chosen: str | None = None
     for field in fields:
         value = record.get(field)
+        if value is not None and not isinstance(value, str):
+            # A stated label that is not a string is
+            # malformed, not absent: ignoring it would
+            # score the record on its fallback score or
+            # correct flag instead of the label its
+            # author stated, as a non-string dataset
+            # intent is rejected at load time.
+            raise ValueError(f"{label} must be a string")
         if isinstance(value, str) and value.strip():
             stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
             if chosen is None:

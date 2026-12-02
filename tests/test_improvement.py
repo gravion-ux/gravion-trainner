@@ -1031,6 +1031,33 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(mistakes[0]["corrected"], "TLS provides encryption and authentication")
         self.assertEqual(mistakes[0]["route"], "chat")
 
+    def test_load_mistakes_rejects_non_string_alias_values(self):
+        # A stated alias value that is not a string is
+        # malformed, not absent: ignoring it behind a
+        # stated string alias would train on a record
+        # whose stated output or route vanished.
+        records = [
+            {
+                "prompt": "Explain TLS",
+                "rejected": 42,
+                "rejected_output": "TLS is a file format",
+                "corrected": "TLS provides encryption",
+            },
+            {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "corrected": "TLS provides encryption",
+                "route": ["chat"],
+                "module": "chat",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            for record in records:
+                path.write_text(json.dumps(record), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "must be strings"):
+                    load_mistakes(path)
+
     def test_load_mistakes_rejects_duplicate_json_keys(self):
         # A mistake line carrying the same key twice keeps
         # only the last value under a plain decode, so the
@@ -1181,6 +1208,26 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(result["scores"]["model-c"], 0.0)
         self.assertEqual(result["failures"], {"model-b": "RuntimeError", "model-c": "ValueError"})
         self.assertEqual(report["disagreements"], ["tls"])
+
+    def test_dialogue_cross_check_rejects_a_case_without_expected_phrases(self):
+        # A case with no usable expected phrases is
+        # malformed input, not a responder failure:
+        # scoring it inside the responder loop would
+        # name every responder as failed and discard
+        # their real outputs behind a zero consensus.
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "TLS provides encryption."
+
+        for expected in ([], [""], ["encryption", 7]):
+            with self.assertRaisesRegex(ValueError, "expected phrases"):
+                dialogue_cross_check(
+                    [EvalCase("bad", "Explain TLS", expected)],
+                    {"model-a": responder},
+                )
+        self.assertEqual(calls, [])
 
 
 class CliTests(unittest.TestCase):

@@ -126,6 +126,26 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertEqual(report["accuracy"], 1.0)
         self.assertEqual(report["per_intent"]["Chat"]["support"], 1)
 
+    def test_accuracy_report_rejects_non_string_label_aliases(self):
+        # A stated label that is not a string is
+        # malformed, not absent: ignoring it would
+        # score the record on its fallback score
+        # instead of the label its author stated.
+        with self.assertRaisesRegex(ValueError, "must be a string"):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": 42, "score": 1.0}]
+            )
+        with self.assertRaisesRegex(ValueError, "must be a string"):
+            accuracy_report(
+                [{"expected_intent": ["chat"], "predicted_intent": "chat"}]
+            )
+        # A null label states no label and still falls
+        # through to the score, as a blank alias does.
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": None, "score": 1.0}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_accuracy_report_folds_intent_names_when_scoring_records(self):
         # Intent names fold the way they match across
         # reports: a case-variant prediction is the

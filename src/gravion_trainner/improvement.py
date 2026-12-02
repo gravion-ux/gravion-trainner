@@ -37,6 +37,15 @@ def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:
     for field in fields:
         if field in raw:
             value = raw[field]
+            if value is not None and not isinstance(value, str):
+                # A stated alias value that is not a
+                # string is malformed, not absent:
+                # ignoring it behind a stated string
+                # alias would train on a record whose
+                # stated output or route vanished, as a
+                # non-string dataset intent is rejected
+                # at load time.
+                raise ValueError(f"{fields[0]} fields must be strings")
             if fallback is None:
                 fallback = value
             if isinstance(value, str) and value.strip():
@@ -640,6 +649,27 @@ def dialogue_cross_check(
         raise ValueError("At least one evaluation case is required")
     if not responders:
         raise ValueError("At least one responder is required")
+    for case in cases:
+        # A case with no usable expected phrases is
+        # malformed input, not a responder failure:
+        # scoring it raises inside the responder loop,
+        # where every responder would be named as
+        # failed and its real output discarded behind a
+        # zero consensus. Fail loudly before any
+        # responder is called, as the dataset loader
+        # rejects such a case at load time.
+        if (
+            not isinstance(case.expected_contains, list)
+            or not case.expected_contains
+            or any(
+                not isinstance(item, str) or not item.strip()
+                for item in case.expected_contains
+            )
+        ):
+            raise ValueError(
+                f"Case {case.case_id} expected phrases must be a "
+                "non-empty list of non-empty strings"
+            )
 
     results = []
     disagreements = []
