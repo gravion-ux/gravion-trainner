@@ -723,13 +723,26 @@ def experiment_gate(
         # claims accuracy held: the gate only accepts
         # improvements or holds.
         raise ValueError("min_gain must not be negative")
-    # Decide on the raw delta, report the rounded one:
-    # rounding first would accept a gain below the
-    # minimum (0.00004 rounds to 0.0 yet is under a
-    # 0.0001 minimum) or reject one above it.
-    raw_delta = float(candidate_score) - float(baseline_score)
-    delta = round(raw_delta, 4)
-    accepted = tests_passed and raw_delta >= float(min_gain)
+    # Decide on the exact stored delta, report the
+    # rounded one: rounding first would accept a gain
+    # below the minimum (0.00004 rounds to 0.0 yet is
+    # under a 0.0001 minimum) or reject one above it,
+    # and subtracting the float conversions would
+    # reject an exact Decimal or Fraction gain at the
+    # minimum (0.3 - 0.1 is 0.1999... in binary
+    # floating point, under an exact 0.2 minimum).
+    def exact(value: int | float | Decimal | Fraction) -> Fraction:
+        if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
+            # Fraction(Decimal) materializes
+            # 10**exponent: an exponent this far out
+            # names a value below float resolution, so
+            # its float conversion already decides it.
+            return Fraction(float(value))
+        return Fraction(value)
+
+    raw_delta = exact(candidate_score) - exact(baseline_score)
+    delta = round(float(raw_delta), 4)
+    accepted = tests_passed and raw_delta >= exact(min_gain)
     if not tests_passed:
         reason = "Rejected: regression tests did not pass."
     elif accepted and raw_delta > 0:
@@ -840,10 +853,10 @@ def dialogue_cross_check(
 
     results = []
     disagreements = []
-    consensus_total = 0.0
+    consensus_total = Fraction(0)
     for case in cases:
         scores: dict[str, float] = {}
-        raw_scores: dict[str, float] = {}
+        raw_scores: dict[str, Fraction] = {}
         outputs: dict[str, str] = {}
         failures: dict[str, str] = {}
         for name, responder in responders.items():
@@ -855,34 +868,39 @@ def dialogue_cross_check(
                 output = responder(case.prompt)
                 scored = score_output(output, case.expected_contains)
                 scores[name] = float(scored["score"])
-                # Decide spread and consensus on raw
+                # Decide spread and consensus on exact
                 # coverage, not the rounded score: the
                 # reported score rounds to four places,
                 # so 19,999 of 20,000 phrases reports
-                # 1.0 while its raw coverage is 0.99995.
-                raw_scores[name] = len(scored["matched"]) / (
-                    len(scored["matched"]) + len(scored["missing"])
+                # 1.0 while its raw coverage is 0.99995,
+                # and float subtraction puts an exact
+                # 0.5 spread (0.7 - 0.2) just under the
+                # disagreement threshold.
+                raw_scores[name] = Fraction(
+                    len(scored["matched"]),
+                    len(scored["matched"]) + len(scored["missing"]),
                 )
                 outputs[name] = output
             except Exception as exc:  # noqa: BLE001 - responder boundary
                 scores[name] = 0.0
-                raw_scores[name] = 0.0
+                raw_scores[name] = Fraction(0)
                 outputs[name] = ""
                 failures[name] = type(exc).__name__
         best = max(raw_scores.values())
         worst = min(raw_scores.values())
         raw_consensus = sum(raw_scores.values()) / len(raw_scores)
-        consensus = round(raw_consensus, 4)
+        consensus = round(float(raw_consensus), 4)
         consensus_total += raw_consensus
-        # Decide on the raw spread, report the rounded
-        # one: a raw spread of 0.49996 rounds to 0.5
-        # yet is under the 0.5 disagreement threshold.
-        disagreement = (best - worst) >= 0.5
+        # Decide on the exact spread, report the
+        # rounded one: a raw spread of 0.49996 rounds
+        # to 0.5 yet is under the 0.5 disagreement
+        # threshold.
+        disagreement = (best - worst) >= Fraction(1, 2)
         entry = {
             "id": case.case_id,
             "scores": scores,
             "consensus_score": consensus,
-            "spread": round(best - worst, 4),
+            "spread": round(float(best - worst), 4),
             "disagreement": disagreement,
             "outputs": outputs,
         }
@@ -895,7 +913,7 @@ def dialogue_cross_check(
     return {
         "case_count": len(cases),
         "responders": sorted(responders),
-        "average_consensus_score": round(consensus_total / len(cases), 4),
+        "average_consensus_score": round(float(consensus_total / len(cases)), 4),
         "disagreements": disagreements,
         "results": results,
         "notice": "Disagreements are review candidates, not proof of which responder is right.",

@@ -647,6 +647,27 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(report["results"][0]["scores"], {"a": 1.0, "b": 0.5})
         self.assertEqual(report["disagreements"], [])
 
+    def test_dialogue_cross_check_flags_exact_half_spread(self):
+        # 7 of 10 phrases against 2 of 10 is an exact
+        # 0.5 spread, at the disagreement threshold:
+        # float subtraction (0.7 - 0.2 = 0.4999...)
+        # would leave it unflagged while reporting a
+        # 0.5 spread.
+        from gravion_trainner.evaluator import EvalCase
+
+        phrases = [f"phrase{i}" for i in range(10)]
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=phrases)]
+        report = dialogue_cross_check(
+            cases,
+            {
+                "a": lambda _p: " ".join(phrases[:7]),
+                "b": lambda _p: " ".join(phrases[:2]),
+            },
+        )
+        self.assertEqual(report["results"][0]["spread"], 0.5)
+        self.assertTrue(report["results"][0]["disagreement"])
+        self.assertEqual(report["disagreements"], ["c1"])
+
     def test_experiment_gate_accepts_decimal_and_fraction_scores(self):
         # Scores decoded with parse_float=Decimal or
         # built as Fractions are stored numbers, as the
@@ -662,6 +683,32 @@ class ParameterTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             experiment_gate(Decimal("NaN"), Decimal("0.9"), True)
+
+    def test_experiment_gate_decides_decimal_fraction_gain_exactly(self):
+        # A Decimal or Fraction gain exactly at the
+        # minimum meets it: subtracting the float
+        # conversions (0.3 - 0.1 = 0.1999...) would
+        # reject a gain the stored values state
+        # exactly, while a gain just under the
+        # minimum still rejects.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        result = experiment_gate(
+            Decimal("0.1"), Decimal("0.3"), True, min_gain=Decimal("0.2")
+        )
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["delta"], 0.2)
+        self.assertTrue(
+            experiment_gate(
+                Fraction(1, 10), Fraction(3, 10), True, min_gain=Fraction(1, 5)
+            )["accepted"]
+        )
+        self.assertFalse(
+            experiment_gate(
+                Decimal("0.1"), Decimal("0.2999"), True, min_gain=Decimal("0.2")
+            )["accepted"]
+        )
 
     def test_experiment_gate_rejects_huge_scores_without_crashing(self):
         # float() on a huge int or Fraction raises
