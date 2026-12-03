@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 
 
@@ -21,8 +22,17 @@ class ProjectSpec:
             self.capabilities, (tuple, list)
         ):
             raise ValueError("Project capabilities must be a tuple of strings")
+        # Capabilities fold the way intent and route
+        # names fold across the trainer: whitespace runs
+        # collapse and canonically equivalent spellings
+        # unify, so "web  search" beside "web search"
+        # (or a decomposed accent beside its composed
+        # form) names one capability twice instead of
+        # slipping past the repeat check below as two.
         capabilities = tuple(
-            capability.strip() if isinstance(capability, str) else capability
+            " ".join(unicodedata.normalize("NFC", capability).split())
+            if isinstance(capability, str)
+            else capability
             for capability in self.capabilities
         )
         if not capabilities or any(

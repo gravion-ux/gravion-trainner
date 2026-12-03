@@ -710,6 +710,19 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("accuracy does not match its counts")
     if "promotion_blocked" in report and not isinstance(report["promotion_blocked"], bool):
         raise ValueError("promotion_blocked must be a boolean")
+    if (
+        "promotion_blocked" in report
+        and isinstance(report.get("regressions"), list)
+        and report["promotion_blocked"] != bool(report["regressions"])
+    ):
+        # promotion_blocked states whether the report's
+        # regressions block promotion, so the two must
+        # agree: quoting blocked=False beside a stated
+        # regression (or blocked=True beside none) would
+        # carry a verdict its own regression list denies
+        # into the log, as a stored accuracy
+        # contradicting its counts would.
+        raise ValueError("promotion_blocked does not match its regressions")
     compact: dict[str, Any] = {}
     for key in ("accuracy", "average_score", "case_count", "total", "correct", "promotion_blocked"):
         if key in report:

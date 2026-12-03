@@ -376,6 +376,29 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertEqual(safe["accuracy"], 0.5)
         self.assertEqual(safe["duplicates_removed"], 1)
 
+    def test_compact_report_reconciles_promotion_blocked_with_regressions(self):
+        # promotion_blocked states whether the report's
+        # regressions block promotion: blocked=False
+        # beside a stated regression, or blocked=True
+        # beside none, quotes a verdict its own
+        # regression list denies.
+        for bad in (
+            {"promotion_blocked": False, "regressions": [{"intent": "chat"}]},
+            {"promotion_blocked": True, "regressions": []},
+        ):
+            with self.assertRaisesRegex(
+                ValueError, "promotion_blocked does not match its regressions"
+            ):
+                compact_report(bad)
+        blocked = compact_report(
+            {"promotion_blocked": True, "regressions": [{"intent": "chat"}]}
+        )
+        self.assertTrue(blocked["promotion_blocked"])
+        self.assertEqual(len(blocked["regressions"]), 1)
+        clear = compact_report({"promotion_blocked": False, "regressions": []})
+        self.assertFalse(clear["promotion_blocked"])
+        self.assertNotIn("regressions", clear)
+
     def test_compact_report_accuracy_boundary_decides_on_exact_value(self):
         # An accuracy exactly 0.0002 from its counts
         # (0.2498 against 1 of 4) sits on the tolerance

@@ -42,6 +42,17 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(project.name, "gravion-ai")
         self.assertEqual(project.capabilities, ("chat", "coder"))
         self.assertEqual(project.to_dict()["capabilities"], ["chat", "coder"])
+        # Whitespace runs inside a capability collapse
+        # the way they fold in intent and route names,
+        # so the stored spelling names the capability
+        # itself instead of its spacing.
+        spaced = ProjectSpec(
+            name="gravion-ai",
+            role="core_ai",
+            description="Platform.",
+            capabilities=[" web  search "],
+        )
+        self.assertEqual(spaced.capabilities, ("web search",))
 
     def test_project_specs_reject_blank_or_repeated_capabilities(self):
         from gravion_trainner.projects import ProjectSpec
@@ -50,6 +61,17 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             ProjectSpec("gravion-ai", "core_ai", "Platform.", ("chat", "CHAT"))
         with self.assertRaises(ValueError):
             ProjectSpec("gravion-ai", "core_ai", "Platform.", (" ",))
+        # Capabilities differing only by whitespace runs
+        # or canonical spelling name one capability
+        # twice, as case-variant intent names do.
+        with self.assertRaises(ValueError):
+            ProjectSpec(
+                "gravion-ai", "core_ai", "Platform.", ("web  search", "web search")
+            )
+        with self.assertRaises(ValueError):
+            ProjectSpec(
+                "gravion-ai", "core_ai", "Platform.", ("cafe\u0301", "caf\u00e9")
+            )
 
 
 class GravionTrainnerCliTests(unittest.TestCase):
