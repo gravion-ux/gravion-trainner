@@ -329,6 +329,22 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(len(ranked["top_confusions"]), 3)
 
+    def test_compact_report_validates_weakest_ranking(self):
+        # The weakest ranking is quoted in logs: a
+        # non-string entry or route must fail loudly,
+        # and an empty ranking must not fall through
+        # to a separately stated route.
+        with self.assertRaises(ValueError):
+            compact_report({"weakest_intents": ["chat", 7]})
+        with self.assertRaises(ValueError):
+            compact_report({"weakest_route": 7})
+        empty = compact_report(
+            {"weakest_intents": [], "weakest_route": "chat"}
+        )
+        self.assertNotIn("weakest", empty)
+        routed = compact_report({"weakest_route": "chat"})
+        self.assertEqual(routed["weakest"], "chat")
+
     def test_compact_report_rejects_malformed_scores_and_counts(self):
         # The compact summary is what progress logs quote:
         # a string accuracy, a correct count beyond its

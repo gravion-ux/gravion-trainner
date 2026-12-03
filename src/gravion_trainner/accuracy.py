@@ -714,9 +714,31 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
     for key in ("accuracy", "average_score", "case_count", "total", "correct", "promotion_blocked"):
         if key in report:
             compact[key] = report[key]
-    weakest = report.get("weakest_intents") or report.get("weakest_route")
-    if weakest:
-        compact["weakest"] = weakest[:3] if isinstance(weakest, list) else weakest
+    # The weakest ranking is quoted in progress logs,
+    # so a malformed ranking must fail here instead of
+    # travelling into the log as a plausible result: a
+    # weakest_intents list names intents (non-empty
+    # strings), and a weakest_route names one route.
+    # Key presence decides which form the report
+    # carries: an empty weakest_intents list is an
+    # empty ranking, not a reason to fall through to
+    # a route the report ranked separately.
+    if "weakest_intents" in report:
+        weakest_intents = report["weakest_intents"]
+        if not isinstance(weakest_intents, list) or any(
+            not isinstance(item, str) or not item.strip()
+            for item in weakest_intents
+        ):
+            raise ValueError(
+                "weakest_intents must be a list of non-empty strings"
+            )
+        if weakest_intents:
+            compact["weakest"] = weakest_intents[:3]
+    elif "weakest_route" in report:
+        weakest_route = report["weakest_route"]
+        if not isinstance(weakest_route, str) or not weakest_route.strip():
+            raise ValueError("weakest_route must be a non-empty string")
+        compact["weakest"] = weakest_route
     # Only lists slice into a top three: a mapping or a
     # bare string under these keys is not a ranked list,
     # and slicing it would crash the summary or report

@@ -599,6 +599,26 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(result["catalog_parameters"], 100)
         self.assertEqual(result["models_missing_count"], ["<unnamed>", "<unnamed>"])
 
+    def test_count_catalog_parameters_names_non_string_missing_ids(self):
+        # A non-string id still names one model, so a
+        # missing-count entry carrying one is named by
+        # its repr instead of hiding behind "<unnamed>".
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "a", "parameter_count": 100},
+                            {"id": 7},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["models_missing_count"], ["7"])
+
     def test_preference_pairs_skip_identical_outputs_and_gate_rejects_nan(self):
         # A pair whose rejected and corrected outputs match
         # teaches nothing, and a NaN score must fail loudly

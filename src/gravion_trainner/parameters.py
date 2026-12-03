@@ -641,10 +641,17 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             # A whitespace-only id names no model: report
             # it as "<unnamed>", as the duplicate check
             # below already treats it, instead of listing
-            # blank space as a model name.
-            missing_count.append(
-                name.strip() if isinstance(name, str) and name.strip() else "<unnamed>"
-            )
+            # blank space as a model name. A non-string id
+            # still names one model (the duplicate check
+            # keys it by type and value), so name it by
+            # its repr instead of hiding which entry
+            # lacks a count behind "<unnamed>".
+            if isinstance(name, str) and name.strip():
+                missing_count.append(name.strip())
+            elif name is not None and not isinstance(name, str):
+                missing_count.append(repr(name))
+            else:
+                missing_count.append("<unnamed>")
             continue
         # Duplicate ids were rejected above across every
         # entry; here only the unnamed case remains. Ids
