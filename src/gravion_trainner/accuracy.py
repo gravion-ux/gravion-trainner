@@ -301,7 +301,14 @@ def accuracy_report(
             score_counts[expected] += 1
 
     per_intent: dict[str, dict[str, Any]] = {}
-    for intent in sorted(support):
+    # Order intents on the folded name, as they are
+    # grouped: the first-seen spelling is display
+    # only, so ordering on it would let letter case
+    # move an intent ("Bravo" before "alpha") and
+    # the same folded data would report in a
+    # different order when another spelling is
+    # seen first.
+    for intent in sorted(support, key=_fold_intent_name):
         stats: dict[str, Any] = {
             "support": support[intent],
             "correct": correct_by_intent[intent],
@@ -322,14 +329,26 @@ def accuracy_report(
             key=lambda item: (
                 Fraction(correct_by_intent[item[0]], support[item[0]]),
                 -item[1]["support"],
-                item[0],
+                # Break ties on the folded name, as
+                # intents are grouped: breaking them on
+                # the first-seen spelling would rank
+                # "Bravo" ahead of "alpha" on letter
+                # case alone, and the same folded data
+                # would rank differently when another
+                # spelling is seen first.
+                _fold_intent_name(item[0]),
             ),
         )
     ]
     confusion_pairs = [
         {"expected": expected, "predicted": predicted, "count": count}
         for (expected, predicted), count in sorted(
-            confusion.items(), key=lambda item: (-item[1], item[0][0], item[0][1])
+            confusion.items(),
+            key=lambda item: (
+                -item[1],
+                _fold_intent_name(item[0][0]),
+                _fold_intent_name(item[0][1]),
+            ),
         )
     ]
 
@@ -890,7 +909,14 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     folded_name
                     for folded_name, _ in sorted(
                         per_intent_ranking.items(),
-                        key=lambda item: (item[1][1], -item[1][2], item[1][0]),
+                        # Break ties on the folded name,
+                        # as accuracy_report ranks: the
+                        # stored spelling is display only,
+                        # so a tie broken on it would
+                        # reject the ranking accuracy_report
+                        # itself produced when letter case
+                        # orders the spellings the other way.
+                        key=lambda item: (item[1][1], -item[1][2], item[0]),
                     )
                 ]
                 if folded != expected_order:
@@ -935,7 +961,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 folded_counts[_fold_intent_name(route_name)] = route_count
             if "total" in report and sum(folded_counts.values()) != report["total"]:
                 raise ValueError("by_route counts do not match its total")
-            expected_route = min(by_route.items(), key=lambda item: (-item[1], item[0]))[0]
+            # Rank tied counts on the folded route
+            # name, as the mistake summary ranks: the
+            # stored spelling is display only, so a
+            # tie broken on it would name a different
+            # weakest route when letter case orders
+            # the spellings the other way.
+            expected_route = min(
+                by_route.items(),
+                key=lambda item: (-item[1], _fold_intent_name(item[0])),
+            )[0]
             if _fold_intent_name(weakest_route) != _fold_intent_name(expected_route):
                 raise ValueError("weakest_route does not match its by_route counts")
         compact["weakest"] = weakest_route

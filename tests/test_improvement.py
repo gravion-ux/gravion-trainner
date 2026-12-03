@@ -1825,6 +1825,36 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(summary["route_accuracy"], {"Chat": 0.5, "support": 0.9})
         self.assertEqual(summary["weakest_accuracy_route"], "Chat")
 
+    def test_summary_breaks_route_ties_on_folded_name(self):
+        # Routes group on the folded name, so tied
+        # counts and tied accuracies break on the
+        # folded name too: breaking them on the
+        # first-seen spelling would name "Bravo"
+        # weakest ahead of "alpha" on letter case
+        # alone, and the same folded data would name
+        # a different weakest route when another
+        # spelling is seen first.
+        mistakes = [
+            {
+                "prompt": "explain gravity simply",
+                "rejected": "echo fallback",
+                "corrected": "gravity pulls masses together",
+                "route": "Bravo",
+                "score_after": 0.5,
+            },
+            {
+                "prompt": "describe ocean tides",
+                "rejected": "echo fallback",
+                "corrected": "the moon pulls ocean water",
+                "route": "alpha",
+                "score_after": 0.5,
+            },
+        ]
+        summary = summarize_mistakes(mistakes)
+        self.assertEqual(list(summary["by_route"]), ["alpha", "Bravo"])
+        self.assertEqual(summary["weakest_route"], "alpha")
+        self.assertEqual(summary["weakest_accuracy_route"], "alpha")
+
     def test_route_names_fold_whitespace_runs_everywhere(self):
         # Whitespace runs carry no meaning in a route
         # name, as in intent names: "web  search" and

@@ -530,6 +530,30 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(within_slack["weakest"], ["chat", "coder"])
 
+    def test_weakest_ranking_breaks_ties_on_folded_name(self):
+        # Intents group on the folded name, so a tie in
+        # raw accuracy and support breaks on the folded
+        # name too: breaking it on the first-seen
+        # spelling would rank "Bravo" ahead of "alpha"
+        # on letter case alone, and the same folded
+        # data would rank differently when another
+        # spelling is seen first. The compact check
+        # must accept the ranking accuracy_report
+        # itself produced.
+        records = [
+            {"expected_intent": "Bravo", "correct": True},
+            {"expected_intent": "Bravo", "correct": False},
+            {"expected_intent": "alpha", "correct": True},
+            {"expected_intent": "alpha", "correct": False},
+        ]
+        report = accuracy_report(records)
+        self.assertEqual(report["weakest_intents"], ["alpha", "Bravo"])
+        self.assertEqual(list(report["per_intent"]), ["alpha", "Bravo"])
+        compact = compact_report(report)
+        self.assertEqual(compact["weakest"], ["alpha", "Bravo"])
+        with self.assertRaisesRegex(ValueError, "per_intent ranking"):
+            compact_report({**report, "weakest_intents": ["Bravo", "alpha"]})
+
     def test_compact_report_reconciles_per_intent_counts_with_totals(self):
         # The per_intent breakdown describes the same
         # records as the quoted totals: counts covering

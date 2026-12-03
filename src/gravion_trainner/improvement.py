@@ -521,7 +521,16 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         return route_display.setdefault(_fold_route_name(name), name)
 
     by_route = Counter(display_route(mistake) for mistake in mistakes)
-    weakest_route, weakest_count = sorted(by_route.items(), key=lambda item: (-item[1], item[0]))[0]
+    # Break count ties on the folded route name, as
+    # routes are grouped: the first-seen spelling is
+    # display only, so breaking a tie on it would
+    # name "Bravo" weakest ahead of "alpha" on letter
+    # case alone, and the same folded data would name
+    # a different weakest route when another spelling
+    # is seen first.
+    weakest_route, weakest_count = sorted(
+        by_route.items(), key=lambda item: (-item[1], _fold_route_name(item[0]))
+    )[0]
 
     def exact_score(value: Any) -> Fraction | None:
         # Scores are accuracies: only a finite number in
@@ -577,7 +586,9 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
             route_scores.setdefault(display_route(mistake), []).append(score)
     raw_route_accuracy = {
         route: sum(scores, Fraction(0)) / len(scores)
-        for route, scores in sorted(route_scores.items())
+        for route, scores in sorted(
+            route_scores.items(), key=lambda item: _fold_route_name(item[0])
+        )
     }
     route_accuracy = {
         route: round(float(accuracy), 4)
@@ -590,7 +601,10 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     # still rank first, as with weakest intents in
     # accuracy_report.
     weakest_accuracy_route = (
-        sorted(raw_route_accuracy.items(), key=lambda item: (item[1], item[0]))[0][0]
+        sorted(
+            raw_route_accuracy.items(),
+            key=lambda item: (item[1], _fold_route_name(item[0])),
+        )[0][0]
         if raw_route_accuracy
         else None
     )
@@ -598,7 +612,13 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         "total": len(mistakes),
         "unique_total": dedup["kept"],
         "duplicates_removed": dedup["removed"],
-        "by_route": dict(sorted(by_route.items())),
+        # Order routes on the folded name, as they
+        # are grouped: the first-seen spelling is
+        # display only, so ordering on it would let
+        # letter case move a route in the summary.
+        "by_route": dict(
+            sorted(by_route.items(), key=lambda item: _fold_route_name(item[0]))
+        ),
         "route_accuracy": route_accuracy,
         "weakest_route": weakest_route,
         "weakest_accuracy_route": weakest_accuracy_route,
