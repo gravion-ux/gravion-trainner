@@ -768,6 +768,17 @@ def experiment_gate(
     # minimum (0.3 - 0.1 is 0.1999... in binary
     # floating point, under an exact 0.2 minimum).
     def exact(value: int | float | Decimal | Fraction) -> Fraction:
+        if isinstance(value, float):
+            # A float score states a decimal accuracy
+            # (a JSON number or a rounded report value),
+            # so its exact value is the decimal it
+            # spells, as in the accuracy gates: the
+            # binary expansion of 0.3 minus that of 0.1
+            # sits under an exact 0.2 minimum gain, and
+            # deciding on it would reject a float gain
+            # the gate accepts from Decimal or Fraction
+            # scores stating the same numbers.
+            return Fraction(Decimal(str(value)))
         if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
             # Fraction(Decimal) materializes
             # 10**exponent: an exponent this far out

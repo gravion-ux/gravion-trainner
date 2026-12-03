@@ -111,6 +111,7 @@ def count_parameters_in_json_file(path: str | Path) -> int:
 
 
 _NUMERIC_NPY_KINDS = frozenset("fiuc")
+_NON_NUMERIC_NPY_KINDS = frozenset("bmMOSUV")
 _NUMERIC_NPY_SIZES = {
     "f": frozenset({2, 4, 8, 16}),
     "i": frozenset({1, 2, 4, 8}),
@@ -198,7 +199,16 @@ def _count_npy_array(data: bytes, name: str) -> int:
         body = body[1:] if body[:1] in ("<", ">", "|", "=") else body
     kind = body[:1]
     if kind not in _NUMERIC_NPY_KINDS:
-        return 0
+        if kind in _NON_NUMERIC_NPY_KINDS:
+            return 0
+        # A kind letter outside the stored array kinds
+        # (boolean, datetime, object, text and void
+        # arrays return zero above) names no stored
+        # array, as an invalid element size does:
+        # counting it as zero would silently drop its
+        # claimed elements from a verified total
+        # instead of failing the corrupt header.
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     size_text = body[1:]
     if not (size_text.isascii() and size_text.isdigit()) or int(size_text) <= 0:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")

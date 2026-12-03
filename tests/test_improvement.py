@@ -182,6 +182,28 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid .npy header"):
                     count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_unknown_descr_kinds(self):
+        # A descr kind outside the stored array kinds
+        # names no stored array, as an invalid element
+        # size does: counting it as zero would silently
+        # drop its claimed elements from the verified
+        # total, while known non-numeric kinds such as
+        # boolean arrays still contribute zero.
+        for descr in ("<z9", "<F4"):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                    archive.writestr("bad.npy", _npy_bytes(descr, (100,)))
+                with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                archive.writestr("flags.npy", _npy_bytes("|b1", (5,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_non_ascii_descr_digits(self):
         # Only ASCII digits form a descr size: a
         # superscript digit in the size or subarray
@@ -708,6 +730,29 @@ class ParameterTests(unittest.TestCase):
             experiment_gate(
                 Decimal("0.1"), Decimal("0.2999"), True, min_gain=Decimal("0.2")
             )["accepted"]
+        )
+
+    def test_experiment_gate_decides_float_gain_exactly(self):
+        # A float gain exactly at the minimum meets
+        # it: float scores state decimal accuracies,
+        # so 0.3 - 0.1 is the stated 0.2 gain, not the
+        # binary expansion sitting just under it.
+        # Deciding on the binary values rejected these
+        # gains while reporting their exact deltas,
+        # and a gain just under the minimum still
+        # rejects.
+        for baseline, candidate, minimum in (
+            (0.1, 0.3, 0.2),
+            (0.2, 0.7, 0.5),
+            (0.9, 1.0, 0.1),
+        ):
+            result = experiment_gate(
+                baseline, candidate, True, min_gain=minimum
+            )
+            self.assertTrue(result["accepted"])
+            self.assertEqual(result["delta"], minimum)
+        self.assertFalse(
+            experiment_gate(0.1, 0.2999, True, min_gain=0.2)["accepted"]
         )
 
     def test_experiment_gate_rejects_huge_scores_without_crashing(self):
