@@ -358,7 +358,16 @@ def accuracy_report(
     # one candidate intent.
     folded_support = {_fold_intent_name(name): name for name in support}
     regressions = []
-    for intent, baseline_accuracy in sorted(baseline_map.items()):
+    # Order regressions on the folded intent name, as
+    # per_intent is ordered: the baseline spelling is
+    # display only, so ordering on it would list
+    # "Bravo" before "alpha" on letter case alone and
+    # the same folded data would report its
+    # regressions in a different order when another
+    # spelling is stated first.
+    for intent, baseline_accuracy in sorted(
+        baseline_map.items(), key=lambda item: _fold_intent_name(item[0])
+    ):
         # Match the baseline intent against the
         # candidate intents on the folded name: a
         # "Chat" baseline against "chat" records is
@@ -629,7 +638,15 @@ def promotion_gate(
     # because duplicated folded names were rejected
     # while reading each report.
     folded_candidate = {_fold_intent_name(name): name for name in candidate_map}
-    for intent, baseline_value in sorted(_per_intent_map(baseline_report).items()):
+    # Order computed regressions on the folded intent
+    # name, as accuracy_report orders its regressions:
+    # the baseline spelling is display only, so
+    # ordering on it would let letter case move a
+    # regression in the gate report.
+    for intent, baseline_value in sorted(
+        _per_intent_map(baseline_report).items(),
+        key=lambda item: _fold_intent_name(item[0]),
+    ):
         candidate_name = intent if intent in candidate_map else folded_candidate.get(_fold_intent_name(intent))
         candidate_value = candidate_map[candidate_name] if candidate_name is not None else Fraction(0)
         # Decide on the exact drop, report the rounded

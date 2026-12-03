@@ -449,6 +449,16 @@ def check_mistake_regressions(
     # whenever it scores the key terms.
     rejected_by_prompt: dict[str, set[str]] = {}
     for mistake in mistakes:
+        # A record whose rejected and corrected outputs
+        # fold alike carries no preference signal and
+        # builds no regression case, so its rejected text
+        # is its corrected text: forbidding it would fail
+        # a responder for returning the very output that
+        # record states as correct.
+        if _normalized_output(mistake["rejected"]) == _normalized_output(
+            mistake["corrected"]
+        ):
+            continue
         rejected_by_prompt.setdefault(_normalized_output(mistake["prompt"]), set()).add(
             _normalized_output(mistake["rejected"])
         )

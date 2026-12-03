@@ -2506,6 +2506,33 @@ class RejectedOutputRespacingTests(unittest.TestCase):
         )
         self.assertEqual(fixed["passed"], fixed["total"])
 
+    def test_no_signal_record_does_not_forbid_its_corrected_text(self):
+        # A record whose rejected and corrected outputs
+        # fold alike carries no preference signal and
+        # builds no regression case: its rejected text
+        # is its corrected text, so a responder returning
+        # that text for the prompt has not repeated a
+        # rejected output and must not fail for it when
+        # it covers the usable record's key terms.
+        mistakes = [
+            {
+                "prompt": "reset password help",
+                "rejected": "open settings security password reset",
+                "corrected": "open settings security password reset",
+                "route": "chat",
+            },
+            {
+                "prompt": "reset password help",
+                "rejected": "call support desk now please",
+                "corrected": "open settings security password reset link expires soon today",
+                "route": "chat",
+            },
+        ]
+        result = check_mistake_regressions(
+            mistakes, lambda prompt: "open settings security password reset"
+        )
+        self.assertEqual(result["passed"], result["total"])
+
     def test_regression_check_survives_a_failing_responder(self):
         # One responder raising on a prompt fails that
         # case and is named as a failure; the check still

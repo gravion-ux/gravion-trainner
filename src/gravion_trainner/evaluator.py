@@ -196,18 +196,6 @@ def _case_tokens(case: EvalCase) -> set[str]:
     return tokens
 
 
-def _similarity(left: EvalCase, right: EvalCase) -> Fraction:
-    left_tokens = _case_tokens(left)
-    right_tokens = _case_tokens(right)
-    if not left_tokens or not right_tokens:
-        return Fraction(0)
-    # Keep the exact fraction: the near-duplicate
-    # decision compares it against the threshold, and
-    # a float quotient can read a similarity just
-    # under an exact threshold as meeting it.
-    return Fraction(len(left_tokens & right_tokens), len(left_tokens | right_tokens))
-
-
 def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[list[EvalCase], dict[str, Any]]:
     """Remove exact and near-duplicate cases so accuracy stays honest."""
     # A Decimal or Fraction threshold is a stored

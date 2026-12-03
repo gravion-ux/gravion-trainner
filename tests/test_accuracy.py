@@ -97,6 +97,32 @@ class AccuracyReportTests(unittest.TestCase):
         gate = promotion_gate(baseline, candidate, True)
         self.assertFalse(gate["accepted"])
 
+    def test_regressions_order_on_folded_intent_names(self):
+        # Regressions order on the folded intent name, as
+        # per_intent does: ordering on the stated spelling
+        # would list "Bravo" before "alpha" on letter case
+        # alone, in both the accuracy report and the gate.
+        records = [
+            {"expected_intent": "alpha", "predicted_intent": "x"},
+            {"expected_intent": "Bravo", "predicted_intent": "x"},
+        ]
+        report = accuracy_report(records, baseline={"alpha": 1.0, "Bravo": 1.0})
+        self.assertEqual(
+            [entry["intent"] for entry in report["regressions"]],
+            ["alpha", "Bravo"],
+        )
+        baseline = accuracy_report(
+            [
+                {"expected_intent": "alpha", "predicted_intent": "alpha"},
+                {"expected_intent": "Bravo", "predicted_intent": "Bravo"},
+            ]
+        )
+        gate = promotion_gate(baseline, report, True)
+        self.assertEqual(
+            [entry["intent"] for entry in gate["regressions"]],
+            ["alpha", "Bravo"],
+        )
+
     def test_malformed_baseline_entries_fail_loudly(self):
         # A baseline entry that is not a usable accuracy must
         # not vanish silently: dropping the intent would hide
