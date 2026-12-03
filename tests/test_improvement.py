@@ -317,6 +317,53 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("records.npy", structured)
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_malformed_structured_descrs(self):
+        # A structured entry contributes zero parameters,
+        # but a malformed field list names no stored
+        # array: returning zero for it would wave a
+        # corrupt header through a verified count, as an
+        # invalid plain descr or shape would fail.
+        def structured_bytes(descr_repr):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (3,), }}"
+            ).encode("latin1")
+            padding = 64 - ((10 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
+
+        for descr_repr in (
+            "[123]",
+            "[('x',)]",
+            "[('x', '<f3')]",
+            "[('x', '<z9')]",
+            "[('x', 5)]",
+            "[('x', '<f4', (-1,))]",
+            "[('x', [('a', '<f3')])]",
+            "[('x', '<Uabc')]",
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr("records.npy", structured_bytes(descr_repr))
+                with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                    count_parameters_in_npz_file(weights)
+        # Titled fields, padding, subarray fields, nested
+        # records, datetime fields and an empty field list
+        # are stored structured arrays: they still
+        # contribute zero beside the numeric array.
+        for descr_repr in (
+            "[(('title', 'x'), '<f4'), ('', '|V3'), ('y', '(2,)<i4'), "
+            "('z', [('a', '<f4')]), ('t', '<M8[ns]')]",
+            "[]",
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr("records.npy", structured_bytes(descr_repr))
+                self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_invalid_shape_for_non_numeric_arrays(self):
         # A boolean or structured entry contributes zero
         # parameters, but a negative or non-integer shape
@@ -1845,6 +1892,35 @@ class DialogueTests(unittest.TestCase):
         )
         self.assertEqual(report["disagreements"], ["tls"])
         self.assertEqual(report["results"][0]["spread"], 1.0)
+
+    def test_dialogue_cross_check_dedupes_duplicate_cases(self):
+        # Exact and near-duplicate cases measure one
+        # prompt twice: counting both would weight its
+        # consensus twice, as duplicate cases would
+        # distort accuracy in evaluate.
+        base_prompt = (
+            "explain how tls encryption authentication protects "
+            "network traffic privacy security"
+        )
+        cases = [
+            EvalCase("c1", base_prompt, ["encryption"], "security"),
+            EvalCase("c2", base_prompt, ["encryption"], "security"),
+            EvalCase("c3", base_prompt + " today", ["encryption"], "security"),
+            EvalCase("c4", "Name a primary color.", ["red"], "art"),
+        ]
+        report = dialogue_cross_check(
+            cases,
+            {
+                "model-a": lambda prompt: "encryption red",
+                "model-b": lambda prompt: "encryption red",
+            },
+        )
+        self.assertEqual(report["case_count"], 2)
+        self.assertEqual(report["dedup"]["removed"], 2)
+        self.assertEqual(
+            [result["id"] for result in report["results"]], ["c1", "c4"]
+        )
+        self.assertEqual(report["average_consensus_score"], 1.0)
 
     def test_dialogue_cross_check_survives_a_failing_responder(self):
         # One responder raising on a prompt scores zero for

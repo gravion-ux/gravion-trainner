@@ -127,6 +127,129 @@ _NUMERIC_NPY_SIZES = {
 }
 
 
+def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
+    """Parse one plain .npy descr into kind, item size and subarray size."""
+    body = descr[1:] if descr[:1] in ("<", ">", "|", "=") else descr
+    # A subarray dtype ("(3,)<f4") stores several numeric
+    # elements per array element: the subarray size
+    # multiplies the stored count instead of reading as
+    # a non-numeric kind.
+    subarray = 1
+    if body.startswith("("):
+        close = body.find(")")
+        if close < 0:
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+        dims = [part.strip() for part in body[1:close].split(",") if part.strip()]
+        # Only ASCII digits form a descr size: other
+        # digit characters are not a stored array's
+        # descr, so they must not read as one, as with
+        # a header lifetime's digits.
+        if not dims or any(
+            not (dim.isascii() and dim.isdigit()) or int(dim) <= 0 for dim in dims
+        ):
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+        for dim in dims:
+            subarray *= int(dim)
+        body = body[close + 1 :]
+        body = body[1:] if body[:1] in ("<", ">", "|", "=") else body
+    kind = body[:1]
+    if kind not in _NUMERIC_NPY_KINDS and kind not in _NON_NUMERIC_NPY_KINDS:
+        # A kind letter outside the stored array kinds
+        # names no stored array, as an invalid element
+        # size does: counting it as zero would silently
+        # drop its claimed elements from a verified
+        # total instead of failing the corrupt header.
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    size_text = body[1:]
+    if kind in _NUMERIC_NPY_KINDS:
+        if not (size_text.isascii() and size_text.isdigit()) or int(size_text) <= 0:
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+        itemsize = int(size_text)
+        # Each numeric kind stores only its real element
+        # sizes: a descr such as "<f3" or "<c4" names no
+        # stored array, so counting its shape at the stated
+        # size would report parameters no file holds.
+        if itemsize not in _NUMERIC_NPY_SIZES[kind]:
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+        return kind, itemsize, subarray
+    # Non-numeric kinds contribute no parameters, but
+    # their sizes still name the stored array: a descr
+    # such as "<Uabc" or "|b7" is a corrupt header, not
+    # a text or boolean array to wave through as zero.
+    if kind == "O":
+        if size_text:
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    elif kind in ("M", "m"):
+        size_digits, bracket, unit = size_text.partition("[")
+        if (
+            not (size_digits.isascii() and size_digits.isdigit())
+            or int(size_digits) != 8
+            or (bracket and (not unit.endswith("]") or not unit[:-1]))
+        ):
+            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    elif not (size_text.isascii() and size_text.isdigit()) or (
+        kind == "b" and int(size_text) != 1
+    ):
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    return kind, None, subarray
+
+
+def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
+    """Validate a structured .npy descr list without counting its fields."""
+    # A structured entry contributes zero parameters,
+    # but its descr still names the stored array: a
+    # malformed field list is a corrupt header, not a
+    # record array to wave through as zero, as with a
+    # non-numeric entry's invalid shape. Fields are
+    # (name, format) or (name, format, shape); a titled
+    # field carries its name as a (title, name) pair,
+    # and a nested structured format is itself a list.
+    pending = [descr]
+    while pending:
+        for field in pending.pop():
+            if not isinstance(field, (list, tuple)) or len(field) not in (2, 3):
+                raise ValueError(
+                    f"Weights archive entry has an invalid .npy header: {name}"
+                )
+            field_name, field_format = field[0], field[1]
+            if isinstance(field_name, (list, tuple)):
+                if len(field_name) != 2 or any(
+                    not isinstance(part, str) for part in field_name
+                ):
+                    raise ValueError(
+                        f"Weights archive entry has an invalid .npy header: {name}"
+                    )
+            elif not isinstance(field_name, str):
+                raise ValueError(
+                    f"Weights archive entry has an invalid .npy header: {name}"
+                )
+            if isinstance(field_format, list):
+                pending.append(field_format)
+            elif isinstance(field_format, str):
+                _parse_npy_descr(field_format, name)
+            else:
+                raise ValueError(
+                    f"Weights archive entry has an invalid .npy header: {name}"
+                )
+            if len(field) == 3:
+                field_shape = field[2]
+                if isinstance(field_shape, (list, tuple)):
+                    invalid_shape = any(
+                        isinstance(dim, bool) or not isinstance(dim, int) or dim < 0
+                        for dim in field_shape
+                    )
+                else:
+                    invalid_shape = (
+                        isinstance(field_shape, bool)
+                        or not isinstance(field_shape, int)
+                        or field_shape < 0
+                    )
+                if invalid_shape:
+                    raise ValueError(
+                        f"Weights archive entry has an invalid .npy header: {name}"
+                    )
+
+
 def _count_npy_array(data: bytes, name: str) -> int:
     """Count elements in one .npy payload using only its header."""
     if len(data) < 10 or data[:6] != b"\x93NUMPY":
@@ -204,59 +327,22 @@ def _count_npy_array(data: bytes, name: str) -> int:
         if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
             raise ValueError(f"Weights archive entry has an invalid shape: {name}")
     # A structured dtype carries a list descr: its fields are
-    # records, not plain numeric parameters, so it contributes
-    # zero instead of failing the whole archive count.
+    # records, not plain numeric parameters, so a valid
+    # structured descr contributes zero instead of failing
+    # the whole archive count. A malformed field list
+    # names no stored array, so it is judged before the
+    # entry contributes zero, as its shape is above.
     if isinstance(descr, list):
+        _validate_structured_npy_descr(descr, name)
         return 0
     if not isinstance(descr, str):
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
-    # Structured dtypes carry a list descr; only plain numeric arrays
-    # count as parameters, and boolean arrays are excluded.
-    body = descr[1:] if descr[:1] in ("<", ">", "|", "=") else descr
-    # A subarray dtype ("(3,)<f4") stores several numeric
-    # elements per array element: the subarray size
-    # multiplies the stored count instead of reading as
-    # a non-numeric kind.
-    subarray = 1
-    if body.startswith("("):
-        close = body.find(")")
-        if close < 0:
-            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
-        dims = [part.strip() for part in body[1:close].split(",") if part.strip()]
-        # Only ASCII digits form a descr size: other
-        # digit characters are not a stored array's
-        # descr, so they must not read as one, as with
-        # a header lifetime's digits.
-        if not dims or any(
-            not (dim.isascii() and dim.isdigit()) or int(dim) <= 0 for dim in dims
-        ):
-            raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
-        for dim in dims:
-            subarray *= int(dim)
-        body = body[close + 1 :]
-        body = body[1:] if body[:1] in ("<", ">", "|", "=") else body
-    kind = body[:1]
-    if kind not in _NUMERIC_NPY_KINDS:
-        if kind in _NON_NUMERIC_NPY_KINDS:
-            return 0
-        # A kind letter outside the stored array kinds
-        # (boolean, datetime, object, text and void
-        # arrays return zero above) names no stored
-        # array, as an invalid element size does:
-        # counting it as zero would silently drop its
-        # claimed elements from a verified total
-        # instead of failing the corrupt header.
-        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
-    size_text = body[1:]
-    if not (size_text.isascii() and size_text.isdigit()) or int(size_text) <= 0:
-        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
-    itemsize = int(size_text)
-    # Each numeric kind stores only its real element
-    # sizes: a descr such as "<f3" or "<c4" names no
-    # stored array, so counting its shape at the stated
-    # size would report parameters no file holds.
-    if itemsize not in _NUMERIC_NPY_SIZES[kind]:
-        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    # Only plain numeric arrays count as parameters;
+    # boolean, datetime, object, text and void arrays
+    # contribute zero once their descr is verified.
+    kind, itemsize, subarray = _parse_npy_descr(descr, name)
+    if itemsize is None:
+        return 0
     count = subarray
     for dim in shape:
         count *= dim

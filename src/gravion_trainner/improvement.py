@@ -11,7 +11,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable
 
-from .evaluator import EvalCase, score_output
+from .evaluator import EvalCase, dedupe_cases, score_output
 
 MAX_MISTAKE_BYTES = 5 * 1024 * 1024
 MAX_MISTAKES = 10_000
@@ -980,11 +980,18 @@ def dialogue_cross_check(
         # disagree and a clean report would claim an
         # agreement nobody measured.
         raise ValueError("At least two responders are required")
+    # Exact and near-duplicate cases measure one prompt
+    # twice: counting both would weight its consensus
+    # twice and could list one disagreement under two
+    # ids, as duplicate cases would distort accuracy in
+    # evaluate. The duplicate-id rejection above still
+    # applies first, so one id never names two cases.
+    unique_cases, dedup = dedupe_cases(cases)
 
     results = []
     disagreements = []
     consensus_total = Fraction(0)
-    for case in cases:
+    for case in unique_cases:
         scores: dict[str, float] = {}
         raw_scores: dict[str, Fraction] = {}
         outputs: dict[str, str] = {}
@@ -1041,9 +1048,10 @@ def dialogue_cross_check(
             disagreements.append(case.case_id)
 
     return {
-        "case_count": len(cases),
+        "case_count": len(unique_cases),
         "responders": sorted(responders),
-        "average_consensus_score": round(float(consensus_total / len(cases)), 4),
+        "average_consensus_score": round(float(consensus_total / len(unique_cases)), 4),
+        "dedup": dedup,
         "disagreements": disagreements,
         "results": results,
         "notice": "Disagreements are review candidates, not proof of which responder is right.",
