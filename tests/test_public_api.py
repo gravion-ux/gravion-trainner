@@ -29,7 +29,38 @@ class GravionTrainnerPublicApiTests(unittest.TestCase):
         self.assertIs(gravion_trainner.EvalCase, EvalCase)
 
 
+class GravionTrainnerProjectSpecTests(unittest.TestCase):
+    def test_project_specs_normalize_text_and_capabilities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        project = ProjectSpec(
+            name=" gravion-ai ",
+            role=" core_ai ",
+            description=" Modular platform. ",
+            capabilities=[" chat ", "coder"],
+        )
+        self.assertEqual(project.name, "gravion-ai")
+        self.assertEqual(project.capabilities, ("chat", "coder"))
+        self.assertEqual(project.to_dict()["capabilities"], ["chat", "coder"])
+
+    def test_project_specs_reject_blank_or_repeated_capabilities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("chat", "CHAT"))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", (" ",))
+
+
 class GravionTrainnerCliTests(unittest.TestCase):
+    def test_json_reports_reject_non_finite_numbers(self):
+        from gravion_trainner.cli import _write_json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                _write_json(str(Path(tmp) / "report.json"), {"score": float("nan")})
+
     def test_the_command_can_be_called_with_an_argument_list(self):
         from gravion_trainner.cli import main
         import inspect

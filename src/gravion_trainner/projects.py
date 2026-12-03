@@ -10,6 +10,31 @@ class ProjectSpec:
     description: str
     capabilities: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        for field_name in ("name", "role", "description"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Project {field_name} must be a non-empty string")
+            object.__setattr__(self, field_name, value.strip())
+
+        if isinstance(self.capabilities, (str, bytes)) or not isinstance(
+            self.capabilities, (tuple, list)
+        ):
+            raise ValueError("Project capabilities must be a tuple of strings")
+        capabilities = tuple(
+            capability.strip() if isinstance(capability, str) else capability
+            for capability in self.capabilities
+        )
+        if not capabilities or any(
+            not isinstance(capability, str) or not capability
+            for capability in capabilities
+        ):
+            raise ValueError("Project capabilities must be non-empty strings")
+        folded = [capability.casefold() for capability in capabilities]
+        if len(set(folded)) != len(folded):
+            raise ValueError("Project capabilities must not repeat")
+        object.__setattr__(self, "capabilities", capabilities)
+
     def to_dict(self) -> dict[str, object]:
         return {
             "name": self.name,
