@@ -826,6 +826,42 @@ class ParameterTests(unittest.TestCase):
         )
         self.assertEqual(methods[0]["method"], "seed_expansion")
 
+    def test_near_duplicate_decisions_use_exact_thresholds(self):
+        # A threshold just above 1/3 shares the float
+        # nearest 1/3, so deciding on floats would
+        # drop a pair whose exact similarity is 1/3:
+        # the exact threshold is above it, and the
+        # pair is not a near-duplicate.
+        from fractions import Fraction
+
+        from gravion_trainner.evaluator import dedupe_cases
+
+        threshold = Fraction(33333333333333334, 10**17)
+        cases = [
+            EvalCase(case_id="c1", prompt="alpha", expected_contains=["beta"]),
+            EvalCase(case_id="c2", prompt="alpha", expected_contains=["gamma"]),
+        ]
+        kept, report = dedupe_cases(cases, near_threshold=threshold)
+        self.assertEqual(report["kept"], 2)
+        self.assertEqual(len(kept), 2)
+        mistakes = [
+            {"prompt": "alpha beta", "rejected": "wrong one", "corrected": "gamma"},
+            {"prompt": "alpha beta", "rejected": "wrong two", "corrected": "delta"},
+        ]
+        kept_mistakes, mistake_report = dedupe_mistakes(
+            mistakes, near_threshold=threshold
+        )
+        self.assertEqual(mistake_report["kept"], 2)
+        self.assertEqual(len(kept_mistakes), 2)
+        # At exactly 1/3 the same pairs do meet the
+        # threshold and dedupe as near-duplicates.
+        _, report = dedupe_cases(cases, near_threshold=Fraction(1, 3))
+        self.assertEqual(report["kept"], 1)
+        _, mistake_report = dedupe_mistakes(
+            mistakes, near_threshold=Fraction(1, 3)
+        )
+        self.assertEqual(mistake_report["kept"], 1)
+
     def test_dedupe_mistakes_rejects_malformed_direct_caller_records(self):
         # A direct caller bypasses the mistake loader:
         # a record missing its corrected text used to

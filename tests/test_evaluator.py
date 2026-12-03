@@ -171,6 +171,17 @@ class TrainnerValidationTests(unittest.TestCase):
             OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=Decimal("NaN"))
         with self.assertRaisesRegex(ValueError, "timeout"):
             OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=Fraction(1, 2))
+    def test_timeout_accepts_float_and_rejects_non_finite_float(self):
+        # A float timeout is judged on its stored
+        # value like a Decimal or Fraction one: a
+        # finite float is kept as the transport
+        # timeout, and a NaN or infinite float fails
+        # as the range verdict instead of crashing.
+        client = OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=2.5)
+        self.assertEqual(client.timeout, 2.5)
+        for bad_timeout in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaisesRegex(ValueError, "timeout"):
+                OpenAICompatibleClient(base_url="https://api.example.com/v1", model="test", timeout=bad_timeout)
     def test_rejects_query_string_and_fragment(self):
         with self.assertRaisesRegex(ValueError, "query string or fragment"):
             OpenAICompatibleClient(base_url="https://api.example.com/v1?token=x", model="test")

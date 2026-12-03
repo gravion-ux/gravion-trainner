@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import math
 import os
 import re
 import unicodedata
@@ -150,7 +151,29 @@ def case_fingerprint(case: EvalCase) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def _similarity(left: EvalCase, right: EvalCase) -> float:
+def _exact_threshold(value: int | float | Decimal | Fraction) -> Fraction:
+    # Decide near-duplicate verdicts on the exact
+    # stored threshold, as the gates decide on exact
+    # scores: converting to float first can move a
+    # threshold across a similarity it exactly misses
+    # (a Fraction just above 1/3 and the float nearest
+    # 1/3 share one float, yet the fraction is above
+    # a 1/3 similarity).
+    if isinstance(value, float):
+        # A float threshold states a decimal quantity,
+        # so its exact value is the decimal it spells,
+        # as in the accuracy gates.
+        return Fraction(Decimal(str(value)))
+    if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
+        # Fraction(Decimal) materializes 10**exponent:
+        # an exponent this far out names a value below
+        # float resolution, so its float conversion
+        # already decides it, as in the experiment gate.
+        return Fraction(float(value))
+    return Fraction(value)
+
+
+def _similarity(left: EvalCase, right: EvalCase) -> Fraction:
     # Tokenize expected phrases into words as well, so a multi-word
     # expectation contributes its terms instead of one unmatched
     # whole-phrase token.
@@ -161,8 +184,12 @@ def _similarity(left: EvalCase, right: EvalCase) -> float:
         *(_tokens(item) for item in right.expected_contains)
     ) if right.expected_contains else _tokens(right.prompt)
     if not left_tokens or not right_tokens:
-        return 0.0
-    return len(left_tokens & right_tokens) / len(left_tokens | right_tokens)
+        return Fraction(0)
+    # Keep the exact fraction: the near-duplicate
+    # decision compares it against the threshold, and
+    # a float quotient can read a similarity just
+    # under an exact threshold as meeting it.
+    return Fraction(len(left_tokens & right_tokens), len(left_tokens | right_tokens))
 
 
 def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[list[EvalCase], dict[str, Any]]:
@@ -229,7 +256,7 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             duplicates.append({"id": case.case_id, "duplicate_of": fingerprints[fingerprint], "kind": "exact"})
             continue
         near_of = None
-        near_score = 0.0
+        near_score = Fraction(0)
         for existing in kept:
             # Same intent folding as the fingerprint: a
             # whitespace variant of one intent must not let
@@ -237,12 +264,12 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             if " ".join(unicodedata.normalize("NFC", existing.intent).split()).casefold() != " ".join(unicodedata.normalize("NFC", case.intent).split()).casefold():
                 continue
             score = _similarity(existing, case)
-            if score >= float(near_threshold) and score > near_score:
+            if score >= _exact_threshold(near_threshold) and score > near_score:
                 near_of = existing.case_id
                 near_score = score
         if near_of is not None:
             duplicates.append(
-                {"id": case.case_id, "duplicate_of": near_of, "kind": "near", "similarity": round(near_score, 4)}
+                {"id": case.case_id, "duplicate_of": near_of, "kind": "near", "similarity": round(float(near_score), 4)}
             )
             continue
         fingerprints[fingerprint] = case.case_id

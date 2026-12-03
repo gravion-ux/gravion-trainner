@@ -209,6 +209,25 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def _exact_threshold(value: int | float | Decimal | Fraction) -> Fraction:
+    # Decide near-duplicate verdicts on the exact
+    # stored threshold, as the case dedupe does:
+    # converting to float first can move a threshold
+    # across a similarity it exactly misses.
+    if isinstance(value, float):
+        # A float threshold states a decimal quantity,
+        # so its exact value is the decimal it spells,
+        # as in the accuracy gates.
+        return Fraction(Decimal(str(value)))
+    if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
+        # Fraction(Decimal) materializes 10**exponent:
+        # an exponent this far out names a value below
+        # float resolution, so its float conversion
+        # already decides it, as in the experiment gate.
+        return Fraction(float(value))
+    return Fraction(value)
+
+
 def dedupe_mistakes(
     mistakes: list[dict[str, Any]], near_threshold: float = 0.9
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -286,16 +305,21 @@ def dedupe_mistakes(
                 continue
             existing_tokens = _mistake_tokens(existing)
             existing_bigrams = _bigrams(existing)
+            # Decide on the exact fraction, report the
+            # rounded one: converting the threshold or
+            # the similarity to float first can move a
+            # similarity across a threshold it exactly
+            # misses, as in the case dedupe.
             if bigrams and existing_bigrams:
-                similarity = len(bigrams & existing_bigrams) / len(bigrams | existing_bigrams)
+                similarity = Fraction(len(bigrams & existing_bigrams), len(bigrams | existing_bigrams))
             elif tokens and existing_tokens:
-                similarity = len(tokens & existing_tokens) / len(tokens | existing_tokens)
+                similarity = Fraction(len(tokens & existing_tokens), len(tokens | existing_tokens))
             else:
-                similarity = 0.0
+                similarity = Fraction(0)
             if tokens and existing_tokens:
-                if similarity >= float(near_threshold):
+                if similarity >= _exact_threshold(near_threshold):
                     duplicates.append(
-                        {"prompt": mistake.get("prompt", ""), "kind": "near", "similarity": round(similarity, 4)}
+                        {"prompt": mistake.get("prompt", ""), "kind": "near", "similarity": round(float(similarity), 4)}
                     )
                     near = True
                     break
