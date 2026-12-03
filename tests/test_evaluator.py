@@ -220,6 +220,32 @@ class TrainnerValidationTests(unittest.TestCase):
             OpenAICompatibleClient(
                 base_url="https://api.example.com/v1", model="bad\nmodel"
             )
+        # Outer padding trims, but whitespace inside the
+        # identifier names no single model an endpoint
+        # can resolve.
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1", model="bad model"
+            )
+        padded = OpenAICompatibleClient(
+            base_url="https://api.example.com/v1", model="  test-model  "
+        )
+        self.assertEqual(padded.model, "test-model")
+
+    def test_report_names_model_in_folded_form(self):
+        # A duck-typed client may carry a padded model
+        # spelling; the report must name the folded
+        # form, not file results under padded text.
+        class StubClient:
+            model = "  stub  model  "
+
+            def complete(self, prompt):
+                return "the answer"
+
+        cases = [EvalCase("c1", "prompt", ["answer"], "chat")]
+        report = evaluate(cases, StubClient())
+        self.assertEqual(report["model"], "stub model")
+
     def test_rejects_empty_expected_phrase_in_dataset(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.jsonl"

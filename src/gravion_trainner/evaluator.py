@@ -401,8 +401,17 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url must not contain whitespace or control characters"
             )
-        if any(ord(char) < 32 or ord(char) == 127 for char in self.model):
-            raise ValueError("model must not contain control characters")
+        if any(
+            char.isspace() or ord(char) < 32 or ord(char) == 127
+            for char in self.model
+        ):
+            # Outer padding was trimmed above, so any
+            # whitespace left names no single model
+            # identifier an endpoint can resolve, as
+            # with the endpoint and key checks.
+            raise ValueError(
+                "model must not contain whitespace or control characters"
+            )
 
         parsed = urlsplit(self.base_url)
         try:
@@ -593,7 +602,12 @@ def evaluate(
     ) / len(results)
     accuracy = accuracy_report(records, baseline=baseline)
     report = {
-        "model": client.model,
+        # Name the model in its folded form, as the
+        # loader stores intents: a duck-typed client
+        # carrying padded or double-spaced spelling
+        # would otherwise file the report under a
+        # name no reader can match to the endpoint.
+        "model": " ".join(model_name.split()),
         "case_count": len(results),
         "average_score": round(float(average), 4),
         "dedup": dedup,
