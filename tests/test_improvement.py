@@ -1535,10 +1535,51 @@ class ParameterTests(unittest.TestCase):
             with zipfile.ZipFile(weights, "w") as archive:
                 archive.writestr("a.npy", _npy_bytes("<f4", (3,)))
             with mock.patch.object(
-                zipfile.ZipFile, "read", side_effect=RuntimeError("encrypted")
+                zipfile.ZipFile, "open", side_effect=RuntimeError("encrypted")
             ):
                 with self.assertRaisesRegex(ValueError, "cannot be read: a.npy"):
                     count_parameters_in_npz_file(weights)
+
+    def test_count_parameters_in_npz_counts_without_loading_whole_entries(self):
+        # Counting reads only each entry's header and
+        # drains the payload in bounded chunks: loading
+        # a whole entry into memory would fail on a
+        # weights file larger than memory even though
+        # its count sits in the header.
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f4", (1000,)))
+                archive.writestr("flags.npy", _npy_bytes("|b1", (5,)))
+            with mock.patch.object(
+                zipfile.ZipFile,
+                "read",
+                side_effect=AssertionError("whole entry loaded"),
+            ):
+                self.assertEqual(count_parameters_in_npz_file(weights), 1000)
+            standalone = Path(tmp) / "standalone.npy"
+            standalone.write_bytes(_npy_bytes("<f8", (3,)))
+            result = count_parameters_in_paths([standalone])
+        self.assertEqual(result["current_parameters"], 3)
+
+    def test_count_parameters_in_npz_rejects_entry_with_bad_checksum(self):
+        # The payload drain verifies the entry checksum:
+        # an entry whose stored bytes were altered after
+        # writing must fail by name instead of counting
+        # parameters from its header alone.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            payload = _npy_bytes("<f4", (4,))
+            with zipfile.ZipFile(weights, "w", zipfile.ZIP_STORED) as archive:
+                archive.writestr("w.npy", payload)
+            stored = bytearray(weights.read_bytes())
+            offset = stored.index(b"\x93NUMPY")
+            stored[offset + len(payload) - 1] ^= 0xFF
+            weights.write_bytes(bytes(stored))
+            with self.assertRaisesRegex(ValueError, "cannot be read: w.npy"):
+                count_parameters_in_npz_file(weights)
 
     def test_count_parameters_in_paths_rejects_bare_string_and_bad_items(self):
         # A bare string is one path, not a list of them:

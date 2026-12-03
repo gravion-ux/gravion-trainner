@@ -7,6 +7,7 @@ import os
 import struct
 import unicodedata
 import zipfile
+import zlib
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -287,9 +288,32 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
                     )
 
 
-def _count_npy_array(data: bytes, name: str) -> int:
-    """Count elements in one .npy payload using only its header."""
-    if len(data) < 10 or data[:6] != b"\x93NUMPY":
+def _read_up_to(stream: Any, count: int) -> bytes:
+    # Read in bounded chunks: a weights payload can be
+    # far larger than memory, so only the bytes a
+    # verdict needs are ever held at once.
+    chunks: list[bytes] = []
+    remaining = count
+    while remaining > 0:
+        chunk = stream.read(min(remaining, 65536))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def _count_npy_stream(stream: Any, name: str) -> int:
+    """Count elements in one .npy stream using only its header.
+
+    Only the header bytes are held in memory: the payload
+    is drained in bounded chunks to measure its stored
+    length (and to let an archive stream verify its
+    checksum), so counting a large weights file never
+    loads the whole array.
+    """
+    prefix = _read_up_to(stream, 12)
+    if len(prefix) < 10 or prefix[:6] != b"\x93NUMPY":
         raise ValueError(f"Weights archive entry is not a .npy array: {name}")
     # The header layouts this counter reads are
     # versions 1.0, 2.0 and 3.0: any other pair (such
@@ -297,20 +321,22 @@ def _count_npy_array(data: bytes, name: str) -> int:
     # verify, so counting its shape would report
     # parameters from a header nobody checked, as an
     # unknown descr kind would.
-    major, minor = data[6], data[7]
+    major, minor = prefix[6], prefix[7]
     if (major, minor) == (1, 0):
-        header_len = struct.unpack_from("<H", data, 8)[0]
+        header_len = struct.unpack_from("<H", prefix, 8)[0]
         header_start = 10
     elif (major, minor) in ((2, 0), (3, 0)):
-        if len(data) < 12:
+        if len(prefix) < 12:
             raise ValueError(f"Weights archive entry has a truncated header: {name}")
-        header_len = struct.unpack_from("<I", data, 8)[0]
+        header_len = struct.unpack_from("<I", prefix, 8)[0]
         header_start = 12
     else:
         raise ValueError(f"Weights archive entry has an unsupported .npy version: {name}")
     header_end = header_start + header_len
-    if header_end > len(data):
+    header_bytes = prefix + _read_up_to(stream, header_end - len(prefix))
+    if len(header_bytes) < header_end:
         raise ValueError(f"Weights archive entry has a truncated header: {name}")
+    data = header_bytes
     # Version 3.0 headers are UTF-8 text while versions
     # 1.0 and 2.0 carry latin1: decoding a 3.0 header as
     # latin1 mangles its non-ASCII text (such as a
@@ -375,8 +401,23 @@ def _count_npy_array(data: bytes, name: str) -> int:
     # the whole archive count. A malformed field list
     # names no stored array, so it is judged before the
     # entry contributes zero, as its shape is above.
+    def _drained_length() -> int:
+        # Drain the payload in bounded chunks: the
+        # stored length decides the truncation verdict
+        # below, and draining an archive stream to its
+        # end verifies its checksum, so a corrupt entry
+        # fails instead of counting from its header
+        # alone.
+        total = len(header_bytes)
+        while True:
+            chunk = stream.read(65536)
+            if not chunk:
+                return total
+            total += len(chunk)
+
     if isinstance(descr, list):
         _validate_structured_npy_descr(descr, name)
+        _drained_length()
         return 0
     if not isinstance(descr, str):
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
@@ -385,13 +426,14 @@ def _count_npy_array(data: bytes, name: str) -> int:
     # contribute zero once their descr is verified.
     kind, itemsize, subarray = _parse_npy_descr(descr, name)
     if itemsize is None:
+        _drained_length()
         return 0
     count = subarray
     for dim in shape:
         count *= dim
     # The header alone must not inflate the count: a truncated
     # payload does not store the parameters its shape claims.
-    if len(data) < header_end + count * itemsize:
+    if _drained_length() < header_end + count * itemsize:
         raise ValueError(f"Weights archive entry has a truncated payload: {name}")
     # A complex element stores two real parameters (real and
     # imaginary parts), so it counts twice.
@@ -428,15 +470,21 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 seen.add(folded_name)
                 entries += 1
                 try:
-                    payload = archive.read(name)
-                except (RuntimeError, zipfile.BadZipFile) as exc:
+                    with archive.open(name) as stream:
+                        total += _count_npy_stream(stream, name)
+                except (
+                    RuntimeError,
+                    zipfile.BadZipFile,
+                    EOFError,
+                    NotImplementedError,
+                    zlib.error,
+                ) as exc:
                     # An encrypted or corrupt entry cannot be
                     # counted: fail by entry name instead of
                     # leaking a raw zip error as the verdict.
                     raise ValueError(
                         f"Weights archive entry cannot be read: {name}"
                     ) from exc
-                total += _count_npy_array(payload, name)
             if entries == 0:
                 # An archive with no array entries stores
                 # no weights: reporting zero would hide a
@@ -528,7 +576,8 @@ def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) 
             # A standalone .npy weights file counts like an
             # .npz entry, by its stored numeric elements.
             try:
-                count = _count_npy_array(path.read_bytes(), path.name)
+                with path.open("rb") as stream:
+                    count = _count_npy_stream(stream, path.name)
             except OSError as exc:
                 raise ValueError(f"Cannot read weights file: {exc}") from exc
             if count == 0:

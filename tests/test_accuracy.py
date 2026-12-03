@@ -425,6 +425,76 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertFalse(clear["promotion_blocked"])
         self.assertNotIn("regressions", clear)
 
+    def test_compact_report_rejects_malformed_regression_entries(self):
+        # Quoted regressions travel into progress logs:
+        # an entry naming no intent, listing one intent
+        # twice under folding, or carrying numbers that
+        # contradict each other states a regression
+        # nobody can verify, as the promotion gate
+        # already rejects of supplied entries.
+        for bad in (
+            {"promotion_blocked": False, "regressions": "chat regressed"},
+            {"regressions": [7]},
+            {"regressions": [{"intent": "  "}]},
+            {"regressions": [{"intent": "Chat"}, {"intent": " chat "}]},
+            {
+                "regressions": [
+                    {
+                        "intent": "chat",
+                        "baseline_accuracy": 0.9,
+                        "candidate_accuracy": 0.8,
+                        "drop": 0.5,
+                    }
+                ]
+            },
+            {
+                "regressions": [
+                    {
+                        "intent": "chat",
+                        "baseline_accuracy": 0.8,
+                        "candidate_accuracy": 0.9,
+                    }
+                ]
+            },
+            {
+                "regressions": [
+                    {"intent": "chat", "baseline_accuracy": 0.4, "drop": 0.9}
+                ]
+            },
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        quoted = compact_report(
+            {
+                "promotion_blocked": True,
+                "regressions": [
+                    {
+                        "intent": "chat",
+                        "baseline_accuracy": 0.9,
+                        "candidate_accuracy": 0.8,
+                        "drop": 0.1,
+                    }
+                ],
+            }
+        )
+        self.assertEqual(quoted["regressions"][0]["intent"], "chat")
+
+    def test_compact_report_rejects_accuracy_over_zero_cases(self):
+        # An accuracy over zero evaluated cases states
+        # a number no run measured: quoting it beside
+        # a zero total would carry a plausible-looking
+        # score into the log.
+        for bad in (
+            {"accuracy": 1.0, "total": 0, "correct": 0},
+            {"accuracy": 0.5, "case_count": 0, "correct": 0},
+        ):
+            with self.assertRaisesRegex(
+                ValueError, "accuracy does not match its counts"
+            ):
+                compact_report(bad)
+        zero = compact_report({"total": 0, "correct": 0})
+        self.assertEqual(zero["total"], 0)
+
     def test_compact_report_accuracy_boundary_decides_on_exact_value(self):
         # An accuracy exactly 0.0002 from its counts
         # (0.2498 against 1 of 4) sits on the tolerance

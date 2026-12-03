@@ -415,6 +415,82 @@ def accuracy_report(
     }
 
 
+def _validate_regression_entries(regressions: Any, prefix: str) -> None:
+    # A regression entry blocks promotion and is quoted
+    # in progress logs, so its intent and numbers must
+    # be inspectable wherever the entry travels: an
+    # entry naming no intent cannot be matched against
+    # a recomputation, a folded duplicate lists one
+    # intent twice, and numbers that contradict each
+    # other state a regression no accuracy pair
+    # produced.
+    if not isinstance(regressions, list) or any(
+        not isinstance(entry, dict) for entry in regressions
+    ):
+        raise ValueError(f"{prefix}s must be a list of objects")
+    seen: set[str] = set()
+    for entry in regressions:
+        intent = entry.get("intent")
+        if not isinstance(intent, str) or not intent.strip():
+            raise ValueError(f"{prefix} entries must name an intent")
+        # Intent names fold the way they match across
+        # reports, so "Chat" beside " chat " lists one
+        # intent twice instead of hiding a duplicate
+        # behind a mismatched name.
+        name = intent.strip()
+        if _fold_intent_name(name) in seen:
+            raise ValueError(f"{prefix} intent {name} is duplicated")
+        seen.add(_fold_intent_name(name))
+        numbers: dict[str, Fraction] = {}
+        for field in ("baseline_accuracy", "candidate_accuracy", "drop"):
+            if field in entry:
+                numbers[field] = _exact_score(entry[field], f"{prefix} {field}")
+        if len(numbers) == 3:
+            expected_drop = numbers["baseline_accuracy"] - numbers["candidate_accuracy"]
+            if abs(numbers["drop"] - expected_drop) > Fraction(1, 5000):
+                raise ValueError(f"{prefix} drop does not match its accuracies")
+        if (
+            "baseline_accuracy" in numbers
+            and "candidate_accuracy" in numbers
+            and numbers["candidate_accuracy"] - numbers["baseline_accuracy"]
+            > Fraction(1, 5000)
+        ):
+            # Accuracies showing the candidate above the
+            # baseline beyond four-decimal rounding state
+            # an improvement, not a regression: blocking
+            # promotion on them would reject on numbers
+            # that deny the regression they claim. Equal
+            # rounded accuracies can still hide a raw
+            # drop within the rounding slack, so only an
+            # improvement past it fails.
+            raise ValueError(f"{prefix} accuracies do not regress")
+        if "drop" in numbers and len(numbers) == 2:
+            # A drop stated beside only one accuracy
+            # implies the other: a drop larger than its
+            # baseline (or carrying its candidate past 1)
+            # beyond four-decimal rounding implies an
+            # accuracy outside 0..1, so the entry blocks
+            # promotion on numbers no accuracy can take,
+            # as a drop that disagrees with both
+            # accuracies does.
+            if (
+                "baseline_accuracy" in numbers
+                and numbers["drop"] - numbers["baseline_accuracy"]
+                > Fraction(1, 5000)
+            ):
+                raise ValueError(
+                    f"{prefix} drop exceeds its baseline accuracy"
+                )
+            if (
+                "candidate_accuracy" in numbers
+                and numbers["candidate_accuracy"] + numbers["drop"] - 1
+                > Fraction(1, 5000)
+            ):
+                raise ValueError(
+                    f"{prefix} drop exceeds the accuracy range"
+                )
+
+
 def promotion_gate(
     baseline_report: dict[str, Any],
     candidate_report: dict[str, Any],
@@ -522,101 +598,16 @@ def promotion_gate(
     _check_per_intent_counts(baseline_report, "baseline")
     _check_per_intent_counts(candidate_report, "candidate")
     regressions = candidate_report.get("regressions")
-    if regressions is not None and isinstance(regressions, list):
-        seen_supplied: set[str] = set()
-        for entry in regressions:
-            # A supplied regression entry with no usable
-            # intent cannot be inspected or matched
-            # against the recomputation: fail loudly
-            # instead of blocking promotion on an
-            # anonymous entry.
-            if isinstance(entry, dict):
-                intent = entry.get("intent")
-                if not isinstance(intent, str) or not intent.strip():
-                    raise ValueError("candidate regression entries must name an intent")
-                # Supplied intent names are matched
-                # against the recomputed regressions, so
-                # surrounding whitespace must not hide a
-                # duplicate behind a mismatched name: a
-                # normalised duplicate is malformed and
-                # fails loudly, as duplicated baseline
-                # intent names do. Letter case folds the
-                # same way, so "Chat" beside "chat" is
-                # one intent listed twice.
-                name = intent.strip()
-                if _fold_intent_name(name) in seen_supplied:
-                    raise ValueError(f"candidate regression intent {name} is duplicated")
-                seen_supplied.add(_fold_intent_name(name))
-                # A kept supplied entry blocks promotion,
-                # so its numbers must be inspectable: a
-                # malformed accuracy or drop field fails
-                # loudly instead of blocking on a value
-                # nobody can verify. When all three
-                # numbers are supplied they must also
-                # agree with each other: a drop that does
-                # not match its own accuracies (beyond
-                # four-decimal rounding) is malformed.
-                numbers: dict[str, Fraction] = {}
-                for field in ("baseline_accuracy", "candidate_accuracy", "drop"):
-                    if field in entry:
-                        numbers[field] = _exact_score(entry[field], f"candidate regression {field}")
-                if len(numbers) == 3:
-                    expected_drop = numbers["baseline_accuracy"] - numbers["candidate_accuracy"]
-                    if abs(numbers["drop"] - expected_drop) > Fraction(1, 5000):
-                        raise ValueError("candidate regression drop does not match its accuracies")
-                if (
-                    "baseline_accuracy" in numbers
-                    and "candidate_accuracy" in numbers
-                    and numbers["candidate_accuracy"] - numbers["baseline_accuracy"]
-                    > Fraction(1, 5000)
-                ):
-                    # Accuracies showing the candidate
-                    # above the baseline beyond
-                    # four-decimal rounding state an
-                    # improvement, not a regression:
-                    # blocking promotion on them would
-                    # reject on numbers that deny the
-                    # regression they claim. Equal rounded
-                    # accuracies can still hide a raw drop
-                    # within the rounding slack, so only an
-                    # improvement past it fails.
-                    raise ValueError("candidate regression accuracies do not regress")
-                if "drop" in numbers and len(numbers) == 2:
-                    # A drop stated beside only one accuracy
-                    # implies the other: a drop larger than
-                    # its baseline (or carrying its candidate
-                    # past 1) beyond four-decimal rounding
-                    # implies an accuracy outside 0..1, so
-                    # the entry blocks promotion on numbers
-                    # no accuracy can take, as a drop that
-                    # disagrees with both accuracies does.
-                    if (
-                        "baseline_accuracy" in numbers
-                        and numbers["drop"] - numbers["baseline_accuracy"]
-                        > Fraction(1, 5000)
-                    ):
-                        raise ValueError(
-                            "candidate regression drop exceeds its baseline accuracy"
-                        )
-                    if (
-                        "candidate_accuracy" in numbers
-                        and numbers["candidate_accuracy"] + numbers["drop"] - 1
-                        > Fraction(1, 5000)
-                    ):
-                        raise ValueError(
-                            "candidate regression drop exceeds the accuracy range"
-                        )
-    if regressions is not None and (
-        not isinstance(regressions, list)
-        or any(not isinstance(entry, dict) for entry in regressions)
-    ):
+    if regressions is not None:
         # A malformed regressions field must fail
         # loudly: treating a truthy non-list as a
         # regression list would block promotion on a
         # value nobody can inspect, and treating a
         # falsy one as no regressions would wave a
-        # broken report through.
-        raise ValueError("candidate regressions must be a list of objects")
+        # broken report through. Supplied entries are
+        # validated the same way wherever they travel,
+        # as in the compact summary.
+        _validate_regression_entries(regressions, "candidate regression")
     # Always recompute per-intent regressions from
     # the reports themselves when both carry
     # per_intent data: a supplied empty regressions
@@ -752,6 +743,13 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
     # evaluated cases (the two must already agree
     # when both are stated).
     evaluated = report.get("total", report.get("case_count"))
+    if "accuracy" in report and evaluated is not None and evaluated == 0:
+        # An accuracy over zero evaluated cases states
+        # a number no run measured: quoting it beside
+        # a zero total would carry a plausible-looking
+        # score into the log, as the promotion gate
+        # rejects a zero total beside its counts.
+        raise ValueError("accuracy does not match its counts")
     if (
         "accuracy" in report
         and evaluated is not None
@@ -862,6 +860,19 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError("per_intent counts do not match its accuracy")
     if "promotion_blocked" in report and not isinstance(report["promotion_blocked"], bool):
         raise ValueError("promotion_blocked must be a boolean")
+    if "regressions" in report and (
+        isinstance(report["regressions"], list) or "promotion_blocked" in report
+    ):
+        # Quoted regressions travel into progress logs,
+        # so their entries carry the same inspectable
+        # intent and numbers the promotion gate
+        # requires: a malformed entry quoted verbatim
+        # states a regression nobody can verify. A
+        # non-list regressions value beside a stated
+        # promotion_blocked verdict is malformed for
+        # the same reason, while one stated alone is
+        # simply not a ranked list to quote.
+        _validate_regression_entries(report["regressions"], "regression")
     if (
         "promotion_blocked" in report
         and isinstance(report.get("regressions"), list)
