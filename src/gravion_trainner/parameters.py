@@ -689,7 +689,21 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
 
 
 def _storage_gb(parameters: int, bytes_per_parameter: float) -> float:
-    return round(parameters * bytes_per_parameter / 1_000_000_000, 3)
+    # Decide the storage figure on the exact stored
+    # count, as the gates decide on exact scores:
+    # multiplying through floats first rounds a count
+    # past float precision before the division, and a
+    # target past float range raises OverflowError
+    # instead of the planning verdict below.
+    exact_gb = (
+        Fraction(parameters) * Fraction(bytes_per_parameter) / 1_000_000_000
+    )
+    try:
+        return round(float(exact_gb), 3)
+    except OverflowError as exc:
+        raise ValueError(
+            "target_parameters is too large to plan storage for"
+        ) from exc
 
 
 def capacity_plan(

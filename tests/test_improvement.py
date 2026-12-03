@@ -1064,6 +1064,65 @@ class ParameterTests(unittest.TestCase):
         )
         self.assertEqual(mistake_report["kept"], 1)
 
+    def test_dedupe_cases_zero_threshold_meets_measured_zero_similarity(self):
+        # A zero threshold is met by a measured zero
+        # similarity, as in the mistake dedupe: seeding
+        # the best score at zero and requiring a strict
+        # improvement kept every zero-overlap case the
+        # threshold says to dedupe. Tokenless prompts
+        # carry no token evidence, so their zero is the
+        # absence of a comparison and they stay distinct.
+        cases = [
+            EvalCase(
+                case_id="c1",
+                prompt="alpha prompt",
+                expected_contains=["xray"],
+                intent="chat",
+            ),
+            EvalCase(
+                case_id="c2",
+                prompt="beta other",
+                expected_contains=["yankee"],
+                intent="chat",
+            ),
+            EvalCase(
+                case_id="c3",
+                prompt="gamma third",
+                expected_contains=["zulu"],
+                intent="support",
+            ),
+        ]
+        kept, report = dedupe_cases(cases, near_threshold=0)
+        self.assertEqual([case.case_id for case in kept], ["c1", "c3"])
+        self.assertEqual(
+            report["duplicates"],
+            [
+                {
+                    "id": "c2",
+                    "duplicate_of": "c1",
+                    "kind": "near",
+                    "similarity": 0.0,
+                }
+            ],
+        )
+        tokenless = [
+            EvalCase(
+                case_id="t1",
+                prompt="???",
+                expected_contains=["???"],
+                intent="chat",
+            ),
+            EvalCase(
+                case_id="t2",
+                prompt="!!!",
+                expected_contains=["!!!"],
+                intent="chat",
+            ),
+        ]
+        kept, report = dedupe_cases(tokenless, near_threshold=0)
+        self.assertEqual(report["kept"], 2)
+        self.assertEqual(len(kept), 2)
+
     def test_dedupe_mistakes_rejects_malformed_direct_caller_records(self):
         # A direct caller bypasses the mistake loader:
         # a record missing its corrected text used to
@@ -1547,6 +1606,20 @@ class ParameterTests(unittest.TestCase):
     def test_capacity_plan_rejects_bad_target(self):
         with self.assertRaises(ValueError):
             capacity_plan(0)
+
+    def test_capacity_plan_rejects_target_past_float_range(self):
+        # A target past float range used to leak an
+        # OverflowError from the storage arithmetic
+        # instead of the planning verdict: the exact
+        # storage figure is computed first, and only
+        # its float report can overflow.
+        with self.assertRaisesRegex(ValueError, "too large to plan storage"):
+            capacity_plan(10**400)
+        plan = capacity_plan(10**20, current_parameters=10**400)
+        self.assertTrue(plan["target_reached"])
+        self.assertEqual(plan["gap_parameters"], 0)
+        self.assertEqual(plan["storage_gb"]["fp16"], 200_000_000_000.0)
+        self.assertEqual(plan["storage_gb"]["int4"], 50_000_000_000.0)
 
 
 class ImprovementTests(unittest.TestCase):

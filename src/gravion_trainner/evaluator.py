@@ -178,16 +178,19 @@ def _exact_threshold(value: int | float | Decimal | Fraction) -> Fraction:
     return Fraction(value)
 
 
-def _similarity(left: EvalCase, right: EvalCase) -> Fraction:
+def _case_tokens(case: EvalCase) -> set[str]:
     # Tokenize expected phrases into words as well, so a multi-word
     # expectation contributes its terms instead of one unmatched
     # whole-phrase token.
-    left_tokens = _tokens(left.prompt) | set().union(
-        *(_tokens(item) for item in left.expected_contains)
-    ) if left.expected_contains else _tokens(left.prompt)
-    right_tokens = _tokens(right.prompt) | set().union(
-        *(_tokens(item) for item in right.expected_contains)
-    ) if right.expected_contains else _tokens(right.prompt)
+    tokens = _tokens(case.prompt)
+    for item in case.expected_contains:
+        tokens |= _tokens(item)
+    return tokens
+
+
+def _similarity(left: EvalCase, right: EvalCase) -> Fraction:
+    left_tokens = _case_tokens(left)
+    right_tokens = _case_tokens(right)
     if not left_tokens or not right_tokens:
         return Fraction(0)
     # Keep the exact fraction: the near-duplicate
@@ -216,7 +219,9 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         # characters or keys instead of naming the
         # caller error, as with a bare mistakes list.
         raise ValueError("cases must be a list of eval cases")
+    exact_threshold = _exact_threshold(near_threshold)
     kept: list[EvalCase] = []
+    kept_tokens: list[set[str]] = []
     fingerprints: dict[str, str] = {}
     duplicates: list[dict[str, Any]] = []
     seen_ids: dict[str, str] = {}
@@ -260,16 +265,36 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         if fingerprint in fingerprints:
             duplicates.append({"id": case.case_id, "duplicate_of": fingerprints[fingerprint], "kind": "exact"})
             continue
+        case_tokens = _case_tokens(case)
         near_of = None
-        near_score = Fraction(0)
-        for existing in kept:
+        near_score: Fraction | None = None
+        for existing, existing_tokens in zip(kept, kept_tokens):
             # Same intent folding as the fingerprint: a
             # whitespace variant of one intent must not let
             # a near-duplicate slip past the intent gate.
             if " ".join(unicodedata.normalize("NFC", existing.intent).split()).casefold() != " ".join(unicodedata.normalize("NFC", case.intent).split()).casefold():
                 continue
-            score = _similarity(existing, case)
-            if score >= _exact_threshold(near_threshold) and score > near_score:
+            if not case_tokens or not existing_tokens:
+                # A tokenless case carries no token
+                # evidence for a near-duplicate verdict:
+                # its zero similarity is the absence of a
+                # comparison, not a measured overlap, so
+                # even a zero threshold must not merge
+                # distinct tokenless prompts, as in the
+                # mistake dedupe.
+                continue
+            score = Fraction(
+                len(case_tokens & existing_tokens),
+                len(case_tokens | existing_tokens),
+            )
+            # A zero threshold is met by a measured zero
+            # similarity: seeding the best score at zero
+            # and requiring a strict improvement would
+            # keep every zero-overlap case the threshold
+            # says to dedupe, unlike the mistake dedupe.
+            if score >= exact_threshold and (
+                near_score is None or score > near_score
+            ):
                 near_of = existing.case_id
                 near_score = score
         if near_of is not None:
@@ -279,6 +304,7 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             continue
         fingerprints[fingerprint] = case.case_id
         kept.append(case)
+        kept_tokens.append(case_tokens)
     return kept, {
         "input": len(cases),
         "kept": len(kept),
