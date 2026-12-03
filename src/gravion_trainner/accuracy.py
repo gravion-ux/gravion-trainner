@@ -666,6 +666,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("correct must not exceed total")
     if (
         "case_count" in report
+        and "correct" in report
+        and report["correct"] > report["case_count"]
+    ):
+        # case_count counts the cases a run evaluated,
+        # so a correct count beyond it states counts no
+        # run produced even when no total is stated
+        # beside them.
+        raise ValueError("correct must not exceed case_count")
+    if (
+        "case_count" in report
         and "total" in report
         and report["case_count"] != report["total"]
     ):
@@ -674,11 +684,17 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         # values quotes two sizes for one run, and the
         # log would carry whichever a reader picks.
         raise ValueError("case_count does not match total")
+    # The accuracy reconciles against the evaluated
+    # count the report states: total when present,
+    # otherwise case_count, which counts the same
+    # evaluated cases (the two must already agree
+    # when both are stated).
+    evaluated = report.get("total", report.get("case_count"))
     if (
         "accuracy" in report
-        and "total" in report
+        and evaluated is not None
         and "correct" in report
-        and report["total"] > 0
+        and evaluated > 0
         # Decide on the exact stored accuracy, as the
         # promotion gate does: float subtraction reads
         # an accuracy exactly 0.0002 from its counts
@@ -687,7 +703,7 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         # accepts.
         and abs(
             _exact_score(report["accuracy"], "accuracy")
-            - Fraction(report["correct"], report["total"])
+            - Fraction(report["correct"], evaluated)
         )
         > Fraction(1, 5000)
     ):

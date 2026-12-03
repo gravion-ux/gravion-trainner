@@ -311,9 +311,15 @@ def _count_npy_array(data: bytes, name: str) -> int:
     header_end = header_start + header_len
     if header_end > len(data):
         raise ValueError(f"Weights archive entry has a truncated header: {name}")
+    # Version 3.0 headers are UTF-8 text while versions
+    # 1.0 and 2.0 carry latin1: decoding a 3.0 header as
+    # latin1 mangles its non-ASCII text (such as a
+    # microsecond datetime unit) into a descr no stored
+    # array carries.
+    header_encoding = "utf-8" if major == 3 else "latin1"
     try:
         header_tree = ast.parse(
-            data[header_start:header_end].decode("latin1").strip(), mode="eval"
+            data[header_start:header_end].decode(header_encoding).strip(), mode="eval"
         )
         # A header dict carrying the same key twice keeps
         # only the last value under a plain decode, so an

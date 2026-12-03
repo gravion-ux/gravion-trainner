@@ -411,6 +411,23 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(summary["duplicates_removed"], 1)
 
+    def test_compact_report_reconciles_correct_against_case_count(self):
+        # case_count counts the cases a run evaluated,
+        # so a correct count beyond it, or an accuracy
+        # contradicting it, states counts no run
+        # produced even when no total is stated beside
+        # them.
+        for bad in (
+            {"case_count": 2, "correct": 5},
+            {"accuracy": 0.1, "case_count": 4, "correct": 4},
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        safe = compact_report(
+            {"accuracy": 0.5, "case_count": 4, "correct": 2}
+        )
+        self.assertEqual(safe["correct"], 2)
+
 
 class DedupTests(unittest.TestCase):
     def test_dedupe_cases_removes_exact_and_near_duplicates(self):

@@ -500,6 +500,32 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid .npy header"):
                 count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_reads_version3_utf8_header(self):
+        # Version 3.0 headers are UTF-8 text, unlike the
+        # latin1 headers of versions 1.0 and 2.0: a
+        # datetime unit written with a micro sign must
+        # decode as that unit instead of failing as a
+        # corrupt header beside the numeric entry.
+        header = (
+            "{'descr': '<M8[μs]', 'fortran_order': False, "
+            "'shape': (3,), }"
+        ).encode("utf-8")
+        padding = 64 - ((12 + len(header) + 1) % 64)
+        header = header + b" " * padding + b"\n"
+        entry = (
+            b"\x93NUMPY\x03\x00"
+            + struct.pack("<I", len(header))
+            + header
+            + b"\x00" * (3 * 8)
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                archive.writestr("t.npy", entry)
+            result = count_parameters_in_npz_file(weights)
+        self.assertEqual(result, 2)
+
     def test_count_parameters_in_paths_dedupes_missing_and_counts_npy(self):
         # A missing path listed twice is reported once, and
         # a standalone .npy weights file counts by its stored
