@@ -864,6 +864,7 @@ def dialogue_cross_check(
         raise ValueError("Responders must be a mapping of names to callables")
     if not responders:
         raise ValueError("At least one responder is required")
+    seen_responder_names: set[str] = set()
     for responder_name, responder in responders.items():
         # The report sorts responder names and keys every
         # score by them: a non-string or blank name crashes
@@ -871,6 +872,19 @@ def dialogue_cross_check(
         # instead of failing as the caller error it is.
         if not isinstance(responder_name, str) or not responder_name.strip():
             raise ValueError("Responder names must be non-empty strings")
+        # Names fold the way intent names fold across
+        # reports: "Model-A" beside " model-a " names one
+        # responder twice, and keying scores by both
+        # spellings would report one responder as two
+        # instead of failing as the caller error it is.
+        folded_name = " ".join(
+            unicodedata.normalize("NFC", responder_name).split()
+        ).casefold()
+        if folded_name in seen_responder_names:
+            raise ValueError(
+                f"Responder name {responder_name.strip()} is duplicated"
+            )
+        seen_responder_names.add(folded_name)
         # A responder that is not callable is a caller
         # error, not a responder that fails every case:
         # recording it as a per-case TypeError failure

@@ -271,6 +271,34 @@ class AccuracyReportTests(unittest.TestCase):
             [{"expected": "chat", "predicted": "Support", "count": 2}],
         )
 
+    def test_accuracy_report_folds_synthetic_incorrect_label_into_confusions(self):
+        # A record with no predicted label that fails
+        # carries the synthetic "incorrect" label: it
+        # folds like a stated prediction, so it shares
+        # one confusion pair with a record predicting
+        # "Incorrect" instead of splitting the pair by
+        # letter case, under the first-seen spelling.
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat", "predicted_intent": "Incorrect"},
+                {"expected_intent": "chat", "correct": False},
+            ]
+        )
+        self.assertEqual(
+            report["confusion_pairs"],
+            [{"expected": "chat", "predicted": "Incorrect", "count": 2}],
+        )
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat", "correct": False},
+                {"expected_intent": "chat", "predicted_intent": "Incorrect"},
+            ]
+        )
+        self.assertEqual(
+            report["confusion_pairs"],
+            [{"expected": "chat", "predicted": "incorrect", "count": 2}],
+        )
+
     def test_compact_report_is_short_and_structured(self):
         report = accuracy_report(
             [

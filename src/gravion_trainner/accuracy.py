@@ -278,7 +278,17 @@ def accuracy_report(
         else:
             raise ValueError(f"Record {index} needs predicted_intent, correct, or score")
         if predicted is None:
-            predicted = expected if correct else "incorrect"
+            # The synthetic failure label folds like a
+            # stated prediction: a record with no label
+            # and a record predicting "Incorrect" state
+            # one predicted label, so both share the
+            # first-seen spelling instead of splitting
+            # one confusion pair by letter case.
+            predicted = (
+                expected
+                if correct
+                else predicted_display.setdefault("incorrect", "incorrect")
+            )
 
         support[expected] += 1
         if correct:

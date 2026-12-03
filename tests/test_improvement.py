@@ -237,6 +237,32 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("records.npy", structured)
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_invalid_shape_for_non_numeric_arrays(self):
+        # A boolean or structured entry contributes zero
+        # parameters, but a negative or non-integer shape
+        # dimension names no stored array: returning zero
+        # for it would wave a corrupt header through a
+        # verified count a numeric entry would fail.
+        for descr, shape in (("|b1", (-5,)), ("<U5", (True,))):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                    archive.writestr("bad.npy", _npy_bytes(descr, shape))
+                with self.assertRaisesRegex(ValueError, "invalid shape"):
+                    count_parameters_in_npz_file(weights)
+        header = b"{'descr': [('x', '<f8')], 'fortran_order': False, 'shape': (-1,), }"
+        padding = 64 - ((10 + len(header) + 1) % 64)
+        header = header + b" " * padding + b"\n"
+        structured = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                archive.writestr("records.npy", structured)
+            with self.assertRaisesRegex(ValueError, "invalid shape"):
+                count_parameters_in_npz_file(weights)
+
     def test_count_parameters_in_npz_counts_complex_and_dedupes_names(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.npz"
@@ -939,6 +965,25 @@ class ParameterTests(unittest.TestCase):
             dialogue_cross_check(cases, {"  ": lambda _p: "x"})
         with self.assertRaises(ValueError):
             dialogue_cross_check("c1", {"a": lambda _p: "x"})
+
+    def test_dialogue_cross_check_rejects_folded_duplicate_responder_names(self):
+        # Responder names fold the way intent names fold:
+        # "Model-A" beside " model-a " names one responder
+        # twice, and keying scores by both spellings would
+        # report one responder as two. The duplicate fails
+        # before any responder is called.
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        with self.assertRaisesRegex(ValueError, "duplicated"):
+            dialogue_cross_check(
+                cases, {"Model-A": responder, " model-a ": responder}
+            )
+        self.assertEqual(calls, [])
 
     def test_dialogue_cross_check_rejects_dict_cases(self):
         # Plain dicts are not EvalCase records: reading

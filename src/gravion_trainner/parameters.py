@@ -172,12 +172,24 @@ def _count_npy_array(data: bytes, name: str) -> int:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     descr = header.get("descr")
     shape = header.get("shape")
+    if not isinstance(shape, tuple):
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    # Every stored array states its shape the same way:
+    # a boolean, text or structured entry with a
+    # negative or non-integer dimension names no stored
+    # array, so its shape is judged before its kind
+    # decides it contributes zero, instead of returning
+    # zero for a corrupt header a numeric entry would
+    # fail.
+    for dim in shape:
+        if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
+            raise ValueError(f"Weights archive entry has an invalid shape: {name}")
     # A structured dtype carries a list descr: its fields are
     # records, not plain numeric parameters, so it contributes
     # zero instead of failing the whole archive count.
     if isinstance(descr, list):
         return 0
-    if not isinstance(descr, str) or not isinstance(shape, tuple):
+    if not isinstance(descr, str):
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     # Structured dtypes carry a list descr; only plain numeric arrays
     # count as parameters, and boolean arrays are excluded.
@@ -228,8 +240,6 @@ def _count_npy_array(data: bytes, name: str) -> int:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     count = subarray
     for dim in shape:
-        if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
-            raise ValueError(f"Weights archive entry has an invalid shape: {name}")
         count *= dim
     # The header alone must not inflate the count: a truncated
     # payload does not store the parameters its shape claims.

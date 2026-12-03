@@ -197,9 +197,13 @@ def main(argv: list[str] | None = None) -> int:
                 # and the cross-check would report a
                 # self-agreement as a comparison.
                 raise ValueError("dialogue requires two different models")
+            # Responder names are the model ids the
+            # clients carry: the client strips padding,
+            # so a padded --model-a spelling reports the
+            # model itself instead of its padding.
             report = dialogue_cross_check(
                 cases,
-                {args.model_a: client_a.complete, args.model_b: client_b.complete},
+                {client_a.model: client_a.complete, client_b.model: client_b.complete},
             )
             output = _write_json(args.output, report)
             print(
@@ -211,7 +215,6 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         parser.error(f"unknown command: {args.command}")
-        return 2
     except (OSError, ValueError, RuntimeError, http.client.HTTPException) as exc:
         print(f"gravion-trainner: {exc}", file=sys.stderr)
         return 2
