@@ -367,6 +367,50 @@ class AccuracyReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "accuracy does not match its counts"):
             compact_report({"accuracy": 0.2497, "total": 4, "correct": 1})
 
+    def test_compact_report_reconciles_dedup_kept_and_duplicates(self):
+        # case_count counts the kept cases an evaluation
+        # ran and the duplicates list names every removed
+        # case: a dedup block keeping a different number,
+        # or listing fewer duplicates than it removed,
+        # states a dedupe nobody ran.
+        for bad in (
+            {
+                "case_count": 5,
+                "dedup": {"input": 10, "kept": 3, "removed": 7, "duplicates": []},
+            },
+            {"dedup": {"input": 3, "kept": 2, "removed": 1, "duplicates": []}},
+            {"dedup": {"removed": 1, "duplicates": "one"}},
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        kept = compact_report(
+            {
+                "case_count": 2,
+                "dedup": {
+                    "input": 3,
+                    "kept": 2,
+                    "removed": 1,
+                    "duplicates": [{"id": "b", "duplicate_of": "a", "kind": "exact"}],
+                },
+            }
+        )
+        self.assertEqual(kept["duplicates_removed"], 1)
+        # A mistake summary counts its input records as
+        # total beside the same dedup block, so total
+        # alone does not have to equal the kept count.
+        summary = compact_report(
+            {
+                "total": 3,
+                "dedup": {
+                    "input": 3,
+                    "kept": 2,
+                    "removed": 1,
+                    "duplicates": [{"prompt": "p", "kind": "exact"}],
+                },
+            }
+        )
+        self.assertEqual(summary["duplicates_removed"], 1)
+
 
 class DedupTests(unittest.TestCase):
     def test_dedupe_cases_removes_exact_and_near_duplicates(self):

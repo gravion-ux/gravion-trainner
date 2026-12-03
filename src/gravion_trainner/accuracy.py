@@ -41,7 +41,7 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
     return chosen
 
 
-def _finite_score(value: Any, field: str) -> float:
+def _finite_score(value: Any, field: str) -> None:
     # Scores decoded with parse_float=Decimal or built
     # as Fractions are stored numbers, as the experiment
     # gate accepts: rejecting them would fail a verified
@@ -58,7 +58,6 @@ def _finite_score(value: Any, field: str) -> float:
         raise ValueError(f"{field} must be a finite number")
     if not 0 <= value <= 1:
         raise ValueError(f"{field} must be between 0 and 1")
-    return float(value)
 
 
 def _exact_score(value: Any, field: str) -> Fraction:
@@ -731,6 +730,26 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             # only the removed count would hide it.
             if dedup["input"] != dedup["kept"] + removed:
                 raise ValueError("dedup counts do not add up")
+        if (
+            "kept" in dedup
+            and "case_count" in report
+            and report["case_count"] != dedup["kept"]
+        ):
+            # case_count counts the kept cases an
+            # evaluation ran: a dedup block keeping a
+            # different number states two sizes for one
+            # run, as case_count against total does.
+            raise ValueError("dedup kept does not match case_count")
+        if "duplicates" in dedup:
+            # The duplicates list names every removed
+            # case: a list shorter or longer than the
+            # removed count states a dedupe nobody ran,
+            # and quoting only the removed count would
+            # hide it.
+            if not isinstance(dedup["duplicates"], list):
+                raise ValueError("dedup duplicates must be a list")
+            if len(dedup["duplicates"]) != removed:
+                raise ValueError("dedup duplicates do not match its removed count")
         compact["duplicates_removed"] = removed
     gate = report.get("gate")
     if isinstance(gate, dict) and "accepted" in gate:

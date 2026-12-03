@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from .accuracy import accuracy_report, compact_report
+from .accuracy import _baseline_accuracies, accuracy_report, compact_report
 
 MAX_DATASET_BYTES = 5 * 1024 * 1024
 MAX_DATASET_LINE_BYTES = 1024 * 1024
@@ -470,6 +470,13 @@ def evaluate(
         # method.
         raise ValueError("Client must provide a model name")
     unique_cases, dedup = dedupe_cases(cases)
+    # Validate the baseline before any case runs: a
+    # malformed baseline is only read while building
+    # the accuracy report, so discovering it there
+    # would spend every endpoint call on a run whose
+    # report then fails, as a client without a model
+    # name is rejected before any case runs above.
+    _baseline_accuracies(baseline)
     results = []
     records = []
     for case in unique_cases:

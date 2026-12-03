@@ -175,6 +175,27 @@ class EvaluateReportTests(unittest.TestCase):
         evaluate(cases, client)
         self.assertEqual(client.prompts, ["first", "second"])
 
+    def test_malformed_baseline_fails_before_any_case_runs(self):
+        # The baseline is only read while building the
+        # accuracy report: discovering a malformed one
+        # there would spend every endpoint call on a run
+        # whose report then fails, so it is validated
+        # before the first case runs.
+        client = ScriptedClient({"p": "alpha"})
+        with self.assertRaisesRegex(ValueError, "baseline accuracy"):
+            evaluate(
+                [EvalCase("only", "p", ["alpha"])],
+                client,
+                baseline={"unknown": 2.0},
+            )
+        self.assertEqual(client.prompts, [])
+        report = evaluate(
+            [EvalCase("only", "p", ["alpha"])],
+            client,
+            baseline={"unknown": 0.5},
+        )
+        self.assertEqual(report["accuracy"]["regressions"], [])
+
 
 class DatasetScoringInputTests(unittest.TestCase):
     def _write(self, tmp, text):

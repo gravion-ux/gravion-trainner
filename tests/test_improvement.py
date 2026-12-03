@@ -340,6 +340,9 @@ class ParameterTests(unittest.TestCase):
             "[('x', '<f4', (-1,))]",
             "[('x', [('a', '<f3')])]",
             "[('x', '<Uabc')]",
+            "[('x', '<f4'), ('x', '<i4')]",
+            "[(('title', 'x'), '<f4'), ('x', '<i4')]",
+            "[('x', '<M8[foo]')]",
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 weights = Path(tmp) / "weights.npz"
@@ -355,6 +358,10 @@ class ParameterTests(unittest.TestCase):
         for descr_repr in (
             "[(('title', 'x'), '<f4'), ('', '|V3'), ('y', '(2,)<i4'), "
             "('z', [('a', '<f4')]), ('t', '<M8[ns]')]",
+            # Unnamed fields name no field twice, and a
+            # nested record reusing an outer name names
+            # its own field.
+            "[('x', '<f4'), ('', '<i4'), ('', '<f8'), ('y', [('x', '<f4')])]",
             "[]",
         ):
             with tempfile.TemporaryDirectory() as tmp:
@@ -363,6 +370,48 @@ class ParameterTests(unittest.TestCase):
                     archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
                     archive.writestr("records.npy", structured_bytes(descr_repr))
                 self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_unknown_datetime_units_and_subarray_gaps(self):
+        # A datetime descr carrying an unknown unit and
+        # a subarray shape with an empty component name
+        # no stored array: counting past them would wave
+        # a corrupt header through a verified count.
+        def entry_bytes(descr, shape, payload_bytes):
+            header = (
+                f"{{'descr': '{descr}', 'fortran_order': False, 'shape': {shape!r}, }}"
+            ).encode("latin1")
+            padding = 64 - ((10 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x01\x00"
+                + struct.pack("<H", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for descr, payload_bytes in (
+            ("<M8[foo]", 16),
+            ("<m8[fortnights]", 16),
+            ("(3,,4)<f4", 48),
+            ("(,3)<f4", 12),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr("bad.npy", entry_bytes(descr, (2,), payload_bytes))
+                with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                    count_parameters_in_npz_file(weights)
+        # A stored datetime unit contributes zero beside
+        # the numeric array, and the canonical "(3,)"
+        # subarray shape counts its elements.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("times.npy", entry_bytes("<M8[ns]", (2,), 16))
+                archive.writestr("sub.npy", entry_bytes("(3,)<f4", (2,), 24))
+            self.assertEqual(count_parameters_in_npz_file(weights), 8)
 
     def test_count_parameters_in_npz_rejects_invalid_shape_for_non_numeric_arrays(self):
         # A boolean or structured entry contributes zero

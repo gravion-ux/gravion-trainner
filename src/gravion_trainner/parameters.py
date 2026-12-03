@@ -125,6 +125,12 @@ _NUMERIC_NPY_SIZES = {
     "u": frozenset({1, 2, 4, 8}),
     "c": frozenset({8, 16, 32}),
 }
+# The units a stored datetime or timedelta array can
+# carry: any other bracketed text names no stored
+# array, as an unknown descr kind would.
+_DATETIME_NPY_UNITS = frozenset(
+    {"Y", "M", "W", "D", "h", "m", "s", "ms", "us", "μs", "ns", "ps", "fs", "as"}
+)
 
 
 def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
@@ -139,13 +145,22 @@ def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
         close = body.find(")")
         if close < 0:
             raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
-        dims = [part.strip() for part in body[1:close].split(",") if part.strip()]
+        raw_dims = body[1:close].split(",")
+        if raw_dims and not raw_dims[-1].strip():
+            # The canonical one-element shape "(3,)"
+            # carries a trailing comma: only that final
+            # empty part is punctuation, while an empty
+            # part anywhere else ("(3,,4)", "(,3)") names
+            # no stored subarray shape.
+            raw_dims.pop()
+        dims = [part.strip() for part in raw_dims]
         # Only ASCII digits form a descr size: other
         # digit characters are not a stored array's
         # descr, so they must not read as one, as with
         # a header lifetime's digits.
         if not dims or any(
-            not (dim.isascii() and dim.isdigit()) or int(dim) <= 0 for dim in dims
+            not dim or not (dim.isascii() and dim.isdigit()) or int(dim) <= 0
+            for dim in dims
         ):
             raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
         for dim in dims:
@@ -184,7 +199,13 @@ def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
         if (
             not (size_digits.isascii() and size_digits.isdigit())
             or int(size_digits) != 8
-            or (bracket and (not unit.endswith("]") or not unit[:-1]))
+            or (
+                bracket
+                and (
+                    not unit.endswith("]")
+                    or unit[:-1] not in _DATETIME_NPY_UNITS
+                )
+            )
         ):
             raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     elif not (size_text.isascii() and size_text.isdigit()) or (
@@ -206,6 +227,13 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
     # and a nested structured format is itself a list.
     pending = [descr]
     while pending:
+        # Field names name one field each within their
+        # own record level: a repeated name states a
+        # record no stored array carries, while a
+        # nested record reusing an outer name names its
+        # own field. An empty name is left unnamed by
+        # the writer and names no field twice.
+        seen_names: set[str] = set()
         for field in pending.pop():
             if not isinstance(field, (list, tuple)) or len(field) not in (2, 3):
                 raise ValueError(
@@ -219,10 +247,19 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
                     raise ValueError(
                         f"Weights archive entry has an invalid .npy header: {name}"
                     )
+                stated_name = field_name[1]
             elif not isinstance(field_name, str):
                 raise ValueError(
                     f"Weights archive entry has an invalid .npy header: {name}"
                 )
+            else:
+                stated_name = field_name
+            if stated_name:
+                if stated_name in seen_names:
+                    raise ValueError(
+                        f"Weights archive entry has an invalid .npy header: {name}"
+                    )
+                seen_names.add(stated_name)
             if isinstance(field_format, list):
                 pending.append(field_format)
             elif isinstance(field_format, str):
