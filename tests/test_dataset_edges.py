@@ -62,6 +62,15 @@ class DatasetEdgesTest(unittest.TestCase):
             ]
             path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
             self.assertEqual(load_dataset(path)[0].intent, "chat")
+            # The stored intent is the folded form even
+            # when the first alias carries the variant
+            # spelling, so agreeing aliases group as
+            # one intent downstream.
+            rows = [
+                {"id": "a", "prompt": "p", "expected_contains": ["x"], "intent": "Web  Search", "route": "web search"},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            self.assertEqual(load_dataset(path)[0].intent, "web search")
 
     def test_intent_whitespace_variants_fingerprint_alike(self):
         # The loader folds internal whitespace in intent

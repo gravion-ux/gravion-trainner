@@ -53,6 +53,26 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             capabilities=[" web  search "],
         )
         self.assertEqual(spaced.capabilities, ("web search",))
+        # Identity fields fold the same way: internal
+        # whitespace runs collapse and decomposed
+        # accents compose, so one project keeps one
+        # spelling.
+        folded = ProjectSpec(
+            name="gravion  ai",
+            role="core  ai",
+            description="Modular  platform.",
+            capabilities=("chat",),
+        )
+        self.assertEqual(folded.name, "gravion ai")
+        self.assertEqual(folded.role, "core ai")
+        self.assertEqual(folded.description, "Modular platform.")
+        accented = ProjectSpec(
+            name="cafe\u0301",
+            role="core_ai",
+            description="Platform.",
+            capabilities=("chat",),
+        )
+        self.assertEqual(accented.name, "caf\u00e9")
 
     def test_project_specs_reject_blank_or_repeated_capabilities(self):
         from gravion_trainner.projects import ProjectSpec

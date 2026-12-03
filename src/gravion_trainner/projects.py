@@ -16,7 +16,17 @@ class ProjectSpec:
             value = getattr(self, field_name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Project {field_name} must be a non-empty string")
-            object.__setattr__(self, field_name, value.strip())
+            # Identity fields fold like capabilities
+            # below: whitespace runs collapse and
+            # canonically equivalent spellings unify, so
+            # "gravion  ai" beside "gravion ai" (or a
+            # decomposed accent beside its composed form)
+            # names one project, not two spellings of it.
+            object.__setattr__(
+                self,
+                field_name,
+                " ".join(unicodedata.normalize("NFC", value).split()),
+            )
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
             self.capabilities, (tuple, list)

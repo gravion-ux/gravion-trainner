@@ -113,7 +113,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     raise ValueError(f"Line {line_number}: {field} must be a non-empty string")
                 stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
-                    intent = value.strip()
+                    # Store the folded form, not the raw
+                    # spelling: aliases that agree only
+                    # under folding ("Chat" beside "chat")
+                    # are one intent, and keeping the raw
+                    # case would split that intent into
+                    # two groups downstream.
+                    intent = " ".join(
+                        unicodedata.normalize("NFC", value).split()
+                    ).casefold()
         if len(stated_intents) > 1:
             raise ValueError(f"Line {line_number}: intent fields disagree")
         cases.append(EvalCase(case_id.strip(), prompt.strip(), [item.strip() for item in expected], intent))
