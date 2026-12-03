@@ -332,10 +332,16 @@ class AccuracyReportTests(unittest.TestCase):
     def test_compact_report_validates_weakest_ranking(self):
         # The weakest ranking is quoted in logs: a
         # non-string entry or route must fail loudly,
-        # and an empty ranking must not fall through
-        # to a separately stated route.
+        # a ranking repeating one intent under case or
+        # whitespace folding must fail too, and an empty
+        # ranking must not fall through to a separately
+        # stated route.
         with self.assertRaises(ValueError):
             compact_report({"weakest_intents": ["chat", 7]})
+        with self.assertRaises(ValueError):
+            compact_report({"weakest_intents": ["chat", "chat"]})
+        with self.assertRaises(ValueError):
+            compact_report({"weakest_intents": ["chat", " Chat "]})
         with self.assertRaises(ValueError):
             compact_report({"weakest_route": 7})
         empty = compact_report(

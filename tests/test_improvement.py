@@ -1591,8 +1591,9 @@ class ParameterTests(unittest.TestCase):
         # value listed twice would double-count its
         # parameters behind the missing-id report, so the
         # duplicate fails instead of inflating the total.
-        # A single non-string id keeps the named-gap
-        # behaviour for counted entries.
+        # A single non-string id is named by its repr in
+        # the missing-id report, as missing-count entries
+        # are, instead of hiding behind "<unnamed>".
         with tempfile.TemporaryDirectory() as tmp:
             catalog = Path(tmp) / "models.json"
             catalog.write_text(
@@ -1614,7 +1615,29 @@ class ParameterTests(unittest.TestCase):
             )
             result = count_catalog_parameters(catalog)
         self.assertEqual(result["catalog_parameters"], 10)
-        self.assertEqual(result["models_missing_id"], ["<unnamed>"])
+        self.assertEqual(result["models_missing_id"], ["7"])
+
+    def test_count_catalog_parameters_names_non_string_counted_ids(self):
+        # A counted non-string id and a whitespace-only
+        # id are different gaps: naming both "<unnamed>"
+        # would hide which entry carries which, so the
+        # non-string id is named by its repr.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": 7, "parameter_count": 10},
+                            {"id": "  ", "parameter_count": 5},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["catalog_parameters"], 15)
+        self.assertEqual(result["models_missing_id"], ["7", "<unnamed>"])
 
     def test_deeply_nested_json_weights_fail_as_value_error(self):
         # The numeric-leaf walk is iterative so deeply

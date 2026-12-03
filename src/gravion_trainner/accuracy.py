@@ -732,6 +732,14 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_intents must be a list of non-empty strings"
             )
+        # A ranking names each intent once: letter case
+        # and whitespace runs fold the way intent names
+        # fold across reports, so "chat" beside " Chat "
+        # ranks one intent twice and must fail here
+        # instead of travelling into the log.
+        folded = [_fold_intent_name(item) for item in weakest_intents]
+        if len(set(folded)) != len(folded):
+            raise ValueError("weakest_intents must not repeat an intent")
         if weakest_intents:
             compact["weakest"] = weakest_intents[:3]
     elif "weakest_route" in report:

@@ -670,7 +670,15 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             # A counted entry with no usable id cannot be
             # deduped, so a duplicated unnamed entry could
             # inflate the total invisibly: name the gap.
-            missing_id.append("<unnamed>")
+            # A non-string id still names one model (the
+            # duplicate check keys it by type and value),
+            # so name it by its repr, as missing-count
+            # entries do, instead of hiding it behind
+            # "<unnamed>" beside truly unnamed entries.
+            if model_id is not None and not isinstance(model_id, str):
+                missing_id.append(repr(model_id))
+            else:
+                missing_id.append("<unnamed>")
         value = model["parameter_count"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError("Catalog parameter_count values must be non-negative integers")
