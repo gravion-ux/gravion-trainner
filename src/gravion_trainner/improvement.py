@@ -1068,23 +1068,46 @@ def dialogue_cross_check(
         # to 0.5 yet is under the 0.5 disagreement
         # threshold.
         disagreement = (best - worst) >= Fraction(1, 2)
+        # Order per-case maps on the folded responder
+        # name, as the responders list is ordered: the
+        # caller spelling is display only, so keying the
+        # maps in caller order would let dict order or
+        # letter case move a responder in the report.
+        folded_order = sorted(
+            responders,
+            key=lambda name: " ".join(
+                unicodedata.normalize("NFC", name).split()
+            ).casefold(),
+        )
         entry = {
             "id": case.case_id,
-            "scores": scores,
+            "scores": {name: scores[name] for name in folded_order},
             "consensus_score": consensus,
             "spread": round(float(best - worst), 4),
             "disagreement": disagreement,
-            "outputs": outputs,
+            "outputs": {name: outputs[name] for name in folded_order},
         }
         if failures:
-            entry["failures"] = failures
+            entry["failures"] = {
+                name: failures[name] for name in folded_order if name in failures
+            }
         results.append(entry)
         if disagreement:
             disagreements.append(case.case_id)
 
     return {
         "case_count": len(unique_cases),
-        "responders": sorted(responders),
+        # Order responders on the folded name, as
+        # duplicate names are rejected on it: the
+        # caller spelling is display only, so ordering
+        # on it would list "Bravo" before "alpha" on
+        # letter case alone.
+        "responders": sorted(
+            responders,
+            key=lambda name: " ".join(
+                unicodedata.normalize("NFC", name).split()
+            ).casefold(),
+        ),
         "average_consensus_score": round(float(consensus_total / len(unique_cases)), 4),
         "dedup": dedup,
         "disagreements": disagreements,

@@ -1287,6 +1287,21 @@ class ParameterTests(unittest.TestCase):
             )
         self.assertEqual(calls, [])
 
+    def test_dialogue_cross_check_orders_responders_on_folded_names(self):
+        # Responder names fold the way intent names fold:
+        # ordering the report on the caller spelling
+        # would list "Bravo" before "alpha" on letter
+        # case alone, and keying per-case maps in caller
+        # order would let dict order move a responder.
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        report = dialogue_cross_check(
+            cases,
+            {"Bravo": lambda _p: "x", "alpha": lambda _p: "x"},
+        )
+        self.assertEqual(report["responders"], ["alpha", "Bravo"])
+        self.assertEqual(list(report["results"][0]["scores"]), ["alpha", "Bravo"])
+        self.assertEqual(list(report["results"][0]["outputs"]), ["alpha", "Bravo"])
+
     def test_dialogue_cross_check_rejects_dict_cases(self):
         # Plain dicts are not EvalCase records: reading
         # .case_id off one must fail as a caller error,
