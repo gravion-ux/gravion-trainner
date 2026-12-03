@@ -386,6 +386,24 @@ class OpenAICompatibleClient:
         self.api_key = api_key if api_key is not None else os.getenv("GRAVION_API_KEY", os.getenv("OPENAI_API_KEY", ""))
         self.timeout = timeout
 
+        # urlsplit silently strips tab/newline bytes, so
+        # a base_url carrying whitespace or control
+        # characters would parse as a different endpoint
+        # than the one stated: reject it outright, as
+        # the API key check below rejects the same bytes
+        # in a header value. A model name with control
+        # characters is likewise no identifier an
+        # endpoint can name.
+        if any(
+            char.isspace() or ord(char) < 32 or ord(char) == 127
+            for char in self.base_url
+        ):
+            raise ValueError(
+                "base_url must not contain whitespace or control characters"
+            )
+        if any(ord(char) < 32 or ord(char) == 127 for char in self.model):
+            raise ValueError("model must not contain control characters")
+
         parsed = urlsplit(self.base_url)
         try:
             _ = parsed.port
@@ -451,11 +469,18 @@ class OpenAICompatibleClient:
                 data = response.read(MAX_RESPONSE_BYTES + 1)
             if len(data) > MAX_RESPONSE_BYTES:
                 raise RuntimeError("Model endpoint response exceeded the 10 MiB safety limit")
-            body = json.loads(data.decode("utf-8"))
+            # A response object repeating a key keeps
+            # only its last value under a plain decode,
+            # so an earlier choices entry would vanish
+            # silently: reject it as the dataset loader
+            # rejects repeated keys.
+            body = json.loads(
+                data.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys
+            )
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"Model endpoint returned HTTP {exc.code}") from exc
         except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException,
-                json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
+                json.JSONDecodeError, UnicodeDecodeError, RecursionError, ValueError) as exc:
             raise RuntimeError(f"Model endpoint request failed: {exc.__class__.__name__}") from exc
 
         try:

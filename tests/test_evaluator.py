@@ -209,6 +209,17 @@ class TrainnerValidationTests(unittest.TestCase):
             OpenAICompatibleClient(
                 base_url="https://api.example.com/v1", model="test", api_key="bad\nkey"
             )
+        # urlsplit silently strips tab/newline bytes, so
+        # a base_url carrying them would parse as a
+        # different endpoint than the one stated.
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1\n", model="test"
+            )
+        with self.assertRaisesRegex(ValueError, "control characters"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1", model="bad\nmodel"
+            )
     def test_rejects_empty_expected_phrase_in_dataset(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.jsonl"
@@ -251,6 +262,28 @@ class MalformedEndpointTests(unittest.TestCase):
 
     def test_malformed_status_line_raises_runtime_error(self):
         server, port, thread = self._serve_once(b"NOT-HTTP GARBAGE\r\n\r\n")
+        try:
+            client = OpenAICompatibleClient(base_url=f"http://127.0.0.1:{port}/v1", model="test-model", timeout=5)
+            with self.assertRaisesRegex(RuntimeError, "Model endpoint request failed"):
+                client.complete("hello")
+        finally:
+            server.close()
+            thread.join(timeout=2)
+
+    def test_duplicate_response_keys_raise_runtime_error(self):
+        # A response repeating "choices" keeps only its
+        # last value under a plain decode; the client
+        # must name the broken response instead of
+        # scoring whichever copy survived.
+        body = (
+            b'{"choices": [{"message": {"content": "first"}}],'
+            b' "choices": [{"message": {"content": "second"}}]}'
+        )
+        payload = (
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+            b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body
+        )
+        server, port, thread = self._serve_once(payload)
         try:
             client = OpenAICompatibleClient(base_url=f"http://127.0.0.1:{port}/v1", model="test-model", timeout=5)
             with self.assertRaisesRegex(RuntimeError, "Model endpoint request failed"):
