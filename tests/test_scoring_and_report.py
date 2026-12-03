@@ -117,6 +117,21 @@ class EvaluateReportTests(unittest.TestCase):
         self.assertEqual(report["average_score"], 0.1667)
 
 
+    def test_average_decides_on_exact_coverage_fractions(self):
+        # Coverages 1/15 and 7/48 average to exactly
+        # 17/160 = 0.10625, which rounds to 0.1062;
+        # averaging the float quotients reads
+        # 0.10625000000000001 and reports 0.1063.
+        first = [chr(0x4E00 + i) for i in range(15)]
+        second = [chr(0x6000 + i) for i in range(48)]
+        cases = [EvalCase("a", "p1", first), EvalCase("b", "p2", second)]
+        client = ScriptedClient({"p1": first[0], "p2": "".join(second[:7])})
+        report = evaluate(cases, client)
+        self.assertEqual(report["average_score"], 0.1062)
+        self.assertEqual(
+            report["accuracy"]["per_intent"]["unknown"]["average_score"], 0.1062
+        )
+
     def test_rounded_perfect_score_with_missing_phrase_is_not_correct(self):
         # Missing one of 20,000 phrases rounds the
         # reported score to 1.0, but raw coverage is

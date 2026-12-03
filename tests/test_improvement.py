@@ -2218,6 +2218,32 @@ class RejectedOutputRespacingTests(unittest.TestCase):
         self.assertEqual(failed["failure"], "RuntimeError")
         self.assertTrue(result["results"][1]["passed"])
 
+    def test_rounded_perfect_score_with_missing_phrase_still_fails(self):
+        # A response missing a key phrase reports a
+        # rounded score of 1.0 when coverage is wide
+        # enough, but exact coverage is incomplete, so
+        # the regression check must not pass it, as in
+        # evaluate.
+        from unittest import mock
+
+        mistakes = [
+            {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "corrected": "TLS provides encryption and authentication",
+                "route": "chat",
+            }
+        ]
+        scored = {"score": 1.0, "matched": ["encryption"], "missing": ["authentication"]}
+        with mock.patch(
+            "gravion_trainner.improvement.score_output", return_value=scored
+        ):
+            result = check_mistake_regressions(
+                mistakes, lambda prompt: "TLS provides encryption"
+            )
+        self.assertEqual(result["passed"], 0)
+        self.assertEqual(result["failed"], ["mistake-regression-1"])
+
     def test_non_callable_responder_rejected_cleanly(self):
         # A responder that is not callable is a caller
         # error, not a responder that fails every case:

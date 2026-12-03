@@ -489,8 +489,14 @@ def evaluate(
         # beside correct=False states two verdicts, and
         # the accuracy report rejects a flag that
         # contradicts its score.
-        raw_score = len(scored["matched"]) / (
-            len(scored["matched"]) + len(scored["missing"])
+        # Keep coverage as an exact fraction, as the
+        # dialogue cross-check does: a float quotient
+        # states 1/3 as 0.3333333333333333, and the
+        # accuracy report would average that decimal
+        # instead of the coverage the case measured.
+        raw_score = Fraction(
+            len(scored["matched"]),
+            len(scored["matched"]) + len(scored["missing"]),
         )
         records.append(
             {
@@ -505,15 +511,25 @@ def evaluate(
     # can move the reported average across a rounding
     # boundary the raw coverage never crosses, as
     # with the consensus average in the cross-check.
+    # Sum exact coverage fractions: float quotients
+    # accumulate rounding error, so an exact average
+    # of 0.10625 can read as 0.10625000000000001 and
+    # round to 0.1063 instead of 0.1062.
     average = sum(
-        len(item["matched"]) / (len(item["matched"]) + len(item["missing"]))
-        for item in results
+        (
+            Fraction(
+                len(item["matched"]),
+                len(item["matched"]) + len(item["missing"]),
+            )
+            for item in results
+        ),
+        Fraction(0),
     ) / len(results)
     accuracy = accuracy_report(records, baseline=baseline)
     report = {
         "model": client.model,
         "case_count": len(results),
-        "average_score": round(average, 4),
+        "average_score": round(float(average), 4),
         "dedup": dedup,
         "accuracy": accuracy,
         "results": results,

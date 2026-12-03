@@ -468,7 +468,12 @@ def check_mistake_regressions(
                 "missing": list(case.expected_contains),
             }
             failure = type(exc).__name__
-        ok = failure is None and scored["score"] >= 1.0 and _normalized_output(output) not in rejected_by_prompt.get(_normalized_output(case.prompt), set())
+        # Decide on exact coverage, not the rounded
+        # score: a response missing one of 20,000 key
+        # phrases reports score 1.0 after rounding, but
+        # it did not cover every expectation, as in
+        # evaluate.
+        ok = failure is None and not scored["missing"] and _normalized_output(output) not in rejected_by_prompt.get(_normalized_output(case.prompt), set())
         passed += int(ok)
         result = {"id": case.case_id, "intent": case.intent, "passed": ok, **scored, "output": output}
         if failure is not None:
