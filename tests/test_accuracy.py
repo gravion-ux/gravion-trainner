@@ -473,6 +473,126 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(safe["correct"], 2)
 
+    def test_compact_report_reconciles_weakest_ranking_with_per_intent(self):
+        # The weakest ranking ranks the report's measured
+        # intents: a ranking placing a stronger intent
+        # first, naming an intent never measured, or
+        # omitting one that was states a weakest result
+        # its own per_intent breakdown denies. Equal raw
+        # accuracies rank the larger support first, as
+        # accuracy_report ranks them.
+        counted = {
+            "total": 20,
+            "correct": 15,
+            "accuracy": 0.75,
+            "per_intent": {
+                "chat": {"support": 10, "correct": 10, "accuracy": 1.0},
+                "coder": {"support": 10, "correct": 5, "accuracy": 0.5},
+            },
+        }
+        for bad_weakest in (["chat", "coder"], ["coder", "ghost"], ["coder"]):
+            with self.assertRaises(ValueError):
+                compact_report({**counted, "weakest_intents": bad_weakest})
+        ranked = compact_report({**counted, "weakest_intents": ["coder", "chat"]})
+        self.assertEqual(ranked["weakest"], ["coder", "chat"])
+        tied = {
+            "total": 6,
+            "correct": 3,
+            "accuracy": 0.5,
+            "per_intent": {
+                "chat": {"support": 2, "correct": 1},
+                "coder": {"support": 4, "correct": 2},
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "per_intent ranking"):
+            compact_report({**tied, "weakest_intents": ["chat", "coder"]})
+        tied_ranked = compact_report({**tied, "weakest_intents": ["coder", "chat"]})
+        self.assertEqual(tied_ranked["weakest"], ["coder", "chat"])
+        # Accuracy-only entries state rounded accuracies,
+        # so only an inversion beyond four-decimal
+        # rounding denies the ranking.
+        accuracy_only = {
+            "per_intent": {
+                "chat": {"accuracy": 0.9},
+                "coder": {"accuracy": 0.5},
+            }
+        }
+        with self.assertRaisesRegex(ValueError, "per_intent ranking"):
+            compact_report({**accuracy_only, "weakest_intents": ["chat", "coder"]})
+        within_slack = compact_report(
+            {
+                "per_intent": {
+                    "chat": {"accuracy": 0.5001},
+                    "coder": {"accuracy": 0.5},
+                },
+                "weakest_intents": ["chat", "coder"],
+            }
+        )
+        self.assertEqual(within_slack["weakest"], ["chat", "coder"])
+
+    def test_compact_report_reconciles_per_intent_counts_with_totals(self):
+        # The per_intent breakdown describes the same
+        # records as the quoted totals: counts covering
+        # fewer records than the total claims, counts
+        # that leave the overall correct unreachable, or
+        # a stored accuracy contradicting its own counts
+        # state a run nobody ran.
+        for bad in (
+            {
+                "total": 100,
+                "correct": 100,
+                "accuracy": 1.0,
+                "per_intent": {"chat": {"support": 10, "correct": 5}},
+            },
+            {
+                "total": 20,
+                "correct": 19,
+                "per_intent": {
+                    "chat": {"support": 10, "correct": 5},
+                    "coder": {"accuracy": 0.5},
+                },
+            },
+            {
+                "per_intent": {
+                    "chat": {"support": 10, "correct": 5, "accuracy": 0.9}
+                }
+            },
+            {"per_intent": {"chat": {"support": 10}}},
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        partial = compact_report(
+            {
+                "total": 20,
+                "correct": 15,
+                "accuracy": 0.75,
+                "per_intent": {
+                    "chat": {"support": 10, "correct": 10},
+                    "coder": {"accuracy": 0.5},
+                },
+            }
+        )
+        self.assertEqual(partial["accuracy"], 0.75)
+
+    def test_compact_report_reconciles_weakest_route_with_by_route(self):
+        # The quoted weakest route ranks the report's
+        # route counts: a route the counts rank second,
+        # or counts that do not add up to the quoted
+        # total, states a weakest result its own counts
+        # deny. Tied counts rank the first route name,
+        # as the mistake summary ranks them.
+        for bad in (
+            {"total": 4, "by_route": {"chat": 3, "coder": 1}, "weakest_route": "coder"},
+            {"total": 5, "by_route": {"chat": 3, "coder": 1}, "weakest_route": "chat"},
+            {"by_route": {"coder": 2, "chat": 2}, "weakest_route": "coder"},
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        routed = compact_report(
+            {"total": 4, "by_route": {"chat": 3, "coder": 1}, "weakest_route": "chat"}
+        )
+        self.assertEqual(routed["weakest"], "chat")
+
 
 class DedupTests(unittest.TestCase):
     def test_dedupe_cases_removes_exact_and_near_duplicates(self):
@@ -1033,6 +1153,39 @@ class AccuracyCliTests(unittest.TestCase):
         }
         gate = promotion_gate(baseline, within_slack, tests_passed=True)
         self.assertFalse(gate["accepted"])
+
+    def test_promotion_gate_rejects_regression_numbers_implying_impossible_accuracy(self):
+        # A drop stated beside only one accuracy implies
+        # the other: a drop larger than its baseline, or
+        # carrying its candidate past 1, beyond
+        # four-decimal rounding implies an accuracy
+        # outside 0..1 and blocks promotion on numbers
+        # no accuracy can take. A drop within the
+        # rounding slack of the boundary can still hide
+        # a raw accuracy at the boundary, so such an
+        # entry is kept and blocks.
+        baseline = {"accuracy": 0.9}
+        for bad_entry in (
+            {"intent": "chat", "baseline_accuracy": 0.2, "drop": 0.9},
+            {"intent": "chat", "candidate_accuracy": 0.8, "drop": 0.5},
+        ):
+            with self.assertRaisesRegex(ValueError, "exceeds"):
+                promotion_gate(
+                    baseline,
+                    {"accuracy": 0.95, "regressions": [bad_entry]},
+                    tests_passed=True,
+                )
+        for kept_entry in (
+            {"intent": "chat", "baseline_accuracy": 0.9, "drop": 0.1},
+            {"intent": "chat", "baseline_accuracy": 0.2, "drop": 0.2001},
+            {"intent": "chat", "candidate_accuracy": 0.8, "drop": 0.2001},
+        ):
+            gate = promotion_gate(
+                baseline,
+                {"accuracy": 0.95, "regressions": [kept_entry]},
+                tests_passed=True,
+            )
+            self.assertFalse(gate["accepted"])
 
     def test_promotion_gate_rejects_non_object_reports(self):
         # A baseline or candidate that is not a report

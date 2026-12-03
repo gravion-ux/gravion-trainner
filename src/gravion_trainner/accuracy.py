@@ -5,6 +5,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from decimal import Decimal
 from fractions import Fraction
+from itertools import pairwise
 from typing import Any
 
 _EXPECTED_FIELDS = ("expected_intent", "intent", "expected_route", "route", "module")
@@ -552,6 +553,31 @@ def promotion_gate(
                     # within the rounding slack, so only an
                     # improvement past it fails.
                     raise ValueError("candidate regression accuracies do not regress")
+                if "drop" in numbers and len(numbers) == 2:
+                    # A drop stated beside only one accuracy
+                    # implies the other: a drop larger than
+                    # its baseline (or carrying its candidate
+                    # past 1) beyond four-decimal rounding
+                    # implies an accuracy outside 0..1, so
+                    # the entry blocks promotion on numbers
+                    # no accuracy can take, as a drop that
+                    # disagrees with both accuracies does.
+                    if (
+                        "baseline_accuracy" in numbers
+                        and numbers["drop"] - numbers["baseline_accuracy"]
+                        > Fraction(1, 5000)
+                    ):
+                        raise ValueError(
+                            "candidate regression drop exceeds its baseline accuracy"
+                        )
+                    if (
+                        "candidate_accuracy" in numbers
+                        and numbers["candidate_accuracy"] + numbers["drop"] - 1
+                        > Fraction(1, 5000)
+                    ):
+                        raise ValueError(
+                            "candidate regression drop exceeds the accuracy range"
+                        )
     if regressions is not None and (
         not isinstance(regressions, list)
         or any(not isinstance(entry, dict) for entry in regressions)
@@ -708,6 +734,96 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         > Fraction(1, 5000)
     ):
         raise ValueError("accuracy does not match its counts")
+    # The per_intent breakdown is the source the quoted
+    # weakest ranking ranks, so a breakdown whose counts
+    # contradict the quoted totals, or whose stored
+    # accuracies contradict its own counts, must fail
+    # here instead of letting the log quote a ranking
+    # over records the totals deny, as the promotion
+    # gate already requires of full reports.
+    per_intent_ranking: dict[str, tuple[str, Fraction, int | None]] | None = None
+    if "per_intent" in report:
+        per_intent = report["per_intent"]
+        if not isinstance(per_intent, dict):
+            raise ValueError("per_intent must be an intent accuracy mapping")
+        per_intent_ranking = {}
+        support_sum = 0
+        correct_sum = 0
+        counted_intents = 0
+        for intent, stats in per_intent.items():
+            if not isinstance(intent, str) or not intent.strip():
+                raise ValueError("per_intent intent names must be non-empty strings")
+            name = intent.strip()
+            folded_name = _fold_intent_name(name)
+            if folded_name in per_intent_ranking:
+                raise ValueError(f"per_intent intent {name} is duplicated")
+            support: int | None = None
+            if isinstance(stats, dict):
+                if "support" in stats or "correct" in stats:
+                    if "support" not in stats or "correct" not in stats:
+                        raise ValueError(
+                            f"per_intent counts for {name} must carry both support and correct"
+                        )
+                    support = stats["support"]
+                    correct = stats["correct"]
+                    if isinstance(support, bool) or not isinstance(support, int) or support <= 0:
+                        raise ValueError(f"per_intent support for {name} must be a positive integer")
+                    if isinstance(correct, bool) or not isinstance(correct, int) or not 0 <= correct <= support:
+                        raise ValueError(f"per_intent correct for {name} must be an integer within support")
+                    raw_accuracy = Fraction(correct, support)
+                    if "accuracy" in stats:
+                        stored_accuracy = _exact_score(stats["accuracy"], f"per_intent accuracy for {name}")
+                        if abs(stored_accuracy - raw_accuracy) > Fraction(1, 5000):
+                            raise ValueError(f"per_intent accuracy for {name} does not match its counts")
+                    support_sum += support
+                    correct_sum += correct
+                    counted_intents += 1
+                elif "accuracy" in stats:
+                    raw_accuracy = _exact_score(stats["accuracy"], f"per_intent accuracy for {name}")
+                else:
+                    raise ValueError(f"per_intent accuracy for {name} is missing")
+            else:
+                raw_accuracy = _exact_score(stats, f"per_intent accuracy for {name}")
+            per_intent_ranking[folded_name] = (name, raw_accuracy, support)
+        if counted_intents:
+            if evaluated is not None and "correct" in report:
+                if counted_intents == len(per_intent_ranking):
+                    if support_sum != evaluated or correct_sum != report["correct"]:
+                        raise ValueError("per_intent counts do not match its overall counts")
+                elif (
+                    support_sum > evaluated
+                    or correct_sum > report["correct"]
+                    # The uncounted records can add at most
+                    # one correct each, so counted counts that
+                    # leave the overall correct unreachable
+                    # describe different records too.
+                    or correct_sum + (evaluated - support_sum) < report["correct"]
+                ):
+                    raise ValueError("per_intent counts do not match its overall counts")
+            elif (
+                evaluated is not None
+                and counted_intents == len(per_intent_ranking)
+                and support_sum != evaluated
+            ):
+                raise ValueError("per_intent counts do not match its overall counts")
+            if (
+                evaluated is None
+                and counted_intents == len(per_intent_ranking)
+                and "correct" in report
+                and correct_sum != report["correct"]
+            ):
+                raise ValueError("per_intent counts do not match its overall counts")
+            if (
+                evaluated is None
+                and counted_intents == len(per_intent_ranking)
+                and "accuracy" in report
+                and abs(
+                    _exact_score(report["accuracy"], "accuracy")
+                    - Fraction(correct_sum, support_sum)
+                )
+                > Fraction(1, 5000)
+            ):
+                raise ValueError("per_intent counts do not match its accuracy")
     if "promotion_blocked" in report and not isinstance(report["promotion_blocked"], bool):
         raise ValueError("promotion_blocked must be a boolean")
     if (
@@ -753,12 +869,75 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         folded = [_fold_intent_name(item) for item in weakest_intents]
         if len(set(folded)) != len(folded):
             raise ValueError("weakest_intents must not repeat an intent")
+        if per_intent_ranking is not None:
+            # The ranking ranks the report's measured
+            # intents, so it must name each of them once
+            # and in the order their accuracies rank:
+            # a ranking naming an intent the report never
+            # measured, omitting one it did, or placing a
+            # stronger intent first would travel into the
+            # log as a weakest result its own breakdown
+            # denies.
+            if set(folded) != set(per_intent_ranking):
+                raise ValueError("weakest_intents does not match its per_intent intents")
+            if all(support is not None for _, _, support in per_intent_ranking.values()):
+                # Rank on the raw accuracy, then larger
+                # support, then name, as accuracy_report
+                # ranks: two intents can both report 0.9
+                # while their raw accuracies differ, and
+                # the weaker one must still rank first.
+                expected_order = [
+                    folded_name
+                    for folded_name, _ in sorted(
+                        per_intent_ranking.items(),
+                        key=lambda item: (item[1][1], -item[1][2], item[1][0]),
+                    )
+                ]
+                if folded != expected_order:
+                    raise ValueError("weakest_intents does not match its per_intent ranking")
+            else:
+                # Accuracy-only entries state rounded
+                # accuracies, so only an inversion beyond
+                # four-decimal rounding denies the ranking:
+                # a nearer inversion can hide a raw order
+                # the stored values round away.
+                for ranked_first, ranked_next in pairwise(folded):
+                    if (
+                        per_intent_ranking[ranked_first][1]
+                        - per_intent_ranking[ranked_next][1]
+                        > Fraction(1, 5000)
+                    ):
+                        raise ValueError("weakest_intents does not match its per_intent ranking")
         if weakest_intents:
             compact["weakest"] = weakest_intents[:3]
     elif "weakest_route" in report:
         weakest_route = report["weakest_route"]
         if not isinstance(weakest_route, str) or not weakest_route.strip():
             raise ValueError("weakest_route must be a non-empty string")
+        if "by_route" in report:
+            # The route ranking ranks the report's route
+            # counts, so the quoted weakest route must be
+            # the route those counts rank first and the
+            # counts must add up to the quoted total, as
+            # the method ranking already requires of a
+            # mistake summary.
+            by_route = report["by_route"]
+            if not isinstance(by_route, dict) or not by_route:
+                raise ValueError("by_route must be a non-empty route count mapping")
+            folded_counts: dict[str, int] = {}
+            for route_name, route_count in by_route.items():
+                if not isinstance(route_name, str) or not route_name.strip():
+                    raise ValueError("by_route route names must be non-empty strings")
+                if _fold_intent_name(route_name) in folded_counts:
+                    raise ValueError(f"by_route route {route_name} is duplicated")
+                if isinstance(route_count, bool) or not isinstance(route_count, int) or route_count <= 0:
+                    raise ValueError(f"by_route count for {route_name} must be a positive integer")
+                folded_counts[_fold_intent_name(route_name)] = route_count
+            if "total" in report and sum(folded_counts.values()) != report["total"]:
+                raise ValueError("by_route counts do not match its total")
+            expected_route = min(by_route.items(), key=lambda item: (-item[1], item[0]))[0]
+            if _fold_intent_name(weakest_route) != _fold_intent_name(expected_route):
+                raise ValueError("weakest_route does not match its by_route counts")
         compact["weakest"] = weakest_route
     # Only lists slice into a top three: a mapping or a
     # bare string under these keys is not a ranked list,
