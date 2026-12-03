@@ -354,6 +354,19 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertEqual(safe["accuracy"], 0.5)
         self.assertEqual(safe["duplicates_removed"], 1)
 
+    def test_compact_report_accuracy_boundary_decides_on_exact_value(self):
+        # An accuracy exactly 0.0002 from its counts
+        # (0.2498 against 1 of 4) sits on the tolerance
+        # the promotion gate accepts: float subtraction
+        # reads it as just over and would reject the
+        # report, so the compact check decides on the
+        # exact stored value, while a wider gap still
+        # fails.
+        boundary = compact_report({"accuracy": 0.2498, "total": 4, "correct": 1})
+        self.assertEqual(boundary["accuracy"], 0.2498)
+        with self.assertRaisesRegex(ValueError, "accuracy does not match its counts"):
+            compact_report({"accuracy": 0.2497, "total": 4, "correct": 1})
+
 
 class DedupTests(unittest.TestCase):
     def test_dedupe_cases_removes_exact_and_near_duplicates(self):
@@ -878,6 +891,41 @@ class AccuracyCliTests(unittest.TestCase):
             ],
         }
         gate = promotion_gate(baseline, consistent, tests_passed=True)
+        self.assertFalse(gate["accepted"])
+
+    def test_promotion_gate_rejects_regression_numbers_showing_improvement(self):
+        # A supplied regression entry whose own
+        # accuracies show the candidate above the
+        # baseline beyond four-decimal rounding states
+        # an improvement, not a regression: blocking
+        # promotion on it would reject on numbers that
+        # deny the regression they claim. Accuracies
+        # within the rounding slack can still hide a
+        # raw drop, so such an entry is kept and blocks.
+        baseline = {"accuracy": 0.9}
+        improving = {
+            "accuracy": 0.95,
+            "regressions": [
+                {
+                    "intent": "chat",
+                    "baseline_accuracy": 0.4,
+                    "candidate_accuracy": 0.9,
+                }
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "do not regress"):
+            promotion_gate(baseline, improving, tests_passed=True)
+        within_slack = {
+            "accuracy": 0.95,
+            "regressions": [
+                {
+                    "intent": "chat",
+                    "baseline_accuracy": 0.9,
+                    "candidate_accuracy": 0.9001,
+                }
+            ],
+        }
+        gate = promotion_gate(baseline, within_slack, tests_passed=True)
         self.assertFalse(gate["accepted"])
 
     def test_promotion_gate_rejects_non_object_reports(self):

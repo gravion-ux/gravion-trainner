@@ -536,6 +536,23 @@ def promotion_gate(
                     expected_drop = numbers["baseline_accuracy"] - numbers["candidate_accuracy"]
                     if abs(numbers["drop"] - expected_drop) > Fraction(1, 5000):
                         raise ValueError("candidate regression drop does not match its accuracies")
+                if (
+                    "baseline_accuracy" in numbers
+                    and "candidate_accuracy" in numbers
+                    and numbers["candidate_accuracy"] - numbers["baseline_accuracy"]
+                    > Fraction(1, 5000)
+                ):
+                    # Accuracies showing the candidate
+                    # above the baseline beyond
+                    # four-decimal rounding state an
+                    # improvement, not a regression:
+                    # blocking promotion on them would
+                    # reject on numbers that deny the
+                    # regression they claim. Equal rounded
+                    # accuracies can still hide a raw drop
+                    # within the rounding slack, so only an
+                    # improvement past it fails.
+                    raise ValueError("candidate regression accuracies do not regress")
     if regressions is not None and (
         not isinstance(regressions, list)
         or any(not isinstance(entry, dict) for entry in regressions)
@@ -663,7 +680,17 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         and "total" in report
         and "correct" in report
         and report["total"] > 0
-        and abs(float(report["accuracy"]) - report["correct"] / report["total"]) > 0.0002
+        # Decide on the exact stored accuracy, as the
+        # promotion gate does: float subtraction reads
+        # an accuracy exactly 0.0002 from its counts
+        # (0.2498 against 1 of 4) as just over the
+        # tolerance and rejects a report the gate
+        # accepts.
+        and abs(
+            _exact_score(report["accuracy"], "accuracy")
+            - Fraction(report["correct"], report["total"])
+        )
+        > Fraction(1, 5000)
     ):
         raise ValueError("accuracy does not match its counts")
     if "promotion_blocked" in report and not isinstance(report["promotion_blocked"], bool):

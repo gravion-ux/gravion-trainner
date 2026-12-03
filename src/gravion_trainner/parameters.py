@@ -176,6 +176,19 @@ def _count_npy_array(data: bytes, name: str) -> int:
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}") from exc
     if not isinstance(header, dict):
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
+    # A stored array's header states exactly its
+    # descr, fortran_order and shape: a header missing
+    # a field, carrying an extra one, or stating
+    # fortran_order as a non-boolean names no stored
+    # array, so counting its shape would report
+    # parameters from a header nobody verified, as an
+    # unknown descr kind would. Judged before the kind
+    # decides the entry contributes zero, as the shape
+    # is below.
+    if set(header) != {"descr", "fortran_order", "shape"} or not isinstance(
+        header["fortran_order"], bool
+    ):
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     descr = header.get("descr")
     shape = header.get("shape")
     if not isinstance(shape, tuple):

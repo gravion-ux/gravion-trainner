@@ -248,6 +248,42 @@ class ParameterTests(unittest.TestCase):
                     archive.writestr("w.npy", versioned_npy(major, minor))
                 self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_malformed_header_fields(self):
+        # A stored array's header states exactly its
+        # descr, fortran_order and shape: a header
+        # missing fortran_order, stating it as a
+        # non-boolean, or carrying an extra field names
+        # no stored array, so its shape must not count
+        # toward a verified total, for a boolean array
+        # as much as a numeric one.
+        def header_npy(header):
+            padding = 64 - ((10 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header + b"\x00" * 8
+
+        for header in (
+            b"{'descr': '<f4', 'shape': (2,), }",
+            b"{'descr': '<f4', 'fortran_order': 'yes', 'shape': (2,), }",
+            b"{'descr': '<f4', 'fortran_order': 1, 'shape': (2,), }",
+            b"{'descr': '<f4', 'fortran_order': False, 'shape': (2,), 'extra': 1, }",
+            b"{'descr': '|b1', 'shape': (2,), }",
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                    archive.writestr("bad.npy", header_npy(header))
+                with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr(
+                    "w.npy",
+                    header_npy(b"{'descr': '<f4', 'fortran_order': True, 'shape': (2,), }"),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_non_ascii_descr_digits(self):
         # Only ASCII digits form a descr size: a
         # superscript digit in the size or subarray
