@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import struct
@@ -2345,6 +2347,69 @@ class CliTests(unittest.TestCase):
                     ),
                     2,
                 )
+            self.assertFalse(output.exists())
+
+    def test_cli_dialogue_rejects_case_variant_of_one_model(self):
+        # Responder names fold in the cross-check, so
+        # a case variant names one responder twice:
+        # the command must fail with the dialogue
+        # verdict instead of travelling on to a
+        # duplicated-responder rejection.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = root / "dataset.jsonl"
+            dataset.write_text(
+                json.dumps(
+                    {"id": "c1", "prompt": "hi", "expected_contains": ["x"]}
+                ),
+                encoding="utf-8",
+            )
+            output = root / "dialogue.json"
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = cli.main(
+                    [
+                        "dialogue",
+                        "--dataset",
+                        str(dataset),
+                        "--output",
+                        str(output),
+                        "--model-a",
+                        "M1",
+                        "--model-b",
+                        "m1",
+                    ]
+                )
+            self.assertEqual(code, 2)
+            self.assertIn("two different models", stderr.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_cli_accuracy_rejects_oversized_record_line(self):
+        # Records files carry the dataset per-line
+        # limit: an oversized line must fail with
+        # the limit verdict instead of loading whole
+        # and scoring as an ordinary record.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = root / "records.jsonl"
+            records.write_text(
+                json.dumps(
+                    {
+                        "expected_intent": "x" * 1_100_000,
+                        "predicted_intent": "chat",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            output = root / "accuracy.json"
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = cli.main(
+                    ["accuracy", "--records", str(records), "--output", str(output)]
+                )
+            self.assertEqual(code, 2)
+            self.assertIn("per-line size limit", stderr.getvalue())
             self.assertFalse(output.exists())
 
     def test_cli_accuracy_rejects_duplicate_json_keys(self):

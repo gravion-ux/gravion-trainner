@@ -6,9 +6,16 @@ import json
 from pathlib import Path
 import sys
 from typing import Any
+import unicodedata
 
 from .accuracy import accuracy_report, compact_report
-from .evaluator import OpenAICompatibleClient, evaluate, load_dataset
+from .evaluator import (
+    MAX_DATASET_BYTES,
+    MAX_DATASET_LINE_BYTES,
+    OpenAICompatibleClient,
+    evaluate,
+    load_dataset,
+)
 from .improvement import (
     build_preference_pairs,
     dedupe_mistakes,
@@ -160,9 +167,25 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "accuracy":
+            # Records and baseline files carry the same
+            # size limits as dataset files: an unbounded
+            # read would load an oversized file whole
+            # instead of failing with the limit verdict
+            # the loaders give.
+            records_path = Path(args.records)
+            if records_path.stat().st_size > MAX_DATASET_BYTES:
+                raise ValueError(
+                    f"Records file exceeds the {MAX_DATASET_BYTES}-byte limit"
+                )
             records = []
-            for line in Path(args.records).read_text(encoding="utf-8-sig").splitlines():
+            for line_number, line in enumerate(
+                records_path.read_text(encoding="utf-8-sig").splitlines(), start=1
+            ):
                 if line.strip() and not line.lstrip().startswith("#"):
+                    if len(line.encode("utf-8")) > MAX_DATASET_LINE_BYTES:
+                        raise ValueError(
+                            f"Line {line_number} exceeds the per-line size limit"
+                        )
                     try:
                         records.append(
                             json.loads(line, object_pairs_hook=_reject_duplicate_keys)
@@ -173,12 +196,25 @@ def main(argv: list[str] | None = None) -> int:
                         # the command reports, not leak a
                         # RecursionError crash, as with the
                         # dataset and mistake loaders.
-                        raise ValueError("Records file must contain valid JSONL") from exc
+                        raise ValueError(
+                            f"Invalid JSONL on line {line_number}"
+                        ) from exc
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(
+                            f"Invalid JSONL on line {line_number}"
+                        ) from exc
+                    except ValueError as exc:
+                        raise ValueError(f"Line {line_number}: {exc}") from exc
             baseline = None
             if args.baseline:
+                baseline_path = Path(args.baseline)
+                if baseline_path.stat().st_size > MAX_DATASET_BYTES:
+                    raise ValueError(
+                        f"Baseline file exceeds the {MAX_DATASET_BYTES}-byte limit"
+                    )
                 try:
                     baseline = json.loads(
-                        Path(args.baseline).read_text(encoding="utf-8-sig"),
+                        baseline_path.read_text(encoding="utf-8-sig"),
                         object_pairs_hook=_reject_duplicate_keys,
                     )
                 except RecursionError as exc:
@@ -194,13 +230,26 @@ def main(argv: list[str] | None = None) -> int:
             cases = load_dataset(args.dataset)
             client_a = OpenAICompatibleClient(base_url=args.base_url, model=args.model_a)
             client_b = OpenAICompatibleClient(base_url=args.base_url, model=args.model_b)
-            if client_a.model == client_b.model:
+            def _fold_model_name(name: str) -> str:
+                return " ".join(
+                    unicodedata.normalize("NFC", name).split()
+                ).casefold()
+
+            if _fold_model_name(client_a.model) == _fold_model_name(
+                client_b.model
+            ):
                 # Two spellings of one model compare the
                 # model against itself: the client strips
                 # padding, so "--model-a ' m1 '" beside
                 # "--model-b m1" names one responder twice
                 # and the cross-check would report a
-                # self-agreement as a comparison.
+                # self-agreement as a comparison. Names
+                # fold the way responder names fold in
+                # the cross-check, so a case variant
+                # fails here with the dialogue verdict
+                # instead of travelling on as two
+                # responders the cross-check then
+                # rejects as one duplicated name.
                 raise ValueError("dialogue requires two different models")
             # Responder names are the model ids the
             # clients carry: the client strips padding,
