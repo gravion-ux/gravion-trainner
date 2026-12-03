@@ -158,15 +158,26 @@ def main(argv: list[str] | None = None) -> int:
             records = []
             for line in Path(args.records).read_text(encoding="utf-8-sig").splitlines():
                 if line.strip() and not line.lstrip().startswith("#"):
-                    records.append(
-                        json.loads(line, object_pairs_hook=_reject_duplicate_keys)
-                    )
+                    try:
+                        records.append(
+                            json.loads(line, object_pairs_hook=_reject_duplicate_keys)
+                        )
+                    except RecursionError as exc:
+                        # A record nested past the decoder
+                        # limit must fail as a value error
+                        # the command reports, not leak a
+                        # RecursionError crash, as with the
+                        # dataset and mistake loaders.
+                        raise ValueError("Records file must contain valid JSONL") from exc
             baseline = None
             if args.baseline:
-                baseline = json.loads(
-                    Path(args.baseline).read_text(encoding="utf-8-sig"),
-                    object_pairs_hook=_reject_duplicate_keys,
-                )
+                try:
+                    baseline = json.loads(
+                        Path(args.baseline).read_text(encoding="utf-8-sig"),
+                        object_pairs_hook=_reject_duplicate_keys,
+                    )
+                except RecursionError as exc:
+                    raise ValueError("Baseline file must contain valid JSON") from exc
             report = accuracy_report(records, baseline=baseline)
             payload = {**report, "compact": compact_report(report)}
             output = _write_json(args.output, payload)

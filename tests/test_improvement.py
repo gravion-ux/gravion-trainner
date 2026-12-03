@@ -1290,6 +1290,31 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(result["catalog_parameters"], 10)
         self.assertEqual(result["models_missing_id"], ["<unnamed>"])
 
+    def test_deeply_nested_json_weights_fail_as_value_error(self):
+        # The numeric-leaf walk is iterative so deeply
+        # nested weights cannot hit the recursion limit,
+        # but the JSON decode itself recurses: a file
+        # nested past the decoder limit must fail with
+        # the weights verdict, not leak a RecursionError
+        # crash past every ValueError handler.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.json"
+            weights.write_text("[" * 30000 + "1" + "]" * 30000, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "valid JSON"):
+                count_parameters_in_json_file(weights)
+
+    def test_deeply_nested_catalog_fails_as_value_error(self):
+        # A catalog nested past the decoder limit must
+        # fail with the catalog verdict, not leak a
+        # RecursionError crash.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                '{"models": ' + "[" * 30000 + "]" * 30000 + "}", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "valid JSON"):
+                count_catalog_parameters(catalog)
+
     def test_capacity_plan_is_honest_about_target(self):
         plan = capacity_plan(30_000_000_000, current_parameters=12_709_042)
         self.assertFalse(plan["target_reached"])
@@ -1494,6 +1519,23 @@ class ImprovementTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaises(ValueError):
+                load_mistakes(path)
+
+    def test_load_mistakes_deeply_nested_line_fails_as_value_error(self):
+        # A mistake line nested past the decoder limit
+        # must fail with the line verdict, not leak a
+        # RecursionError crash past every ValueError
+        # handler, as deeply nested weights JSON does.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(
+                '{"prompt": "p", "rejected": "r", "corrected": "c", "x": '
+                + "[" * 30000
+                + "]" * 30000
+                + "}",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "Invalid JSONL on line 1"):
                 load_mistakes(path)
 
     def test_load_mistakes_rejects_conflicting_aliases(self):
@@ -2020,6 +2062,26 @@ class RejectedOutputRespacingTests(unittest.TestCase):
         self.assertEqual(failed["output"], "")
         self.assertEqual(failed["failure"], "RuntimeError")
         self.assertTrue(result["results"][1]["passed"])
+
+    def test_non_callable_responder_rejected_cleanly(self):
+        # A responder that is not callable is a caller
+        # error, not a responder that fails every case:
+        # recording it as a per-case TypeError failure
+        # would report a broken argument as a model that
+        # answered nothing, as the dialogue cross-check
+        # rejects non-callable responders before any
+        # case runs.
+        mistakes = [
+            {
+                "prompt": "Explain TLS",
+                "rejected": "TLS is a file format",
+                "corrected": "TLS provides encryption and authentication",
+                "route": "chat",
+            }
+        ]
+        for responder in (None, "not-a-callable"):
+            with self.assertRaisesRegex(ValueError, "callable"):
+                check_mistake_regressions(mistakes, responder)
 
 
 if __name__ == "__main__":

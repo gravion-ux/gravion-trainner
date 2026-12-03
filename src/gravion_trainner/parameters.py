@@ -99,6 +99,13 @@ def count_parameters_in_json_file(path: str | Path) -> int:
         raise ValueError(f"Cannot read weights file: {exc}") from exc
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Weights file must contain valid JSON: {weights_path}") from exc
+    except RecursionError as exc:
+        # The leaf walk below is iterative, but the JSON
+        # decode itself recurses: a file nested past the
+        # decoder limit must fail with the weights
+        # verdict, not leak a RecursionError crash past
+        # every ValueError handler.
+        raise ValueError(f"Weights file must contain valid JSON: {weights_path}") from exc
     total = count_numeric_leaves(decoded)
     if total == 0:
         # A JSON weights file with no numeric leaves
@@ -408,6 +415,11 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     except OSError as exc:
         raise ValueError(f"Cannot read catalog file: {exc}") from exc
     except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Catalog file must contain valid JSON: {catalog_path}") from exc
+    except RecursionError as exc:
+        # A catalog nested past the decoder limit must
+        # fail with the catalog verdict, not leak a
+        # RecursionError crash, as with weights JSON.
         raise ValueError(f"Catalog file must contain valid JSON: {catalog_path}") from exc
     models = decoded.get("models", decoded) if isinstance(decoded, dict) else decoded
     if not isinstance(models, list):

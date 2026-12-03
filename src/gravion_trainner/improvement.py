@@ -102,6 +102,11 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raw = json.loads(line, object_pairs_hook=_reject_duplicate_keys)
         except json.JSONDecodeError as exc:
             raise ValueError(f"Invalid JSONL on line {line_number}") from exc
+        except RecursionError as exc:
+            # A line nested past the decoder limit must
+            # fail with the line verdict, not leak a
+            # RecursionError crash, as with weights JSON.
+            raise ValueError(f"Invalid JSONL on line {line_number}") from exc
         except ValueError as exc:
             raise ValueError(f"Line {line_number}: {exc}") from exc
         if not isinstance(raw, dict):
@@ -416,6 +421,15 @@ def check_mistake_regressions(
     cases = mistake_regression_cases(mistakes)
     if not cases:
         raise ValueError("At least one usable mistake record is required")
+    if not callable(responder):
+        # A responder that is not callable is a caller
+        # error, not a responder that fails every case:
+        # recording it as a per-case TypeError failure
+        # would report a broken argument as a model that
+        # answered nothing, as the dialogue cross-check
+        # rejects non-callable responders before any
+        # case runs.
+        raise ValueError("Responder must be a callable")
     # Compare through the same folding that decides
     # whether a record carries preference signal: a
     # rejected output repeated with different spacing

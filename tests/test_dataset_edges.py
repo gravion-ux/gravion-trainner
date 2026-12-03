@@ -105,3 +105,20 @@ class DatasetEdgesTest(unittest.TestCase):
             path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_dataset(path)
+
+    def test_deeply_nested_line_fails_as_value_error(self):
+        # A dataset line nested past the decoder limit
+        # must fail with the line verdict, not leak a
+        # RecursionError crash past every ValueError
+        # handler.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "data.jsonl"
+            path.write_text(
+                '{"id": "a", "prompt": "p", "expected_contains": ["x"], "x": '
+                + "[" * 30000
+                + "]" * 30000
+                + "}",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "Invalid JSONL on line 1"):
+                load_dataset(path)

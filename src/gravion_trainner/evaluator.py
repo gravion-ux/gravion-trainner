@@ -68,6 +68,11 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raw = json.loads(line, object_pairs_hook=_reject_duplicate_keys)
         except json.JSONDecodeError as exc:
             raise ValueError(f"Invalid JSONL on line {line_number}") from exc
+        except RecursionError as exc:
+            # A line nested past the decoder limit must
+            # fail with the line verdict, not leak a
+            # RecursionError crash, as with weights JSON.
+            raise ValueError(f"Invalid JSONL on line {line_number}") from exc
         except ValueError as exc:
             raise ValueError(f"Line {line_number}: {exc}") from exc
         if not isinstance(raw, dict):
@@ -416,7 +421,7 @@ class OpenAICompatibleClient:
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"Model endpoint returned HTTP {exc.code}") from exc
         except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException,
-                json.JSONDecodeError, UnicodeDecodeError) as exc:
+                json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
             raise RuntimeError(f"Model endpoint request failed: {exc.__class__.__name__}") from exc
 
         try:
