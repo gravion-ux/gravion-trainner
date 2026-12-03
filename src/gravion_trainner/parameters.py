@@ -647,7 +647,14 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             # its repr instead of hiding which entry
             # lacks a count behind "<unnamed>".
             if isinstance(name, str) and name.strip():
-                missing_count.append(name.strip())
+                # Name the gap by the folded id, as the
+                # duplicate check names it: a stripped
+                # spelling would report "Web  Search"
+                # here while every other report calls
+                # the same model "web search".
+                missing_count.append(
+                    " ".join(unicodedata.normalize("NFC", name).split()).casefold()
+                )
             elif name is not None and not isinstance(name, str):
                 missing_count.append(repr(name))
             else:

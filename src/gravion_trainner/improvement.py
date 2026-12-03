@@ -408,7 +408,12 @@ def mistake_regression_cases(mistakes: list[dict[str, Any]]) -> list[EvalCase]:
                 f"mistake-regression-{index}",
                 str(mistake["prompt"]),
                 _key_terms(str(mistake["corrected"])),
-                _route_display_name(mistake),
+                # Store the folded route as the intent,
+                # as the dataset loader stores folded
+                # intents: "Chat" beside "chat" is one
+                # intent, and keeping the display
+                # spelling would split it downstream.
+                _fold_route_name(mistake.get("route", "unknown")),
             )
         )
     return cases

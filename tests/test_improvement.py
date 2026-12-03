@@ -619,6 +619,27 @@ class ParameterTests(unittest.TestCase):
             result = count_catalog_parameters(catalog)
         self.assertEqual(result["models_missing_count"], ["7"])
 
+    def test_count_catalog_parameters_names_missing_counts_folded(self):
+        # A missing-count entry is named by the folded
+        # id, as the duplicate check names it, so one
+        # model keeps one spelling across reports.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "a", "parameter_count": 100},
+                            {"id": "Web  Search"},
+                            {"id": "cafe\u0301"},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = count_catalog_parameters(catalog)
+        self.assertEqual(result["models_missing_count"], ["web search", "caf\u00e9"])
+
     def test_preference_pairs_skip_identical_outputs_and_gate_rejects_nan(self):
         # A pair whose rejected and corrected outputs match
         # teaches nothing, and a NaN score must fail loudly
@@ -1380,6 +1401,13 @@ class ParameterTests(unittest.TestCase):
         record = dict(base, route=" chat ")
         self.assertEqual(build_preference_pairs([record])[0]["route"], "chat")
         self.assertEqual(mistake_regression_cases([record])[0].intent, "chat")
+        # The regression case stores the folded route
+        # as its intent, as dataset cases store folded
+        # intents, while the preference pair keeps the
+        # route's display spelling.
+        record = dict(base, route="Web  Search")
+        self.assertEqual(build_preference_pairs([record])[0]["route"], "Web  Search")
+        self.assertEqual(mistake_regression_cases([record])[0].intent, "web search")
 
     def test_non_string_route_rejected_cleanly(self):
         # A stated route that is not a string is
