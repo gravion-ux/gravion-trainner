@@ -131,11 +131,17 @@ def _count_npy_array(data: bytes, name: str) -> int:
     """Count elements in one .npy payload using only its header."""
     if len(data) < 10 or data[:6] != b"\x93NUMPY":
         raise ValueError(f"Weights archive entry is not a .npy array: {name}")
-    major = data[6]
-    if major == 1:
+    # The header layouts this counter reads are
+    # versions 1.0, 2.0 and 3.0: any other pair (such
+    # as 1.7) states a layout the counter cannot
+    # verify, so counting its shape would report
+    # parameters from a header nobody checked, as an
+    # unknown descr kind would.
+    major, minor = data[6], data[7]
+    if (major, minor) == (1, 0):
         header_len = struct.unpack_from("<H", data, 8)[0]
         header_start = 10
-    elif major in (2, 3):
+    elif (major, minor) in ((2, 0), (3, 0)):
         if len(data) < 12:
             raise ValueError(f"Weights archive entry has a truncated header: {name}")
         header_len = struct.unpack_from("<I", data, 8)[0]

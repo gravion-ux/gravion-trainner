@@ -513,7 +513,7 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     by_route = Counter(display_route(mistake) for mistake in mistakes)
     weakest_route, weakest_count = sorted(by_route.items(), key=lambda item: (-item[1], item[0]))[0]
 
-    def valid_score(value: Any) -> float | None:
+    def exact_score(value: Any) -> Fraction | None:
         # Scores are accuracies: only a finite number in
         # 0..1 counts. A NaN, infinite, out-of-range,
         # boolean or non-numeric score from a direct
@@ -532,31 +532,53 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
             return None
         if not 0 <= value <= 1:
             return None
-        return float(value)
+        # Keep the exact stored value, as the gates do:
+        # converting to float first can tie two routes
+        # whose exact accuracies differ (a Fraction 1/3
+        # and a Decimal 0.33333333333333334 share one
+        # float, yet the fraction is the weaker route),
+        # and the weakest-route ranking below would
+        # name the wrong route on alphabetical order.
+        if isinstance(value, float):
+            # A float score states a decimal accuracy,
+            # so its exact value is the decimal it
+            # spells, as in the accuracy gates.
+            return Fraction(Decimal(str(value)))
+        if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
+            # Fraction(Decimal) materializes
+            # 10**exponent: an exponent this far out
+            # names a value below float resolution, so
+            # its float conversion already decides it,
+            # as in the experiment gate.
+            return Fraction(float(value))
+        return Fraction(value)
 
-    margins = []
+    margins: list[Fraction] = []
     for mistake in mistakes:
-        before = valid_score(mistake.get("score_before"))
-        after = valid_score(mistake.get("score_after"))
+        before = exact_score(mistake.get("score_before"))
+        after = exact_score(mistake.get("score_after"))
         if before is not None and after is not None:
             margins.append(after - before)
     _, dedup = dedupe_mistakes(mistakes)
-    route_scores: dict[str, list[float]] = {}
+    route_scores: dict[str, list[Fraction]] = {}
     for mistake in mistakes:
-        score = valid_score(mistake.get("score_after"))
+        score = exact_score(mistake.get("score_after"))
         if score is not None:
             route_scores.setdefault(display_route(mistake), []).append(score)
     raw_route_accuracy = {
-        route: sum(scores) / len(scores) for route, scores in sorted(route_scores.items())
+        route: sum(scores, Fraction(0)) / len(scores)
+        for route, scores in sorted(route_scores.items())
     }
     route_accuracy = {
-        route: round(accuracy, 4) for route, accuracy in raw_route_accuracy.items()
+        route: round(float(accuracy), 4)
+        for route, accuracy in raw_route_accuracy.items()
     }
-    # Rank the weakest route on the raw accuracy, not
-    # the rounded report value: two routes can both
-    # report 0.9 while their raw accuracies differ,
-    # and the weaker one must still rank first, as
-    # with weakest intents in accuracy_report.
+    # Rank the weakest route on the exact raw
+    # accuracy, not the rounded report value: two
+    # routes can both report 0.9 while their raw
+    # accuracies differ, and the weaker one must
+    # still rank first, as with weakest intents in
+    # accuracy_report.
     weakest_accuracy_route = (
         sorted(raw_route_accuracy.items(), key=lambda item: (item[1], item[0]))[0][0]
         if raw_route_accuracy
@@ -571,7 +593,11 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         "weakest_route": weakest_route,
         "weakest_accuracy_route": weakest_accuracy_route,
         "weakest_route_share": round(weakest_count / len(mistakes), 4),
-        "average_margin": round(sum(margins) / len(margins), 4) if margins else None,
+        # Decide the margin on the exact stored scores,
+        # report the rounded one: float subtraction can
+        # move the mean across a rounding boundary the
+        # exact margins never cross, as in the gates.
+        "average_margin": round(float(sum(margins, Fraction(0)) / len(margins)), 4) if margins else None,
         "preference_pair_count": len(build_preference_pairs(mistakes)),
     }
 

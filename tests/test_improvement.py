@@ -204,6 +204,50 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("flags.npy", _npy_bytes("|b1", (5,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_unknown_npy_versions(self):
+        # The header layouts the counter reads are
+        # versions 1.0, 2.0 and 3.0: a header stating
+        # 1.7 or 2.1 names a layout nobody verified, so
+        # counting its shape would report parameters
+        # from a corrupt header, while the defined
+        # versions still count their stored elements.
+        def versioned_npy(major, minor):
+            header = b"{'descr': '<f4', 'fortran_order': False, 'shape': (2,), }"
+            if major == 1:
+                padding = 64 - ((10 + len(header) + 1) % 64)
+                header = header + b" " * padding + b"\n"
+                return (
+                    b"\x93NUMPY"
+                    + bytes([major, minor])
+                    + struct.pack("<H", len(header))
+                    + header
+                    + b"\x00" * 8
+                )
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY"
+                + bytes([major, minor])
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * 8
+            )
+
+        for major, minor in ((1, 7), (2, 1), (3, 2), (4, 0)):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                    archive.writestr("bad.npy", versioned_npy(major, minor))
+                with self.assertRaisesRegex(ValueError, "unsupported .npy version"):
+                    count_parameters_in_npz_file(weights)
+        for major, minor in ((1, 0), (2, 0), (3, 0)):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", versioned_npy(major, minor))
+                self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_non_ascii_descr_digits(self):
         # Only ASCII digits form a descr size: a
         # superscript digit in the size or subarray
@@ -1410,6 +1454,36 @@ class ImprovementTests(unittest.TestCase):
         ]
         summary = summarize_mistakes(mistakes)
         self.assertEqual(summary["route_accuracy"], {"a_route": 0.9, "b_route": 0.9})
+        self.assertEqual(summary["weakest_accuracy_route"], "b_route")
+
+    def test_summary_ranks_weakest_accuracy_route_on_exact_scores(self):
+        # A Fraction 1/3 and a Decimal
+        # 0.33333333333333334 share one float, yet the
+        # fraction is the weaker route: averaging the
+        # float conversions ties the routes and names
+        # a_route weakest on alphabetical order alone,
+        # while the exact scores rank b_route first.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        mistakes = [
+            {
+                "prompt": "first prompt",
+                "rejected": "wrong",
+                "corrected": "right answer one",
+                "route": "a_route",
+                "score_after": Decimal("0.33333333333333334"),
+            },
+            {
+                "prompt": "second prompt",
+                "rejected": "wrong",
+                "corrected": "right answer two",
+                "route": "b_route",
+                "score_after": Fraction(1, 3),
+            },
+        ]
+        summary = summarize_mistakes(mistakes)
+        self.assertEqual(summary["route_accuracy"], {"a_route": 0.3333, "b_route": 0.3333})
         self.assertEqual(summary["weakest_accuracy_route"], "b_route")
 
     def test_summary_folds_route_names_like_dedupe(self):
