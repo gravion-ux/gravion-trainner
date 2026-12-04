@@ -114,6 +114,26 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             ProjectSpec("gravion-ai", "core_ai", "Platform.", ("ch\u2028at",))
 
 
+    def test_project_specs_reject_path_separators_in_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A separator splits one identity into path
+        # segments wherever identities join report
+        # paths, so name, role and capability
+        # identities reject it; the free-text
+        # description keeps its slashes.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion/ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core\\ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web/search",))
+        described = ProjectSpec(
+            "gravion-ai", "core_ai", "Chat/support platform.", ("chat",)
+        )
+        self.assertEqual(described.description, "Chat/support platform.")
+
+
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
         from gravion_trainner.cli import _write_json

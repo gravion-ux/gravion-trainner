@@ -26,6 +26,17 @@ class ProjectSpec:
                 raise ValueError(
                     f"Project {field_name} must not contain invisible characters"
                 )
+            # Name and role are identities matched
+            # across reports: a path separator splits
+            # one identity into path segments, so a
+            # name carrying one files as a different
+            # project wherever identities join paths.
+            # The description is free text and keeps
+            # its slashes.
+            if field_name in ("name", "role") and ("/" in value or "\\" in value):
+                raise ValueError(
+                    f"Project {field_name} must not contain path separators"
+                )
             # Identity fields fold like capabilities
             # below: whitespace runs collapse and
             # canonically equivalent spellings unify, so
@@ -56,6 +67,19 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain invisible characters"
+            )
+        # Capabilities are identities too: a path
+        # separator splits one capability into path
+        # segments wherever capability names join
+        # report paths, as with the name and role
+        # identities above.
+        if any(
+            "/" in capability or "\\" in capability
+            for capability in self.capabilities
+            if isinstance(capability, str)
+        ):
+            raise ValueError(
+                "Project capabilities must not contain path separators"
             )
         # Capabilities fold the way intent and route
         # names fold across the trainer: whitespace runs
