@@ -93,6 +93,19 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
                 "gravion-ai", "core_ai", "Platform.", ("cafe\u0301", "caf\u00e9")
             )
 
+    def test_project_specs_reject_invisible_characters(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A zero-width or control character is
+        # invisible in listings, so a name or
+        # capability carrying one could impersonate
+        # a clean spelling while comparing as a
+        # different project.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion\u200b-ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("ch\u0007at",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

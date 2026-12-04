@@ -20,6 +20,26 @@ class DatasetEdgesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_dataset(path)
 
+    def test_invisible_character_in_id_rejected(self):
+        # A zero-width character in an id is invisible
+        # in listings, so the id could impersonate a
+        # clean id while comparing as a different case.
+        # The prompt is evaluated text and may carry a
+        # newline.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "data.jsonl"
+            rows = [
+                {"id": "a\u200bb", "prompt": "p", "expected_contains": ["x"]},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "control or format"):
+                load_dataset(path)
+            rows = [
+                {"id": "a", "prompt": "line one\nline two", "expected_contains": ["x"]},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            self.assertEqual(len(load_dataset(path)), 1)
+
     def test_duplicate_json_key_rejected(self):
         # A repeated key keeps only the last value under a
         # plain decode, so the earlier field would vanish

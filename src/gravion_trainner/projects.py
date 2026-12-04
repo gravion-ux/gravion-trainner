@@ -16,6 +16,16 @@ class ProjectSpec:
             value = getattr(self, field_name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Project {field_name} must be a non-empty string")
+            # Control and format characters are
+            # invisible in every listing, so a name
+            # carrying one can impersonate a clean
+            # name while comparing as a different
+            # project: reject them instead of
+            # folding them away silently.
+            if any(unicodedata.category(char) in ("Cc", "Cf") for char in value):
+                raise ValueError(
+                    f"Project {field_name} must not contain control or format characters"
+                )
             # Identity fields fold like capabilities
             # below: whitespace runs collapse and
             # canonically equivalent spellings unify, so
@@ -50,6 +60,14 @@ class ProjectSpec:
             for capability in capabilities
         ):
             raise ValueError("Project capabilities must be non-empty strings")
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf")
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain control or format characters"
+            )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
             raise ValueError("Project capabilities must not repeat")
