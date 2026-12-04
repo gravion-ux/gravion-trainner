@@ -82,6 +82,27 @@ class DatasetEdgesTest(unittest.TestCase):
         right = EvalCase("b", "find flights", ["x"], "web search")
         self.assertEqual(case_fingerprint(left), case_fingerprint(right))
 
+    def test_case_fingerprint_rejects_malformed_cases(self):
+        # The fingerprint is public API: a non-record
+        # leaked an AttributeError, a non-string prompt
+        # or phrase leaked a TypeError from the
+        # normaliser, and a bare-string
+        # expected_contains fingerprinted its characters
+        # as phrases. Each is the caller error the
+        # dedupe already names.
+        from gravion_trainner.evaluator import EvalCase, case_fingerprint
+
+        for bad in (
+            "not a case",
+            EvalCase("a", 123, ["x"], "chat"),
+            EvalCase("a", "prompt", ["x"], 123),
+            EvalCase("a", "prompt", "xy", "chat"),
+            EvalCase("a", "prompt", [123], "chat"),
+            EvalCase("a", "prompt", [], "chat"),
+        ):
+            with self.assertRaises(ValueError):
+                case_fingerprint(bad)
+
     def test_near_duplicate_intent_whitespace_variant_deduped(self):
         # The near-duplicate intent gate folds whitespace
         # the same way, or a whitespace variant of one

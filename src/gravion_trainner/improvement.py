@@ -183,6 +183,23 @@ def _route_display_name(mistake: dict[str, Any]) -> str:
 
 
 def mistake_fingerprint(mistake: dict[str, Any]) -> str:
+    # The fingerprint is public API, so a direct caller
+    # gets the dedupe verdicts here too: a non-record
+    # leaks an AttributeError off .get, and a
+    # non-string prompt or output stringified into the
+    # payload fingerprints 123 like "123", merging two
+    # different malformed records as exact duplicates.
+    # Fail as the caller error it is, as the dedupe
+    # rejects the same record before fingerprinting it.
+    if not isinstance(mistake, dict):
+        raise ValueError("mistake records must be objects")
+    for field in ("prompt", "rejected", "corrected"):
+        value = mistake.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"mistake {field} must be a non-empty string")
+    route = mistake.get("route")
+    if route is not None and not isinstance(route, str):
+        raise ValueError("mistake route must be a string")
     # Word order carries meaning (30 Nov 2026 cycle): a
     # sorted token set fingerprints "dog bites man" and
     # "man bites dog" alike, so the prompt keeps its

@@ -1351,6 +1351,26 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(len(kept), 1)
         self.assertEqual(report["duplicates"][0]["kind"], "exact")
 
+    def test_mistake_fingerprint_rejects_malformed_records(self):
+        # The fingerprint is public API: a non-record
+        # leaked an AttributeError, and a non-string
+        # prompt stringified into the payload
+        # fingerprinted 123 like "123", merging two
+        # different malformed records as exact
+        # duplicates. Each is the caller error the
+        # dedupe already names.
+        base = {"prompt": "hello", "rejected": "wrong", "corrected": "right"}
+        for bad in (
+            "not a record",
+            dict(base, prompt=123),
+            dict(base, rejected=["wrong"]),
+            dict(base, corrected=""),
+            dict(base, route=123),
+            {"prompt": "hello"},
+        ):
+            with self.assertRaises(ValueError):
+                mistake_fingerprint(bad)
+
     def test_canonically_equivalent_text_folds_alike(self):
         # Composed and decomposed spellings of one
         # word are the same text: without NFC folding

@@ -142,6 +142,32 @@ def _tokens(text: str) -> set[str]:
 
 def case_fingerprint(case: EvalCase) -> str:
     """Return a stable fingerprint for exact duplicate detection."""
+    # The fingerprint is public API, so a direct caller
+    # gets the dedupe verdicts here too: a non-record
+    # leaks an AttributeError off its fields, a
+    # non-string prompt or phrase leaks a TypeError
+    # from the normaliser, and a bare-string
+    # expected_contains fingerprints its characters as
+    # phrases. Fail as the caller error it is, as the
+    # dedupe rejects the same case before
+    # fingerprinting it.
+    if not isinstance(case, EvalCase):
+        raise ValueError("cases must be eval case records")
+    if not isinstance(case.prompt, str) or not case.prompt.strip():
+        raise ValueError("case prompt must be a non-empty string")
+    if not isinstance(case.intent, str) or not case.intent.strip():
+        raise ValueError("case intent must be a non-empty string")
+    if (
+        not isinstance(case.expected_contains, list)
+        or not case.expected_contains
+        or any(
+            not isinstance(item, str) or not item.strip()
+            for item in case.expected_contains
+        )
+    ):
+        raise ValueError(
+            "case expected phrases must be a non-empty list of non-empty strings"
+        )
     payload = {
         # Fold internal whitespace as the loader does, so
         # "web  search" and "web search" state one intent
