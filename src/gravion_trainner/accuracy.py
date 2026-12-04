@@ -34,6 +34,13 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
             # intent is rejected at load time.
             raise ValueError(f"{label} must be a string")
         if isinstance(value, str) and value.strip():
+            if any(unicodedata.category(char) in ("Cc", "Cf") for char in value):
+                # A label is an identity matched across
+                # records and reports: an invisible
+                # character splits one intent into two
+                # groups nobody can tell apart in a
+                # listing, as with dataset intents.
+                raise ValueError(f"{label} must not contain control or format characters")
             stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
             if chosen is None:
                 chosen = value.strip()
@@ -123,6 +130,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             name = intent.strip()
             if not name:
                 raise ValueError("baseline intent names must not be empty")
+            if any(unicodedata.category(char) in ("Cc", "Cf") for char in name):
+                # An invisible character in a baseline
+                # intent name never matches the
+                # candidate's clean name, so its
+                # regression hides behind a group
+                # nobody can see in a listing.
+                raise ValueError(
+                    "baseline intent names must not contain control or format characters"
+                )
             if _fold_intent_name(name) in seen_folded:
                 raise ValueError(f"baseline intent {name} is duplicated")
             seen_folded.add(_fold_intent_name(name))
@@ -188,6 +204,10 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
         name = intent.strip()
         if not name:
             raise ValueError("baseline intent names must not be empty")
+        if any(unicodedata.category(char) in ("Cc", "Cf") for char in name):
+            raise ValueError(
+                "baseline intent names must not contain control or format characters"
+            )
         if _fold_intent_name(name) in seen_folded:
             raise ValueError(f"baseline intent {name} is duplicated")
         seen_folded.add(_fold_intent_name(name))
@@ -448,6 +468,13 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
         # intent twice instead of hiding a duplicate
         # behind a mismatched name.
         name = intent.strip()
+        if any(unicodedata.category(char) in ("Cc", "Cf") for char in name):
+            # An invisible character makes one
+            # regression entry list an intent no
+            # recomputation can match, so the entry
+            # blocks promotion under a name nobody
+            # can see in the report.
+            raise ValueError(f"{prefix} intent must not contain control or format characters")
         if _fold_intent_name(name) in seen:
             raise ValueError(f"{prefix} intent {name} is duplicated")
         seen.add(_fold_intent_name(name))

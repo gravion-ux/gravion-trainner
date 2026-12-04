@@ -40,6 +40,25 @@ class DatasetEdgesTest(unittest.TestCase):
             path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
             self.assertEqual(len(load_dataset(path)), 1)
 
+    def test_invisible_character_in_intent_rejected(self):
+        # An intent is matched across reports, so a
+        # zero-width character splits one intent into
+        # two groups nobody can tell apart; a clean
+        # intent loads as before.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "data.jsonl"
+            rows = [
+                {"id": "a", "prompt": "p", "expected_contains": ["x"], "intent": "greet\u200bing"},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "control or format"):
+                load_dataset(path)
+            rows = [
+                {"id": "a", "prompt": "p", "expected_contains": ["x"], "intent": "greeting"},
+            ]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            self.assertEqual(load_dataset(path)[0].intent, "greeting")
+
     def test_duplicate_json_key_rejected(self):
         # A repeated key keeps only the last value under a
         # plain decode, so the earlier field would vanish

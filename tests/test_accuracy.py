@@ -1341,6 +1341,47 @@ class AccuracyCliTests(unittest.TestCase):
                 baseline={"  ": 1.0},
             )
 
+    def test_invisible_characters_in_intent_names_rejected(self):
+        # An intent name is matched across records and
+        # reports, so a zero-width character splits one
+        # intent into two groups nobody can tell apart:
+        # record labels, baseline names and regression
+        # entries all reject it, while clean names
+        # score as before.
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            accuracy_report(
+                [{"expected_intent": "ch\u200bat", "predicted_intent": "chat"}]
+            )
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                baseline={"ch\u200bat": 1.0},
+            )
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            promotion_gate(
+                {"accuracy": 0.9},
+                {
+                    "accuracy": 0.95,
+                    "regressions": [{"intent": "ch\u200bat", "drop": 0.1}],
+                },
+                tests_passed=True,
+            )
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            dedupe_cases(
+                [
+                    EvalCase(
+                        case_id="a",
+                        prompt="hi",
+                        expected_contains=["x"],
+                        intent="ch\u200bat",
+                    )
+                ]
+            )
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_promotion_gate_rejects_malformed_regression_numbers(self):
         # A supplied regression entry blocks promotion,
         # so a malformed accuracy or drop field must

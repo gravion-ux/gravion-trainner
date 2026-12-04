@@ -121,6 +121,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                 value = raw[field]
                 if not isinstance(value, str) or not value.strip():
                     raise ValueError(f"Line {line_number}: {field} must be a non-empty string")
+                if any(unicodedata.category(char) in ("Cc", "Cf") for char in value):
+                    # An intent is an identity matched
+                    # across reports: an invisible
+                    # character splits one intent into
+                    # two groups nobody can tell apart
+                    # in a listing, as with case ids.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain control or format characters"
+                    )
                 stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
                     # Store the folded form, not the raw
@@ -167,6 +176,14 @@ def case_fingerprint(case: EvalCase) -> str:
         raise ValueError("case prompt must be a non-empty string")
     if not isinstance(case.intent, str) or not case.intent.strip():
         raise ValueError("case intent must be a non-empty string")
+    if any(unicodedata.category(char) in ("Cc", "Cf") for char in case.intent):
+        # The loader rejects an intent carrying an
+        # invisible character because it splits one
+        # intent into two indistinguishable groups:
+        # a direct caller gets the same verdict
+        # instead of a fingerprint for a group
+        # nobody can name.
+        raise ValueError("case intent must not contain control or format characters")
     if (
         not isinstance(case.expected_contains, list)
         or not case.expected_contains
@@ -294,6 +311,10 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             )
         if not isinstance(case.intent, str) or not case.intent.strip():
             raise ValueError(f"Case {case.case_id} intent must be a non-empty string")
+        if any(unicodedata.category(char) in ("Cc", "Cf") for char in case.intent):
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain control or format characters"
+            )
         fingerprint = case_fingerprint(case)
         # Case ids name one case, as the loader enforces:
         # a reused id on different content would make
