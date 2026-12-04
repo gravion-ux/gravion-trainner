@@ -215,6 +215,24 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain encoded space characters"
                     )
+                # A caret anchors a pattern wherever
+                # identities join search patterns, so
+                # it matches a position instead of
+                # naming one project exactly there.
+                if "^" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain pattern anchor characters"
+                    )
+                # A tilde anywhere expands or marks
+                # a backup wherever identities join
+                # paths or command lines, not only
+                # at the start, so it files as
+                # something other than the named
+                # project there.
+                if "~" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain home expansion characters"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -419,6 +437,22 @@ class ProjectSpec:
         if any("+" in capability for capability in capabilities):
             raise ValueError(
                 "Project capabilities must not contain encoded space characters"
+            )
+        # A caret anchors a pattern wherever
+        # capability names join search patterns,
+        # so it matches a position instead of
+        # naming one capability exactly there.
+        if any("^" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain pattern anchor characters"
+            )
+        # A tilde anywhere expands or marks a
+        # backup wherever capability names join
+        # paths or command lines, not only at
+        # the start.
+        if any("~" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain home expansion characters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):

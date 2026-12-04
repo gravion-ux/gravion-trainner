@@ -363,6 +363,30 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform @ home, chat+support")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_anchor_and_home_expansion_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle, 04:46
+        # run): a caret anchors a pattern and a
+        # tilde anywhere expands or marks a
+        # backup wherever identities join search
+        # patterns, paths or command lines. The
+        # free-text description keeps its
+        # punctuation.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion^ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core~ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web^search",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web~search",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform ^ home ~ chat", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform ^ home ~ chat")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
