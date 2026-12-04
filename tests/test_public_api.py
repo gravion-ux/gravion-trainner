@@ -183,6 +183,32 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.name, "console-ai")
         self.assertEqual(valid.capabilities, ("web.search",))
 
+    def test_project_specs_reject_colon_and_wildcard_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A colon splits an identity into a drive
+        # or stream name, and a glob wildcard
+        # matches other identities in search
+        # patterns; lettered identities and the
+        # free-text description stay valid.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion:ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core:ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web:search",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion*", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core?ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web*",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform: chat?", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform: chat?")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

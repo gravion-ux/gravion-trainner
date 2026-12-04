@@ -95,6 +95,23 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not start or end with a dot"
                     )
+                # A colon splits an identity into a
+                # drive or stream name on some
+                # filesystems, so it files as a
+                # different project wherever identities
+                # join paths.
+                if ":" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain a colon"
+                    )
+                # A glob wildcard matches other
+                # identities wherever identities join
+                # search patterns, so it can never name
+                # one project exactly.
+                if "*" in folded_value or "?" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain glob wildcards"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -182,6 +199,25 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not start or end with a dot"
+            )
+        # Capabilities join report paths as the name
+        # and role identities do, so a colon splits
+        # one into a drive or stream name instead of
+        # naming a capability.
+        if any(":" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain a colon"
+            )
+        # A glob wildcard matches other capabilities
+        # wherever capability names join search
+        # patterns, so it can never name one
+        # capability exactly.
+        if any(
+            "*" in capability or "?" in capability
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must not contain glob wildcards"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
