@@ -159,6 +159,24 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain quote characters"
                     )
+                # An exclamation mark expands shell
+                # history in interactive shells, so
+                # it rewrites the identity wherever
+                # identities join command lines.
+                if "!" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain history expansion characters"
+                    )
+                # An equals sign splits an identity
+                # into a key and value wherever
+                # identities join assignments or
+                # key-value report fields, so it
+                # can never name one project exactly
+                # there.
+                if "=" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain assignment characters"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -321,6 +339,20 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain quote characters"
+            )
+        # An exclamation mark expands shell history
+        # wherever capability names join command
+        # lines, as with the identity fields above.
+        if any("!" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain history expansion characters"
+            )
+        # An equals sign splits a capability into a
+        # key and value wherever capability names
+        # join assignments or key-value fields.
+        if any("=" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain assignment characters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):

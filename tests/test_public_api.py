@@ -292,6 +292,29 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform (beta) {chat} ~ #notes")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_history_and_assignment_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): an
+        # exclamation mark expands shell history
+        # and an equals sign splits key-value
+        # fields wherever identities join command
+        # lines or assignments. The free-text
+        # description keeps its punctuation.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion!ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core=ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web!search",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web=search",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform! Mode=chat", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform! Mode=chat")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
