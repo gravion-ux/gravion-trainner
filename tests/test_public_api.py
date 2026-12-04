@@ -133,6 +133,29 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(described.description, "Chat/support platform.")
 
+    def test_project_specs_reject_dot_segments_and_punctuation_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A bare dot segment resolves as a
+        # directory wherever identities join
+        # paths, and punctuation alone names
+        # nothing; lettered identities and the
+        # free-text description stay valid.
+        with self.assertRaises(ValueError):
+            ProjectSpec("..", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", ".", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("..",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("---", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("***",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform.", ("web-search",)
+        )
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

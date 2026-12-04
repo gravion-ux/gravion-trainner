@@ -43,11 +43,27 @@ class ProjectSpec:
             # "gravion  ai" beside "gravion ai" (or a
             # decomposed accent beside its composed form)
             # names one project, not two spellings of it.
-            object.__setattr__(
-                self,
-                field_name,
-                " ".join(unicodedata.normalize("NFC", value).split()),
-            )
+            folded_value = " ".join(unicodedata.normalize("NFC", value).split())
+            if field_name in ("name", "role"):
+                # A bare dot segment carries no
+                # separator yet still resolves as a
+                # path segment wherever identities
+                # join paths, so it files as the
+                # current or parent directory instead
+                # of naming a project.
+                if folded_value in (".", ".."):
+                    raise ValueError(
+                        f"Project {field_name} must not be a dot segment"
+                    )
+                # Punctuation alone names nothing: an
+                # identity with no letter or digit
+                # cannot be matched, listed or spoken
+                # as a project name.
+                if not any(char.isalnum() for char in folded_value):
+                    raise ValueError(
+                        f"Project {field_name} must contain a letter or digit"
+                    )
+            object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
             self.capabilities, (tuple, list)
@@ -99,6 +115,22 @@ class ProjectSpec:
             for capability in capabilities
         ):
             raise ValueError("Project capabilities must be non-empty strings")
+        # Capabilities join report paths as the name
+        # and role identities do, so a bare dot
+        # segment resolves as a directory instead of
+        # naming a capability.
+        if any(capability in (".", "..") for capability in capabilities):
+            raise ValueError("Project capabilities must not be dot segments")
+        # Punctuation alone names nothing: a
+        # capability with no letter or digit cannot
+        # be matched or listed as a capability.
+        if any(
+            not any(char.isalnum() for char in capability)
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must contain a letter or digit"
+            )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
             raise ValueError("Project capabilities must not repeat")
