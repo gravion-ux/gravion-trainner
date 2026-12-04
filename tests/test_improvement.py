@@ -179,6 +179,31 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "control or format"):
                 count_parameters_in_npz_file(weights)
 
+    def test_invisible_characters_in_mistake_routes_rejected(self):
+        # A route is matched across the fingerprint,
+        # the dedupe and the summary, so a zero-width
+        # character splits one route into two groups
+        # nobody can tell apart: the loader and the
+        # direct-caller paths all reject it, while a
+        # clean route fingerprints as before.
+        record = {
+            "prompt": "hi",
+            "rejected": "bad",
+            "corrected": "good",
+            "route": "ch\u200bat",
+        }
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            mistake_fingerprint(record)
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            summarize_mistakes([record])
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "mistakes.jsonl"
+            log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "control or format"):
+                load_mistakes(log)
+        clean = {**record, "route": "chat"}
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
     def test_count_parameters_in_npz_rejects_truncated_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.npz"

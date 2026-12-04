@@ -1382,6 +1382,29 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_compact_report_rejects_invisible_intent_and_route_names(self):
+        # The compact summary is what progress logs
+        # quote, so its intent and route identities
+        # reject invisible characters the way record
+        # labels and baseline names do: a quoted name
+        # carrying one matches no recomputation.
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            compact_report({"per_intent": {"ch\u200bat": 0.5}})
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            compact_report({"weakest_intents": ["ch\u200bat"]})
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            compact_report({"weakest_route": "ch\u200bat"})
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            compact_report(
+                {
+                    "weakest_route": "chat",
+                    "by_route": {"chat": 1, "ch\u200bat": 1},
+                    "total": 2,
+                }
+            )
+        compact = compact_report({"weakest_route": "chat"})
+        self.assertEqual(compact["weakest"], "chat")
+
     def test_promotion_gate_rejects_malformed_regression_numbers(self):
         # A supplied regression entry blocks promotion,
         # so a malformed accuracy or drop field must

@@ -825,6 +825,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(intent, str) or not intent.strip():
                 raise ValueError("per_intent intent names must be non-empty strings")
             name = intent.strip()
+            if any(unicodedata.category(char) in ("Cc", "Cf") for char in name):
+                # An invisible character in a quoted
+                # intent name never matches the name a
+                # recomputation produces, so the log
+                # would rank an intent nobody can see,
+                # as with baseline intent names.
+                raise ValueError(
+                    "per_intent intent names must not contain control or format characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -958,6 +967,19 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_intents must be a list of non-empty strings"
             )
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf")
+            for item in weakest_intents
+            for char in item
+        ):
+            # A ranking entry carrying an invisible
+            # character names an intent no recomputation
+            # can match, so it would travel into the
+            # log as a weakest result nobody can verify,
+            # as with per_intent names above.
+            raise ValueError(
+                "weakest_intents must not contain control or format characters"
+            )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -1018,6 +1040,17 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         weakest_route = report["weakest_route"]
         if not isinstance(weakest_route, str) or not weakest_route.strip():
             raise ValueError("weakest_route must be a non-empty string")
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf") for char in weakest_route
+        ):
+            # A weakest route carrying an invisible
+            # character names a route no recomputation
+            # can match, so it would travel into the
+            # log as a result nobody can verify, as
+            # with intent names above.
+            raise ValueError(
+                "weakest_route must not contain control or format characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -1032,6 +1065,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             for route_name, route_count in by_route.items():
                 if not isinstance(route_name, str) or not route_name.strip():
                     raise ValueError("by_route route names must be non-empty strings")
+                if any(
+                    unicodedata.category(char) in ("Cc", "Cf")
+                    for char in route_name
+                ):
+                    # An invisible character splits one
+                    # route's counts into two groups
+                    # nobody can tell apart, so the
+                    # quoted weakest route could rank
+                    # counts no recomputation matches.
+                    raise ValueError(
+                        "by_route route names must not contain control or format characters"
+                    )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")
                 if isinstance(route_count, bool) or not isinstance(route_count, int) or route_count <= 0:

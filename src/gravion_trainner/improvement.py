@@ -136,6 +136,15 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             route = "unknown"
         if not isinstance(route, str) or not route.strip():
             raise ValueError(f"Line {line_number}: route must be a non-empty string")
+        if any(unicodedata.category(char) in ("Cc", "Cf") for char in route):
+            # A route is an identity matched across the
+            # fingerprint, the dedupe and the summary:
+            # an invisible character splits one route
+            # into two groups nobody can tell apart in
+            # a listing, as with intent names.
+            raise ValueError(
+                f"Line {line_number}: route must not contain control or format characters"
+            )
         record["route"] = route.strip()
         for field in ("score_before", "score_after"):
             if field in raw:
@@ -181,6 +190,16 @@ def _fold_route_name(value: Any) -> str:
     # as "unknown", as in the summary.
     if value is None:
         return "unknown"
+    if isinstance(value, str) and any(
+        unicodedata.category(char) in ("Cc", "Cf") for char in value
+    ):
+        # The loader rejects a route carrying an
+        # invisible character because it splits one
+        # route into two indistinguishable groups: a
+        # direct caller gets the same verdict instead
+        # of a fingerprint, dedupe or summary keyed
+        # on a route nobody can name.
+        raise ValueError("mistake route must not contain control or format characters")
     return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold() or "unknown"
 
 
