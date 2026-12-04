@@ -236,6 +236,34 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform; chat [beta]?")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_flag_and_quote_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): a leading
+        # hyphen was accepted and reads as a command
+        # flag wherever identities join command
+        # lines, and a quote splits one identity
+        # into quoted and unquoted parts there and
+        # in quoted report fields. Internal hyphens
+        # and the free-text description stay valid.
+        with self.assertRaises(ValueError):
+            ProjectSpec("-gravion", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "-core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("-chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("grav'ion", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", 'core"ai', "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ('web"search',))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform's \"chat\" - beta", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform's \"chat\" - beta")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

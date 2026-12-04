@@ -124,6 +124,24 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain shell metacharacters"
                     )
+                # A leading hyphen is read as a command
+                # flag wherever identities join command
+                # lines, so it files as an option instead
+                # of naming a project. An internal hyphen
+                # stays valid.
+                if folded_value.startswith("-"):
+                    raise ValueError(
+                        f"Project {field_name} must not start with a hyphen"
+                    )
+                # A quote splits one identity into
+                # quoted and unquoted parts wherever
+                # identities join command lines or
+                # quoted report fields, so it can never
+                # name one project exactly there.
+                if "'" in folded_value or '"' in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain quote characters"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -243,6 +261,25 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain shell metacharacters"
+            )
+        # A leading hyphen is read as a command flag
+        # wherever capability names join command lines,
+        # as with the identity fields above. An
+        # internal hyphen stays valid.
+        if any(capability.startswith("-") for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not start with a hyphen"
+            )
+        # A quote splits one capability into quoted
+        # and unquoted parts wherever capability names
+        # join command lines or quoted report fields,
+        # as with the identity fields above.
+        if any(
+            "'" in capability or '"' in capability
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must not contain quote characters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
