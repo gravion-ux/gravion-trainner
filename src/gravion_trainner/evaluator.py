@@ -268,6 +268,16 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError("cases must be eval case records")
         if not isinstance(case.case_id, str) or not case.case_id.strip():
             raise ValueError("case id must be a non-empty string")
+        if any(unicodedata.category(char) in ("Cc", "Cf") for char in case.case_id):
+            # The loader rejects an id carrying an
+            # invisible character because it can
+            # impersonate a clean id in every listing:
+            # a direct caller bypassing the loader gets
+            # the same verdict instead of a dedup report
+            # naming cases nobody can tell apart.
+            raise ValueError(
+                "case id must not contain control or format characters"
+            )
         if not isinstance(case.prompt, str) or not case.prompt.strip():
             raise ValueError(f"Case {case.case_id} prompt must be a non-empty string")
         if (
@@ -415,18 +425,27 @@ class OpenAICompatibleClient:
         # characters would parse as a different endpoint
         # than the one stated: reject it outright, as
         # the API key check below rejects the same bytes
-        # in a header value. A model name with control
-        # characters is likewise no identifier an
-        # endpoint can name.
+        # in a header value. Format characters are
+        # invisible in every listing too, so an endpoint
+        # or model name carrying one impersonates the
+        # clean spelling while naming a different host
+        # or model: reject them as project and case
+        # identities already do.
         if any(
-            char.isspace() or ord(char) < 32 or ord(char) == 127
+            char.isspace()
+            or ord(char) < 32
+            or ord(char) == 127
+            or unicodedata.category(char) in ("Cc", "Cf")
             for char in self.base_url
         ):
             raise ValueError(
                 "base_url must not contain whitespace or control characters"
             )
         if any(
-            char.isspace() or ord(char) < 32 or ord(char) == 127
+            char.isspace()
+            or ord(char) < 32
+            or ord(char) == 127
+            or unicodedata.category(char) in ("Cc", "Cf")
             for char in self.model
         ):
             # Outer padding was trimmed above, so any
@@ -474,10 +493,18 @@ class OpenAICompatibleClient:
             raise ValueError("Set GRAVION_MODEL to the model identifier supported by your endpoint")
         if not isinstance(self.api_key, str):
             raise ValueError("API key must be a string")
-        if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in self.api_key):
+        if any(
+            char.isspace()
+            or ord(char) < 32
+            or ord(char) == 127
+            or unicodedata.category(char) in ("Cc", "Cf")
+            for char in self.api_key
+        ):
             # The key travels in an Authorization header:
             # whitespace or control characters would break
-            # the header or smuggle a second one, so the
+            # the header or smuggle a second one, and a
+            # format character is invisible in every log
+            # while naming a different credential, so the
             # malformed key fails here instead of at the
             # transport.
             raise ValueError("API key must not contain whitespace or control characters")
@@ -552,6 +579,16 @@ def evaluate(
     if not callable(getattr(client, "complete", None)):
         raise ValueError("Client must provide a complete method")
     model_name = getattr(client, "model", None)
+    if isinstance(model_name, str) and any(
+        unicodedata.category(char) in ("Cc", "Cf") for char in model_name
+    ):
+        # A duck-typed client bypasses the endpoint
+        # client's identity checks: a model name
+        # carrying an invisible character would file
+        # the report under a spelling that impersonates
+        # the clean model name, so it fails here as
+        # the client rejects the same name.
+        raise ValueError("Client model name must not contain control or format characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

@@ -231,6 +231,30 @@ class TrainnerValidationTests(unittest.TestCase):
             base_url="https://api.example.com/v1", model="  test-model  "
         )
         self.assertEqual(padded.model, "test-model")
+        # Format characters are invisible in every
+        # listing, so an endpoint, model or key
+        # carrying one impersonates the clean spelling
+        # while naming a different host, model or
+        # credential: reject them as project and case
+        # identities already do.
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api\u200b.example.com/v1", model="test"
+            )
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1", model="te\u200bst"
+            )
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1", model="te\u00adst"
+            )
+        with self.assertRaisesRegex(ValueError, "whitespace or control"):
+            OpenAICompatibleClient(
+                base_url="https://api.example.com/v1",
+                model="test",
+                api_key="bad\u200bkey",
+            )
 
     def test_report_names_model_in_folded_form(self):
         # A duck-typed client may carry a padded model
@@ -245,6 +269,22 @@ class TrainnerValidationTests(unittest.TestCase):
         cases = [EvalCase("c1", "prompt", ["answer"], "chat")]
         report = evaluate(cases, StubClient())
         self.assertEqual(report["model"], "stub model")
+
+    def test_evaluate_rejects_invisible_model_name(self):
+        # A duck-typed client bypasses the endpoint
+        # client's identity checks: a model name with
+        # an invisible character would file the report
+        # under a spelling impersonating the clean
+        # model name.
+        class StubClient:
+            model = "stub\u200b-model"
+
+            def complete(self, prompt):
+                return "the answer"
+
+        cases = [EvalCase("c1", "prompt", ["answer"], "chat")]
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            evaluate(cases, StubClient())
 
     def test_rejects_empty_expected_phrase_in_dataset(self):
         with tempfile.TemporaryDirectory() as tmp:

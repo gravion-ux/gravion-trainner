@@ -984,6 +984,18 @@ def dialogue_cross_check(
         # instead of failing as the caller error it is.
         if not isinstance(responder_name, str) or not responder_name.strip():
             raise ValueError("Responder names must be non-empty strings")
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf") for char in responder_name
+        ):
+            # An invisible character makes one responder
+            # name impersonate another in the report
+            # while keying scores separately, as a case
+            # id carrying one impersonates a clean id:
+            # reject it instead of reporting one
+            # responder as two.
+            raise ValueError(
+                "Responder names must not contain control or format characters"
+            )
         # Names fold the way intent names fold across
         # reports: "Model-A" beside " model-a " names one
         # responder twice, and keying scores by both

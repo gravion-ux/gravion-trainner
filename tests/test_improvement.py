@@ -1371,6 +1371,15 @@ class ParameterTests(unittest.TestCase):
             dedupe_cases("not cases")
         with self.assertRaises(ValueError):
             dedupe_cases([{"case_id": "1"}])
+        # The loader rejects an id carrying an invisible
+        # character because it can impersonate a clean
+        # id: a direct caller bypassing the loader gets
+        # the same verdict instead of a dedup report
+        # naming cases nobody can tell apart.
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            dedupe_cases(
+                [EvalCase(case_id="a\u200bb", prompt="hi", expected_contains=["x"])]
+            )
         with self.assertRaises(ValueError):
             summarize_mistakes("not mistakes")
         with self.assertRaises(ValueError):
@@ -1429,6 +1438,16 @@ class ParameterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicated"):
             dialogue_cross_check(
                 cases, {"Model-A": responder, " model-a ": responder}
+            )
+        self.assertEqual(calls, [])
+        # An invisible character makes one responder
+        # name impersonate another in the report while
+        # keying scores separately: it fails before any
+        # responder is called, as a case id carrying
+        # one impersonates a clean id.
+        with self.assertRaisesRegex(ValueError, "control or format"):
+            dialogue_cross_check(
+                cases, {"Model-A": responder, "Model\u200b-A": responder}
             )
         self.assertEqual(calls, [])
 
