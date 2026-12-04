@@ -325,6 +325,33 @@ class AccuracyReportTests(unittest.TestCase):
             [{"expected": "chat", "predicted": "incorrect", "count": 2}],
         )
 
+    def test_accuracy_report_confusions_reconcile_for_incorrect_intent(self):
+        # The synthetic failure label folds to
+        # "incorrect", so a failed record whose intent
+        # is itself named "incorrect" states a
+        # predicted label folding to its expected one:
+        # skipping its confusion pair would lose the
+        # failure from the tracking and leave the pair
+        # counts short of total minus correct.
+        report = accuracy_report(
+            [
+                {"expected_intent": "incorrect", "correct": False},
+                {"expected_intent": "chat", "correct": False},
+                {"expected_intent": "chat", "correct": True},
+            ]
+        )
+        self.assertEqual(
+            report["confusion_pairs"],
+            [
+                {"expected": "chat", "predicted": "incorrect", "count": 1},
+                {"expected": "incorrect", "predicted": "incorrect", "count": 1},
+            ],
+        )
+        self.assertEqual(
+            sum(pair["count"] for pair in report["confusion_pairs"]),
+            report["total"] - report["correct"],
+        )
+
     def test_compact_report_is_short_and_structured(self):
         report = accuracy_report(
             [

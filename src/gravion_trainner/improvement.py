@@ -152,7 +152,16 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
 
 
 def _mistake_tokens(mistake: dict[str, Any]) -> set[str]:
-    text = " ".join(str(mistake.get(field, "")) for field in ("prompt", "corrected"))
+    # The rejected output is part of the record: two
+    # mistakes sharing a prompt and correction but
+    # rejecting different outputs carry different
+    # preference signal, so their tokens count toward
+    # the near-duplicate verdict instead of scoring
+    # the pair as identical on prompt and correction
+    # alone.
+    text = " ".join(
+        str(mistake.get(field, "")) for field in ("prompt", "rejected", "corrected")
+    )
     # Unicode word characters, not only a-z0-9: a
     # prompt written in a non-Latin script must
     # contribute its words, or near-duplicate scoring
@@ -316,12 +325,24 @@ def dedupe_mistakes(
         # similarity cannot tell a reordered prompt from
         # its original, so near-duplicate scoring uses
         # ordered token pairs and a reorder scores low.
+        # Bigrams stay inside their own field, and the
+        # rejected output contributes its own: joining
+        # the fields would invent boundary pairs no
+        # field states, and scoring prompt and
+        # correction alone drops a mistake whose only
+        # difference is the output it rejects, losing
+        # its preference pair.
         def _bigrams(record: dict[str, Any]) -> set[tuple[str, str]]:
-            words = re.findall(
-                r"[^\W_]+",
-                unicodedata.normalize("NFC", " ".join(str(record.get(field, "")) for field in ("prompt", "corrected"))).casefold(),
-            )
-            return set(zip(words, words[1:]))
+            pairs: set[tuple[str, str]] = set()
+            for field in ("prompt", "rejected", "corrected"):
+                words = re.findall(
+                    r"[^\W_]+",
+                    unicodedata.normalize(
+                        "NFC", str(record.get(field, ""))
+                    ).casefold(),
+                )
+                pairs |= set(zip(words, words[1:]))
+            return pairs
 
         bigrams = _bigrams(mistake)
         near = False

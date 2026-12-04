@@ -294,7 +294,17 @@ def accuracy_report(
         if correct:
             correct_total += 1
             correct_by_intent[expected] += 1
-        elif _fold_intent_name(predicted) != expected_fold:
+        else:
+            # Every incorrect record carries a confusion
+            # pair, so the pair counts reconcile with
+            # total minus correct: a stated prediction
+            # that folds to the expected intent cannot be
+            # incorrect (the flag check above rejects the
+            # contradiction), but the synthetic failure
+            # label folds to "incorrect", so an intent
+            # itself named "incorrect" would otherwise
+            # lose its failures from the confusion
+            # tracking entirely.
             confusion[(expected, predicted)] += 1
         if score is not None:
             score_totals[expected] += score

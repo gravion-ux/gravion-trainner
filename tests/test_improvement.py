@@ -1237,6 +1237,40 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(report["kept"], 2)
         self.assertEqual(len(kept), 2)
 
+    def test_dedupe_mistakes_keeps_records_rejecting_different_outputs(self):
+        # Near-duplicate scoring read only the prompt
+        # and correction, so two mistakes rejecting
+        # different outputs for one prompt scored as
+        # identical and the second preference pair was
+        # lost. The rejected output is part of the
+        # record: a substantially different one keeps
+        # both records, while a near-identical one
+        # still dedupes.
+        base = {
+            "prompt": "explain tls handshake steps",
+            "rejected": "tls is a fruit salad recipe",
+            "corrected": "tls provides encryption and authentication",
+            "route": "chat",
+        }
+        other_rejected = dict(
+            base, rejected="tls stands for total lemon soup"
+        )
+        kept, report = dedupe_mistakes([base, other_rejected])
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(report["removed"], 0)
+        self.assertEqual(len(build_preference_pairs([base, other_rejected])), 2)
+        near_rejected = dict(
+            base,
+            rejected="the handshake negotiates session keys securely today",
+        )
+        repeated = dict(
+            near_rejected,
+            rejected="the handshake negotiates session keys securely today now",
+        )
+        kept, report = dedupe_mistakes([near_rejected, repeated])
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(report["duplicates"][0]["kind"], "near")
+
     def test_dedupe_mistakes_rejects_malformed_direct_caller_records(self):
         # A direct caller bypasses the mistake loader:
         # a record missing its corrected text used to
