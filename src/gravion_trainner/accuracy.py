@@ -1056,5 +1056,67 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
     if isinstance(gate, dict) and "accepted" in gate:
         if not isinstance(gate["accepted"], bool):
             raise ValueError("gate accepted must be a boolean")
+        # The quoted verdict must agree with the
+        # evidence the gate itself carries, as a
+        # stored accuracy must agree with its counts:
+        # an accepted verdict beside failed tests or
+        # stated regressions, or a delta its scores
+        # deny, would travel into the log as a
+        # promotion nobody granted.
+        if "tests_passed" in gate:
+            if not isinstance(gate["tests_passed"], bool):
+                raise ValueError("gate tests_passed must be a boolean")
+            if gate["accepted"] and not gate["tests_passed"]:
+                raise ValueError("gate accepted does not match its tests_passed")
+        if "regressions" in gate:
+            if not isinstance(gate["regressions"], list):
+                raise ValueError("gate regressions must be a list")
+            if gate["accepted"] and gate["regressions"]:
+                raise ValueError("gate accepted does not match its regressions")
+        gate_scores: dict[str, Fraction] = {}
+        for score_key in (
+            "baseline_accuracy",
+            "candidate_accuracy",
+            "baseline_score",
+            "candidate_score",
+        ):
+            if score_key in gate:
+                gate_scores[score_key] = _exact_score(gate[score_key], f"gate {score_key}")
+        if "delta" in gate:
+            delta_value = gate["delta"]
+            if isinstance(delta_value, bool) or not isinstance(
+                delta_value, (int, float, Decimal, Fraction)
+            ):
+                raise ValueError("gate delta must be a finite number")
+            if isinstance(delta_value, float) and not math.isfinite(delta_value):
+                raise ValueError("gate delta must be a finite number")
+            if isinstance(delta_value, Decimal) and not delta_value.is_finite():
+                raise ValueError("gate delta must be a finite number")
+            if not -1 <= delta_value <= 1:
+                raise ValueError("gate delta must be between -1 and 1")
+            if isinstance(delta_value, float):
+                # A float delta states a decimal
+                # quantity, so its exact value is the
+                # decimal it spells, as in the gates.
+                delta_exact = Fraction(Decimal(str(delta_value)))
+            elif (
+                isinstance(delta_value, Decimal)
+                and delta_value.as_tuple().exponent < -10_000
+            ):
+                delta_exact = Fraction(float(delta_value))
+            else:
+                delta_exact = Fraction(delta_value)
+            for baseline_key, candidate_key in (
+                ("baseline_accuracy", "candidate_accuracy"),
+                ("baseline_score", "candidate_score"),
+            ):
+                if baseline_key in gate_scores and candidate_key in gate_scores and (
+                    abs(
+                        delta_exact
+                        - (gate_scores[candidate_key] - gate_scores[baseline_key])
+                    )
+                    > Fraction(1, 5000)
+                ):
+                    raise ValueError("gate delta does not match its scores")
         compact["gate_accepted"] = gate["accepted"]
     return compact

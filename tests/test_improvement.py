@@ -1811,6 +1811,31 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(summary["by_route"], {"chat": 2, "support": 1})
         self.assertEqual(len(build_preference_pairs(mistakes)), 3)
 
+    def test_load_mistakes_rejects_a_line_past_the_per_line_limit(self):
+        # Mistake lines carry the dataset per-line
+        # limit: one record past it is a pathological
+        # line, not a mistake to parse and train on,
+        # while a large line under the limit still
+        # loads.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            oversized = {
+                "prompt": "x" * (1024 * 1024),
+                "rejected": "wrong",
+                "corrected": "right",
+            }
+            path.write_text(json.dumps(oversized), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "per-line size limit"):
+                load_mistakes(path)
+            large = {
+                "prompt": "x" * (512 * 1024),
+                "rejected": "wrong",
+                "corrected": "right",
+            }
+            path.write_text(json.dumps(large), encoding="utf-8")
+            mistakes = load_mistakes(path)
+        self.assertEqual(len(mistakes), 1)
+
     def test_summary_ranks_weakest_accuracy_route_on_raw_accuracy(self):
         # Both routes report 0.9 after rounding, but the
         # raw accuracy of b_route is lower: ranking on

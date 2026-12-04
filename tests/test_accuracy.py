@@ -402,6 +402,80 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertEqual(safe["accuracy"], 0.5)
         self.assertEqual(safe["duplicates_removed"], 1)
 
+    def test_compact_report_reconciles_gate_verdict_with_its_evidence(self):
+        # The quoted gate verdict must agree with the
+        # evidence the gate carries: an accepted verdict
+        # beside failed tests or stated regressions, or
+        # a delta its scores deny, quotes a promotion
+        # nobody granted.
+        for bad, message in (
+            (
+                {"gate": {"accepted": True, "tests_passed": False}},
+                "gate accepted does not match its tests_passed",
+            ),
+            (
+                {"gate": {"accepted": True, "tests_passed": "yes"}},
+                "gate tests_passed must be a boolean",
+            ),
+            (
+                {"gate": {"accepted": True, "regressions": [{"intent": "chat"}]}},
+                "gate accepted does not match its regressions",
+            ),
+            (
+                {"gate": {"accepted": False, "regressions": "chat"}},
+                "gate regressions must be a list",
+            ),
+            (
+                {
+                    "gate": {
+                        "accepted": True,
+                        "baseline_accuracy": 0.9,
+                        "candidate_accuracy": 0.8,
+                        "delta": 0.1,
+                    }
+                },
+                "gate delta does not match its scores",
+            ),
+            (
+                {
+                    "gate": {
+                        "accepted": False,
+                        "baseline_score": 0.5,
+                        "candidate_score": 0.5,
+                        "delta": 2,
+                    }
+                },
+                "gate delta must be between -1 and 1",
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, message):
+                compact_report(bad)
+        accepted = compact_report(
+            {
+                "gate": {
+                    "accepted": True,
+                    "tests_passed": True,
+                    "regressions": [],
+                    "baseline_accuracy": 0.8,
+                    "candidate_accuracy": 0.9,
+                    "delta": 0.1,
+                }
+            }
+        )
+        self.assertTrue(accepted["gate_accepted"])
+        rejected = compact_report(
+            {
+                "gate": {
+                    "accepted": False,
+                    "tests_passed": False,
+                    "baseline_score": 0.9,
+                    "candidate_score": 0.8,
+                    "delta": -0.1,
+                }
+            }
+        )
+        self.assertFalse(rejected["gate_accepted"])
+
     def test_compact_report_reconciles_promotion_blocked_with_regressions(self):
         # promotion_blocked states whether the report's
         # regressions block promotion: blocked=False

@@ -14,6 +14,7 @@ from typing import Any, Callable
 from .evaluator import EvalCase, dedupe_cases, score_output
 
 MAX_MISTAKE_BYTES = 5 * 1024 * 1024
+MAX_MISTAKE_LINE_BYTES = 1024 * 1024
 MAX_MISTAKES = 10_000
 
 
@@ -98,6 +99,13 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
     for line_number, line in enumerate(lines, start=1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
+        # Mistake lines carry the dataset per-line
+        # limit: one record past it is a pathological
+        # line, not a mistake to parse and train on,
+        # as the dataset and records loaders already
+        # reject the same line.
+        if len(line.encode("utf-8")) > MAX_MISTAKE_LINE_BYTES:
+            raise ValueError(f"Line {line_number} exceeds the per-line size limit")
         try:
             raw = json.loads(line, object_pairs_hook=_reject_duplicate_keys)
         except json.JSONDecodeError as exc:
