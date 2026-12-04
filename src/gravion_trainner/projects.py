@@ -124,6 +124,23 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain shell metacharacters"
                     )
+                # Parentheses group shell commands and
+                # braces expand one word into several, so
+                # either spelling splits one identity
+                # wherever identities join command lines.
+                if any(char in folded_value for char in "(){}"):
+                    raise ValueError(
+                        f"Project {field_name} must not contain shell grouping or expansion characters"
+                    )
+                # A leading tilde expands to a home
+                # directory and a hash at a word start
+                # comments out the rest of a command
+                # line, so either spelling files as
+                # something other than the named project.
+                if folded_value.startswith("~") or folded_value.startswith("#") or " #" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain shell expansion or comment markers"
+                    )
                 # A leading hyphen is read as a command
                 # flag wherever identities join command
                 # lines, so it files as an option instead
@@ -261,6 +278,30 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain shell metacharacters"
+            )
+        # Parentheses group shell commands and braces
+        # expand one word into several wherever
+        # capability names join command lines, as with
+        # the identity fields above.
+        if any(
+            any(char in capability for char in "(){}")
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must not contain shell grouping or expansion characters"
+            )
+        # A leading tilde expands to a home directory
+        # and a hash at a word start comments out the
+        # rest of a command line wherever capability
+        # names join command lines.
+        if any(
+            capability.startswith("~")
+            or capability.startswith("#")
+            or " #" in capability
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must not contain shell expansion or comment markers"
             )
         # A leading hyphen is read as a command flag
         # wherever capability names join command lines,

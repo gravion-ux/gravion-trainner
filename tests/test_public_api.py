@@ -264,6 +264,34 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform's \"chat\" - beta")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_shell_grouping_and_expansion_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): parentheses
+        # and braces were accepted and group or
+        # expand shell words wherever identities join
+        # command lines, and a leading tilde or a
+        # word-start hash expands or comments out
+        # the rest of the line there. The free-text
+        # description keeps its punctuation.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion(ai)", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core{ai}", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web{search}",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("~gravion", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core #ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("#chat",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform (beta) {chat} ~ #notes", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform (beta) {chat} ~ #notes")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
