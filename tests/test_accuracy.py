@@ -795,6 +795,54 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(partial["accuracy"], 0.75)
 
+    def test_compact_report_bounds_partial_per_intent_counts(self):
+        # Counted intents describe a subset of the
+        # evaluated records, so their sums fit inside
+        # the quoted totals even when only some intents
+        # carry counts or only one total is stated:
+        # counted support past the evaluated count, or
+        # counted correct past the quoted correct,
+        # states counts no run produced.
+        for bad in (
+            {
+                "correct": 1,
+                "per_intent": {
+                    "chat": {"support": 5, "correct": 5},
+                    "coder": {"accuracy": 0.5},
+                },
+            },
+            {
+                "total": 3,
+                "per_intent": {
+                    "chat": {"support": 5, "correct": 5},
+                    "coder": {"accuracy": 0.5},
+                },
+            },
+            {
+                "case_count": 3,
+                "per_intent": {
+                    "chat": {"support": 5, "correct": 1},
+                    "coder": {"accuracy": 0.5},
+                },
+            },
+            {
+                "total": 0,
+                "per_intent": {"chat": {"support": 5, "correct": 1}},
+            },
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        bounded = compact_report(
+            {
+                "total": 20,
+                "per_intent": {
+                    "chat": {"support": 10, "correct": 10},
+                    "coder": {"accuracy": 0.5},
+                },
+            }
+        )
+        self.assertEqual(bounded["total"], 20)
+
     def test_compact_report_reconciles_weakest_route_with_by_route(self):
         # The quoted weakest route ranks the report's
         # route counts: a route the counts rank second,

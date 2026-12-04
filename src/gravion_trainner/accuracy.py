@@ -830,6 +830,19 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raw_accuracy = _exact_score(stats, f"per_intent accuracy for {name}")
             per_intent_ranking[folded_name] = (name, raw_accuracy, support)
         if counted_intents:
+            # Counted intents describe a subset of the
+            # evaluated records, so their sums fit inside
+            # the quoted totals even when only some
+            # intents carry counts or only one total is
+            # stated: counted support past the evaluated
+            # count, or counted correct past the quoted
+            # correct, states counts no run produced, as
+            # the full reconciliation below requires when
+            # every total is stated.
+            if evaluated is not None and support_sum > evaluated:
+                raise ValueError("per_intent counts do not match its overall counts")
+            if "correct" in report and correct_sum > report["correct"]:
+                raise ValueError("per_intent counts do not match its overall counts")
             if evaluated is not None and "correct" in report:
                 if counted_intents == len(per_intent_ranking):
                     if support_sum != evaluated or correct_sum != report["correct"]:

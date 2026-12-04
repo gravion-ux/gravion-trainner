@@ -356,7 +356,9 @@ class ParameterTests(unittest.TestCase):
         header = b"{'descr': [('x', '<f8'), ('n', '<i4')], 'fortran_order': False, 'shape': (3,), }"
         padding = 64 - ((10 + len(header) + 1) % 64)
         header = header + b" " * padding + b"\n"
-        structured = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
+        structured = (
+            b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header + b"\x00" * 36
+        )
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.npz"
             with zipfile.ZipFile(weights, "w") as archive:
@@ -370,13 +372,18 @@ class ParameterTests(unittest.TestCase):
         # array: returning zero for it would wave a
         # corrupt header through a verified count, as an
         # invalid plain descr or shape would fail.
-        def structured_bytes(descr_repr):
+        def structured_bytes(descr_repr, payload_bytes=0):
             header = (
                 f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (3,), }}"
             ).encode("latin1")
             padding = 64 - ((10 + len(header) + 1) % 64)
             header = header + b" " * padding + b"\n"
-            return b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header
+            return (
+                b"\x93NUMPY\x01\x00"
+                + struct.pack("<H", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
 
         for descr_repr in (
             "[123]",
@@ -415,7 +422,64 @@ class ParameterTests(unittest.TestCase):
                 weights = Path(tmp) / "weights.npz"
                 with zipfile.ZipFile(weights, "w") as archive:
                     archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
-                    archive.writestr("records.npy", structured_bytes(descr_repr))
+                    archive.writestr(
+                        "records.npy", structured_bytes(descr_repr, payload_bytes=256)
+                    )
+                self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_zero_size_descrs_and_truncated_records(self):
+        # A zero-size text or void descr names no stored
+        # array, and a structured payload shorter than
+        # its packed record size times its element count
+        # does not hold the records its shape claims:
+        # waving either through as zero would pass a
+        # corrupt entry a numeric entry would fail.
+        def entry_bytes(descr_repr, shape, payload_bytes):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': {shape!r}, }}"
+            ).encode("latin1")
+            padding = 64 - ((10 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x01\x00"
+                + struct.pack("<H", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for descr_repr, shape, payload_bytes, verdict in (
+            ("'|S0'", (3,), 0, "invalid .npy header"),
+            ("'<U0'", (3,), 0, "invalid .npy header"),
+            ("'|V0'", (3,), 0, "invalid .npy header"),
+            ("[('x', '<U0')]", (3,), 0, "invalid .npy header"),
+            ("[('x', '<f4')]", (4,), 8, "truncated payload"),
+            ("[('x', '<f4', (2,))]", (4,), 16, "truncated payload"),
+            ("[('x', [('a', '<f8')])]", (2,), 8, "truncated payload"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(
+                        "bad.npy", entry_bytes(descr_repr, shape, payload_bytes)
+                    )
+                with self.assertRaisesRegex(ValueError, verdict):
+                    count_parameters_in_npz_file(weights)
+        # Records holding their packed bytes still
+        # contribute zero beside the numeric array, and
+        # an object field's pickled stream states no
+        # packed size to verify against.
+        for descr_repr, shape, payload_bytes in (
+            ("[('x', '<f4')]", (4,), 16),
+            ("[('x', '|O')]", (3,), 0),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(
+                        "records.npy", entry_bytes(descr_repr, shape, payload_bytes)
+                    )
                 self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
     def test_count_parameters_in_npz_rejects_unknown_datetime_units_and_subarray_gaps(self):

@@ -211,7 +211,12 @@ def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
             raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     elif not (size_text.isascii() and size_text.isdigit()) or (
         kind == "b" and int(size_text) != 1
-    ):
+    ) or (kind in ("S", "U", "V") and int(size_text) == 0):
+        # A zero-size text or void descr names no
+        # stored array either: its elements would
+        # store no bytes, so counting its shape as
+        # zero would wave a corrupt header through,
+        # as a boolean descr of any size but one does.
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     # A plain non-numeric kind still stores a fixed
     # number of bytes per element (one for a boolean,
@@ -231,8 +236,17 @@ def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
     return kind, int(size_text), subarray
 
 
-def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
-    """Validate a structured .npy descr list without counting its fields."""
+def _validate_structured_npy_descr(descr: list[Any], name: str) -> int | None:
+    """Validate a structured .npy descr list and return its packed item size.
+
+    The packed size sums every field's stored bytes, so a
+    structured payload shorter than the packed size times
+    its element count is truncated. Alignment padding only
+    grows a stored record past its packed size, so the
+    packed size is a safe minimum. An object field stores
+    a pickled stream whose length its descr cannot state,
+    so a record carrying one reports no packed size.
+    """
     # A structured entry contributes zero parameters,
     # but its descr still names the stored array: a
     # malformed field list is a corrupt header, not a
@@ -241,8 +255,10 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
     # (name, format) or (name, format, shape); a titled
     # field carries its name as a (title, name) pair,
     # and a nested structured format is itself a list.
-    pending = [descr]
+    pending = [(descr, 1)]
+    packed_itemsize: int | None = 0
     while pending:
+        fields, multiplier = pending.pop()
         # Field names name one field each within their
         # own record level: a repeated name states a
         # record no stored array carries, while a
@@ -250,7 +266,7 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
         # own field. An empty name is left unnamed by
         # the writer and names no field twice.
         seen_names: set[str] = set()
-        for field in pending.pop():
+        for field in fields:
             if not isinstance(field, (list, tuple)) or len(field) not in (2, 3):
                 raise ValueError(
                     f"Weights archive entry has an invalid .npy header: {name}"
@@ -276,14 +292,7 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
                         f"Weights archive entry has an invalid .npy header: {name}"
                     )
                 seen_names.add(stated_name)
-            if isinstance(field_format, list):
-                pending.append(field_format)
-            elif isinstance(field_format, str):
-                _parse_npy_descr(field_format, name)
-            else:
-                raise ValueError(
-                    f"Weights archive entry has an invalid .npy header: {name}"
-                )
+            shape_multiplier = 1
             if len(field) == 3:
                 field_shape = field[2]
                 if isinstance(field_shape, (list, tuple)):
@@ -291,16 +300,38 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
                         isinstance(dim, bool) or not isinstance(dim, int) or dim < 0
                         for dim in field_shape
                     )
+                    if not invalid_shape:
+                        for dim in field_shape:
+                            shape_multiplier *= dim
                 else:
                     invalid_shape = (
                         isinstance(field_shape, bool)
                         or not isinstance(field_shape, int)
                         or field_shape < 0
                     )
+                    if not invalid_shape:
+                        shape_multiplier = field_shape
                 if invalid_shape:
                     raise ValueError(
                         f"Weights archive entry has an invalid .npy header: {name}"
                     )
+            if isinstance(field_format, list):
+                pending.append((field_format, multiplier * shape_multiplier))
+            elif isinstance(field_format, str):
+                _, field_itemsize, field_subarray = _parse_npy_descr(
+                    field_format, name
+                )
+                if field_itemsize is None:
+                    packed_itemsize = None
+                elif packed_itemsize is not None:
+                    packed_itemsize += (
+                        multiplier * shape_multiplier * field_subarray * field_itemsize
+                    )
+            else:
+                raise ValueError(
+                    f"Weights archive entry has an invalid .npy header: {name}"
+                )
+    return packed_itemsize
 
 
 def _read_up_to(stream: Any, count: int) -> bytes:
@@ -431,8 +462,25 @@ def _count_npy_stream(stream: Any, name: str) -> int:
             total += len(chunk)
 
     if isinstance(descr, list):
-        _validate_structured_npy_descr(descr, name)
-        _drained_length()
+        packed_itemsize = _validate_structured_npy_descr(descr, name)
+        drained_length = _drained_length()
+        if packed_itemsize is not None:
+            # A structured entry stores no parameters
+            # either way, but its payload must still
+            # hold the records its shape claims: a
+            # payload shorter than the packed record
+            # size times the element count is a corrupt
+            # entry a numeric entry would fail, not an
+            # array to wave through as zero, as its
+            # descr and shape are already judged before
+            # its kind decides it contributes zero.
+            count = 1
+            for dim in shape:
+                count *= dim
+            if drained_length < header_end + count * packed_itemsize:
+                raise ValueError(
+                    f"Weights archive entry has a truncated payload: {name}"
+                )
         return 0
     if not isinstance(descr, str):
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
