@@ -378,9 +378,80 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertNotIn("top_confusions", compact)
         self.assertNotIn("regressions", compact)
         ranked = compact_report(
-            {"confusion_pairs": [["a", "b"], ["c", "d"], ["e", "f"], ["g", "h"]]}
+            {
+                "confusion_pairs": [
+                    {"expected": "a", "predicted": "b", "count": 4},
+                    {"expected": "c", "predicted": "d", "count": 3},
+                    {"expected": "e", "predicted": "f", "count": 2},
+                    {"expected": "g", "predicted": "h", "count": 1},
+                ]
+            }
         )
         self.assertEqual(len(ranked["top_confusions"]), 3)
+
+    def test_compact_report_validates_confusion_pairs(self):
+        # The top confusions are quoted in logs: a pair
+        # with an invisible label, a malformed count, a
+        # folded duplicate, a self-pairing other than
+        # the synthetic failure label, an unranked list
+        # or counts contradicting the quoted totals
+        # must fail here instead of travelling into the
+        # log as a plausible result.
+        for bad in (
+            {"confusion_pairs": [["a", "b"]]},
+            {"confusion_pairs": [{"expected": "chat\u200b", "predicted": "support", "count": 1}]},
+            {"confusion_pairs": [{"expected": "chat", "predicted": " ", "count": 1}]},
+            {"confusion_pairs": [{"expected": "chat", "predicted": "support", "count": 0}]},
+            {"confusion_pairs": [{"expected": "chat", "predicted": "support", "count": True}]},
+            {
+                "confusion_pairs": [
+                    {"expected": "chat", "predicted": "support", "count": 1},
+                    {"expected": " Chat ", "predicted": "Support", "count": 1},
+                ]
+            },
+            {"confusion_pairs": [{"expected": "chat", "predicted": "Chat", "count": 1}]},
+            {
+                "confusion_pairs": [
+                    {"expected": "chat", "predicted": "support", "count": 1},
+                    {"expected": "support", "predicted": "chat", "count": 2},
+                ]
+            },
+            {
+                "total": 3,
+                "correct": 2,
+                "confusion_pairs": [
+                    {"expected": "chat", "predicted": "support", "count": 99}
+                ],
+            },
+            {"total": 3, "correct": 1, "confusion_pairs": []},
+            {
+                "per_intent": {"chat": {"support": 2, "correct": 1, "accuracy": 0.5}},
+                "confusion_pairs": [
+                    {"expected": "support", "predicted": "chat", "count": 1}
+                ],
+            },
+            {
+                "per_intent": {"chat": {"support": 2, "correct": 1, "accuracy": 0.5}},
+                "confusion_pairs": [
+                    {"expected": "chat", "predicted": "support", "count": 2}
+                ],
+            },
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        # The synthetic failure label pairs the intent
+        # named "incorrect" with itself, and a report
+        # accuracy_report produced reconciles.
+        synthetic = compact_report(
+            {
+                "total": 1,
+                "correct": 0,
+                "confusion_pairs": [
+                    {"expected": "incorrect", "predicted": "incorrect", "count": 1}
+                ],
+            }
+        )
+        self.assertEqual(len(synthetic["top_confusions"]), 1)
 
     def test_compact_report_validates_weakest_ranking(self):
         # The weakest ranking is quoted in logs: a

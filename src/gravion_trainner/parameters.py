@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TARGET_PARAMETERS = 30_000_000_000
+MAX_NPY_HEADER_BYTES = 1024 * 1024
 _MILESTONES = (100_000_000, 1_000_000_000, 7_000_000_000, 30_000_000_000)
 
 
@@ -378,6 +379,15 @@ def _count_npy_stream(stream: Any, name: str) -> int:
         header_start = 12
     else:
         raise ValueError(f"Weights archive entry has an unsupported .npy version: {name}")
+    if header_len > MAX_NPY_HEADER_BYTES:
+        # The header bytes are held in memory and
+        # parsed before any payload verdict: a stated
+        # length past the limit names no stored array
+        # (a real header states one descr, order and
+        # shape), so counting from it would load and
+        # parse an unbounded header a corrupt entry
+        # claims instead of failing the header.
+        raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
     header_end = header_start + header_len
     header_bytes = prefix + _read_up_to(stream, header_end - len(prefix))
     if len(header_bytes) < header_end:

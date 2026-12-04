@@ -528,6 +528,114 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
                 )
 
 
+def _validate_confusion_pairs(
+    confusion_pairs: Any,
+    per_intent_ranking: dict[str, tuple[str, Fraction, int | None]] | None,
+    evaluated: int | None,
+    correct: int | None,
+) -> None:
+    # The top confusions are quoted in progress logs,
+    # so a pair's labels and count must be inspectable
+    # wherever the pair travels: an invisible character
+    # splits one label into two nobody can tell apart,
+    # a folded duplicate lists one pair twice, and
+    # counts that contradict the quoted totals state
+    # confusions no run produced, as with quoted
+    # regressions above.
+    if not isinstance(confusion_pairs, list) or any(
+        not isinstance(entry, dict) for entry in confusion_pairs
+    ):
+        raise ValueError("confusion_pairs must be a list of objects")
+    seen: set[tuple[str, str]] = set()
+    by_expected: dict[str, int] = {}
+    total_count = 0
+    ranked: list[tuple[int, str, str]] = []
+    for entry in confusion_pairs:
+        expected = entry.get("expected")
+        predicted = entry.get("predicted")
+        if (
+            not isinstance(expected, str)
+            or not expected.strip()
+            or not isinstance(predicted, str)
+            or not predicted.strip()
+        ):
+            raise ValueError(
+                "confusion_pairs entries must name expected and predicted labels"
+            )
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+            for label in (expected, predicted)
+            for char in label
+        ):
+            # A label carrying an invisible character
+            # names an intent no recomputation can
+            # match, so the pair would travel into the
+            # log as a confusion nobody can verify, as
+            # with per_intent names.
+            raise ValueError(
+                "confusion_pairs labels must not contain invisible characters"
+            )
+        count = entry.get("count")
+        if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+            raise ValueError("confusion_pairs counts must be positive integers")
+        # Labels fold the way intent names fold across
+        # reports, so "Chat" beside " chat " states one
+        # pair twice instead of hiding a duplicate
+        # behind a mismatched spelling.
+        folded_pair = (_fold_intent_name(expected), _fold_intent_name(predicted))
+        if folded_pair in seen:
+            raise ValueError("confusion_pairs must not repeat a pair")
+        seen.add(folded_pair)
+        if folded_pair[0] == folded_pair[1] and folded_pair[0] != "incorrect":
+            # A stated prediction folding to the
+            # expected intent is a correct record, and
+            # correct records carry no pair: only the
+            # synthetic failure label pairs an intent
+            # with itself, when the intent itself is
+            # named "incorrect".
+            raise ValueError("confusion_pairs entries must pair different labels")
+        by_expected[folded_pair[0]] = by_expected.get(folded_pair[0], 0) + count
+        total_count += count
+        ranked.append((-count, folded_pair[0], folded_pair[1]))
+    if ranked != sorted(ranked):
+        # The quoted top confusions slice the head of
+        # the list, so the list must already rank by
+        # count, then folded labels, as accuracy_report
+        # ranks it: an unranked list would quote a
+        # smaller confusion ahead of the largest one.
+        raise ValueError("confusion_pairs does not match its ranking")
+    if evaluated is not None and correct is not None and total_count != evaluated - correct:
+        # Every incorrect record carries a confusion
+        # pair, so the pair counts add up to the
+        # incorrect records the quoted totals state:
+        # a sum beside them states confusions no run
+        # produced, as per_intent counts beside their
+        # totals would.
+        raise ValueError("confusion_pairs counts do not match its overall counts")
+    if per_intent_ranking is not None:
+        for folded_expected in by_expected:
+            if folded_expected not in per_intent_ranking:
+                # A pair's expected label is an intent
+                # the run measured, so it names one of
+                # the breakdown's intents: a pair for an
+                # intent the breakdown never measured
+                # states a confusion its own breakdown
+                # denies.
+                raise ValueError(
+                    "confusion_pairs expected labels do not match its per_intent intents"
+                )
+        for folded_name, (_, raw_accuracy, support) in per_intent_ranking.items():
+            if support is not None and by_expected.get(folded_name, 0) != support - raw_accuracy * support:
+                # A counted intent's pairs add up to its
+                # incorrect records, as the pair counts
+                # add up to the overall incorrect total:
+                # a per-intent sum beside its counts
+                # states confusions the breakdown denies.
+                raise ValueError(
+                    "confusion_pairs counts do not match its per_intent counts"
+                )
+
+
 def promotion_gate(
     baseline_report: dict[str, Any],
     candidate_report: dict[str, Any],
@@ -1101,8 +1209,20 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
     # bare string under these keys is not a ranked list,
     # and slicing it would crash the summary or report
     # its first characters as if they were entries.
-    if isinstance(report.get("confusion_pairs"), list) and report["confusion_pairs"]:
-        compact["top_confusions"] = report["confusion_pairs"][:3]
+    if isinstance(report.get("confusion_pairs"), list):
+        # Quoted confusions travel into progress logs,
+        # so their entries carry the same inspectable
+        # labels and counts the weakest ranking
+        # requires: a malformed pair quoted verbatim
+        # states a confusion nobody can verify.
+        _validate_confusion_pairs(
+            report["confusion_pairs"],
+            per_intent_ranking,
+            evaluated,
+            report.get("correct"),
+        )
+        if report["confusion_pairs"]:
+            compact["top_confusions"] = report["confusion_pairs"][:3]
     if isinstance(report.get("regressions"), list) and report["regressions"]:
         compact["regressions"] = report["regressions"][:3]
     dedup = report.get("dedup")

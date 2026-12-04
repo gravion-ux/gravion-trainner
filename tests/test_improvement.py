@@ -24,6 +24,7 @@ from gravion_trainner.improvement import (
     summarize_mistakes,
 )
 from gravion_trainner.parameters import (
+    MAX_NPY_HEADER_BYTES,
     capacity_plan,
     count_catalog_parameters,
     count_numeric_leaves,
@@ -369,6 +370,36 @@ class ParameterTests(unittest.TestCase):
                     "w.npy",
                     header_npy(b"{'descr': '<f4', 'fortran_order': True, 'shape': (2,), }"),
                 )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_oversized_npy_header(self):
+        # The header bytes are held in memory and
+        # parsed: a stated header length past the
+        # limit names no stored array, so it fails as
+        # an invalid header instead of loading and
+        # parsing an unbounded header, while a header
+        # padded within the limit still counts.
+        def padded_npy(header_len):
+            header = b"{'descr': '<f4', 'fortran_order': False, 'shape': (2,), }"
+            header = header + b" " * (header_len - len(header) - 1) + b"\n"
+            return (
+                b"\x93NUMPY\x02\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * 8
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f4", (2,)))
+                archive.writestr("bad.npy", padded_npy(MAX_NPY_HEADER_BYTES + 64))
+            with self.assertRaisesRegex(ValueError, "invalid .npy header"):
+                count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", padded_npy(8192))
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
     def test_count_parameters_in_npz_rejects_non_ascii_descr_digits(self):
