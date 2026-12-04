@@ -164,6 +164,21 @@ class ParameterTests(unittest.TestCase):
             result = count_parameters_in_paths([weights])
         self.assertEqual(result["current_parameters"], 11)
 
+    def test_count_parameters_in_npz_rejects_invisible_entry_name(self):
+        # An invisible character makes one entry
+        # name read as another while folding to a
+        # different key, so one stored array could
+        # be counted twice behind a clean-looking
+        # listing: reject it instead of folding it
+        # away silently.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("w\u200b.npy", _npy_bytes("<f8", (2,)))
+            with self.assertRaisesRegex(ValueError, "control or format"):
+                count_parameters_in_npz_file(weights)
+
     def test_count_parameters_in_npz_rejects_truncated_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.npz"
@@ -949,6 +964,29 @@ class ParameterTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+
+    def test_count_catalog_parameters_rejects_invisible_id(self):
+        # An invisible character makes one model id
+        # read as another while folding to a
+        # different key, so the same model could be
+        # counted twice behind a clean-looking
+        # listing: reject it instead of folding it
+        # away silently.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-ai", "parameter_count": 10},
+                            {"id": "gravion\u200b-ai", "parameter_count": 10},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "control or format"):
                 count_catalog_parameters(catalog)
 
     def test_json_weights_and_catalog_reject_duplicate_keys(self):

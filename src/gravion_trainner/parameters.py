@@ -542,6 +542,20 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 # extraction too, so they fold the way names
                 # fold across the trainer instead of counting
                 # one array's parameters twice.
+                # Control and format characters are
+                # invisible in every listing, so an
+                # entry name carrying one can
+                # impersonate a clean name while
+                # folding to a different key and
+                # counting one array twice: reject
+                # them instead of folding them away
+                # silently, as catalog ids do.
+                if any(
+                    unicodedata.category(char) in ("Cc", "Cf") for char in name
+                ):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain control or format characters: {name}"
+                    )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
                     continue
@@ -736,6 +750,20 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             # must not disguise a duplicate and
             # double-count its parameters.
             if isinstance(entry_id, str):
+                # Control and format characters are
+                # invisible in every listing, so an id
+                # carrying one can impersonate a clean
+                # id while folding to a different key
+                # and double-counting its parameters:
+                # reject them instead of folding them
+                # away silently, as intent names do.
+                if any(
+                    unicodedata.category(char) in ("Cc", "Cf")
+                    for char in entry_id
+                ):
+                    raise ValueError(
+                        "Catalog model id must not contain control or format characters"
+                    )
                 normalized_entry_id = " ".join(
                     unicodedata.normalize("NFC", entry_id).split()
                 ).casefold()
