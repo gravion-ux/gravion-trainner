@@ -176,6 +176,109 @@ class AccuracyReportTests(unittest.TestCase):
         self.assertTrue(promotion_gate(baseline, candidate, True)["accepted"])
         self.assertFalse(promotion_gate(baseline, candidate, False)["accepted"])
 
+    def test_promotion_gate_reconciles_candidate_promotion_blocked(self):
+        # promotion_blocked states whether the
+        # candidate's own regressions block its
+        # promotion: a candidate stating promotion is
+        # blocked beside an empty regression list, or
+        # with no regression evidence at all, must
+        # fail here instead of being accepted on a
+        # verdict its own report refuses, as the
+        # compact summary already rejects the same
+        # mismatch in a quoted report.
+        baseline = {"total": 2, "correct": 2, "accuracy": 1.0}
+        for bad, message in (
+            (
+                {
+                    "total": 2,
+                    "correct": 2,
+                    "accuracy": 1.0,
+                    "regressions": [],
+                    "promotion_blocked": True,
+                },
+                "candidate promotion_blocked does not match its regressions",
+            ),
+            (
+                {
+                    "total": 2,
+                    "correct": 2,
+                    "accuracy": 1.0,
+                    "regressions": [{"intent": "chat"}],
+                    "promotion_blocked": False,
+                },
+                "candidate promotion_blocked does not match its regressions",
+            ),
+            (
+                {"total": 2, "correct": 2, "accuracy": 1.0, "promotion_blocked": True},
+                "candidate promotion_blocked does not match its regressions",
+            ),
+            (
+                {"total": 2, "correct": 2, "accuracy": 1.0, "promotion_blocked": "yes"},
+                "candidate promotion_blocked must be a boolean",
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, message):
+                promotion_gate(baseline, bad, True)
+        # A blocked verdict backed by a stated
+        # regression, or by one the recomputation
+        # finds, rejects as before instead of failing
+        # as corrupt.
+        stated = promotion_gate(
+            baseline,
+            {
+                "total": 2,
+                "correct": 2,
+                "accuracy": 1.0,
+                "regressions": [
+                    {
+                        "intent": "chat",
+                        "baseline_accuracy": 0.9,
+                        "candidate_accuracy": 0.8,
+                        "drop": 0.1,
+                    }
+                ],
+                "promotion_blocked": True,
+            },
+            True,
+        )
+        self.assertFalse(stated["accepted"])
+        recomputed = promotion_gate(
+            {
+                "total": 2,
+                "correct": 2,
+                "accuracy": 1.0,
+                "per_intent": {"chat": {"support": 2, "correct": 2, "accuracy": 1.0}},
+            },
+            {
+                "total": 2,
+                "correct": 1,
+                "accuracy": 0.5,
+                "per_intent": {"chat": {"support": 2, "correct": 1, "accuracy": 0.5}},
+                "promotion_blocked": True,
+            },
+            True,
+        )
+        self.assertFalse(recomputed["accepted"])
+        # Reports accuracy_report produced reconcile:
+        # a clear candidate accepts and a blocked one
+        # rejects without failing as corrupt.
+        baseline_report = accuracy_report(
+            [
+                {"expected_intent": "chat", "predicted_intent": "chat"},
+                {"expected_intent": "chat", "predicted_intent": "chat"},
+            ]
+        )
+        clear = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}],
+            baseline=baseline_report,
+        )
+        self.assertTrue(promotion_gate(baseline_report, clear, True)["accepted"])
+        blocked = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "support"}],
+            baseline=baseline_report,
+        )
+        self.assertFalse(promotion_gate(baseline_report, blocked, True)["accepted"])
+
     def test_accuracy_report_rejects_contradictory_correct_flag(self):
         # A record claiming correct=True while its predicted
         # label differs from the expected label would silently
@@ -573,6 +676,92 @@ class AccuracyReportTests(unittest.TestCase):
             }
         )
         self.assertFalse(rejected["gate_accepted"])
+
+    def test_compact_report_validates_gate_regression_entries(self):
+        # The gate's regressions are the evidence its
+        # verdict rests on: an entry naming no intent,
+        # carrying an invisible character, listing one
+        # intent twice under folding, or stating
+        # numbers that contradict each other must fail
+        # here instead of travelling into the log as a
+        # rejection nobody can verify, as quoted
+        # regressions already must.
+        for bad in (
+            {"gate": {"accepted": False, "regressions": [7]}},
+            {"gate": {"accepted": False, "regressions": [{"intent": 123}]}},
+            {"gate": {"accepted": False, "regressions": [{"intent": "chat\u200b"}]}},
+            {
+                "gate": {
+                    "accepted": False,
+                    "regressions": [{"intent": "Chat"}, {"intent": " chat "}],
+                }
+            },
+            {
+                "gate": {
+                    "accepted": False,
+                    "regressions": [
+                        {
+                            "intent": "chat",
+                            "baseline_accuracy": 0.9,
+                            "candidate_accuracy": 0.8,
+                            "drop": 0.5,
+                        }
+                    ],
+                }
+            },
+            {
+                "gate": {
+                    "accepted": False,
+                    "regressions": [
+                        {
+                            "intent": "chat",
+                            "baseline_accuracy": 0.8,
+                            "candidate_accuracy": 0.9,
+                        }
+                    ],
+                }
+            },
+        ):
+            with self.assertRaises(ValueError):
+                compact_report(bad)
+        rejected = compact_report(
+            {
+                "gate": {
+                    "accepted": False,
+                    "tests_passed": True,
+                    "regressions": [
+                        {
+                            "intent": "chat",
+                            "baseline_accuracy": 0.9,
+                            "candidate_accuracy": 0.8,
+                            "drop": 0.1,
+                        }
+                    ],
+                    "baseline_accuracy": 0.9,
+                    "candidate_accuracy": 0.8,
+                    "delta": -0.1,
+                }
+            }
+        )
+        self.assertFalse(rejected["gate_accepted"])
+        # A verdict promotion_gate itself produced
+        # reconciles with its regression evidence.
+        gate = promotion_gate(
+            {
+                "total": 2,
+                "correct": 2,
+                "accuracy": 1.0,
+                "per_intent": {"chat": {"support": 2, "correct": 2, "accuracy": 1.0}},
+            },
+            {
+                "total": 2,
+                "correct": 1,
+                "accuracy": 0.5,
+                "per_intent": {"chat": {"support": 2, "correct": 1, "accuracy": 0.5}},
+            },
+            True,
+        )
+        self.assertFalse(compact_report({"gate": gate})["gate_accepted"])
 
     def test_compact_report_reconciles_promotion_blocked_with_regressions(self):
         # promotion_blocked states whether the report's

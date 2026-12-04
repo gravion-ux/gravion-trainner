@@ -753,6 +753,26 @@ def promotion_gate(
         # validated the same way wherever they travel,
         # as in the compact summary.
         _validate_regression_entries(regressions, "candidate regression")
+    candidate_blocked = candidate_report.get("promotion_blocked")
+    if "promotion_blocked" in candidate_report:
+        # promotion_blocked states whether the
+        # candidate's own regressions block its
+        # promotion, so the verdict must agree with
+        # the regression list the candidate carries:
+        # accepting a candidate whose report states
+        # promotion is blocked beside an empty
+        # regression list would grant a promotion
+        # the candidate's own report refuses, as
+        # the compact summary already rejects the
+        # same mismatch in a quoted report. A
+        # non-boolean verdict states no verdict at
+        # all.
+        if not isinstance(candidate_blocked, bool):
+            raise ValueError("candidate promotion_blocked must be a boolean")
+        if regressions is not None and candidate_blocked != bool(regressions):
+            raise ValueError(
+                "candidate promotion_blocked does not match its regressions"
+            )
     # Always recompute per-intent regressions from
     # the reports themselves when both carry
     # per_intent data: a supplied empty regressions
@@ -809,6 +829,17 @@ def promotion_gate(
             for entry in regressions
             if _fold_intent_name(str(entry.get("intent", ""))) not in covered
         ]
+    if candidate_blocked and not regressions:
+        # A blocked verdict stated without a
+        # regression list still needs its evidence:
+        # when the recomputation finds no regression
+        # either, the candidate claims a block no
+        # regression supports, and accepting it
+        # would overrule the candidate's own verdict
+        # on evidence nobody stated.
+        raise ValueError(
+            "candidate promotion_blocked does not match its regressions"
+        )
     # Decide on the exact delta, report the rounded
     # one: a raw drop of 0.000149 rounds to 0.0001 and
     # would pass a 0.0001 tolerance it actually
@@ -1286,6 +1317,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
         if "regressions" in gate:
             if not isinstance(gate["regressions"], list):
                 raise ValueError("gate regressions must be a list")
+            # The gate's regressions are the evidence
+            # its verdict rests on, so their entries
+            # carry the same inspectable intent and
+            # numbers quoted regressions require: a
+            # malformed entry beside a rejected
+            # verdict states a rejection nobody can
+            # verify, and beside an accepted one it
+            # would fail the mismatch below on an
+            # entry nobody could inspect.
+            _validate_regression_entries(gate["regressions"], "gate regression")
             if gate["accepted"] and gate["regressions"]:
                 raise ValueError("gate accepted does not match its regressions")
         gate_scores: dict[str, Fraction] = {}
