@@ -209,6 +209,33 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform: chat?")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_bracket_globs_and_shell_metacharacters(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A bracket expression matches either letter
+        # in a search pattern instead of naming one
+        # identity, and a shell metacharacter splits
+        # an identity into separate commands wherever
+        # identities join command lines; the free-text
+        # description keeps both.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion[ab]", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web[12]",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion;ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core|ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web$search",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web>search",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform; chat [beta]?", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform; chat [beta]?")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

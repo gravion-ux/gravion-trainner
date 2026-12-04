@@ -107,10 +107,22 @@ class ProjectSpec:
                 # A glob wildcard matches other
                 # identities wherever identities join
                 # search patterns, so it can never name
-                # one project exactly.
-                if "*" in folded_value or "?" in folded_value:
+                # one project exactly. A bracket
+                # expression is a wildcard too: "[ab]"
+                # matches either letter, not the
+                # bracketed text itself.
+                if any(char in folded_value for char in "*?[]"):
                     raise ValueError(
                         f"Project {field_name} must not contain glob wildcards"
+                    )
+                # A shell metacharacter splits one
+                # identity into separate commands or
+                # substitutions wherever identities join
+                # command lines, so it can never name
+                # one project exactly there.
+                if any(char in folded_value for char in ";|&$`<>"):
+                    raise ValueError(
+                        f"Project {field_name} must not contain shell metacharacters"
                     )
             object.__setattr__(self, field_name, folded_value)
 
@@ -211,13 +223,26 @@ class ProjectSpec:
         # A glob wildcard matches other capabilities
         # wherever capability names join search
         # patterns, so it can never name one
-        # capability exactly.
+        # capability exactly. A bracket expression
+        # is a wildcard too, as with the identity
+        # fields above.
         if any(
-            "*" in capability or "?" in capability
+            any(char in capability for char in "*?[]")
             for capability in capabilities
         ):
             raise ValueError(
                 "Project capabilities must not contain glob wildcards"
+            )
+        # A shell metacharacter splits one capability
+        # into separate commands or substitutions
+        # wherever capability names join command
+        # lines, as with the identity fields above.
+        if any(
+            any(char in capability for char in ";|&$`<>")
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must not contain shell metacharacters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
