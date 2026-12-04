@@ -156,6 +156,33 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_reserved_and_dot_edged_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A reserved device name opens the device
+        # instead of a file, a leading dot hides
+        # the identity as a dotfile, and a trailing
+        # dot is stripped by some filesystems;
+        # lettered identities and the free-text
+        # description stay valid.
+        with self.assertRaises(ValueError):
+            ProjectSpec("CON", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "nul.txt", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("com1",))
+        with self.assertRaises(ValueError):
+            ProjectSpec(".gravion-ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai.", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("chat.",))
+        valid = ProjectSpec(
+            "console-ai", "core_ai", "Platform.", ("web.search",)
+        )
+        self.assertEqual(valid.name, "console-ai")
+        self.assertEqual(valid.capabilities, ("web.search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

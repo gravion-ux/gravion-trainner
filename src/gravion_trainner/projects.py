@@ -3,6 +3,20 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 
+# Device names some filesystems reserve: an identity
+# carrying one (with or without an extension) opens
+# the device instead of a file wherever identities
+# join paths, so it can never name a project there.
+_RESERVED_DEVICE_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{number}" for number in range(1, 10)}
+    | {f"LPT{number}" for number in range(1, 10)}
+)
+
+
+def _is_reserved_device_name(identity: str) -> bool:
+    return identity.split(".", 1)[0].upper() in _RESERVED_DEVICE_NAMES
+
 
 @dataclass(frozen=True)
 class ProjectSpec:
@@ -62,6 +76,24 @@ class ProjectSpec:
                 if not any(char.isalnum() for char in folded_value):
                     raise ValueError(
                         f"Project {field_name} must contain a letter or digit"
+                    )
+                # A reserved device name opens the
+                # device instead of a file wherever
+                # identities join paths, so it files
+                # as hardware instead of naming a
+                # project.
+                if _is_reserved_device_name(folded_value):
+                    raise ValueError(
+                        f"Project {field_name} must not be a reserved device name"
+                    )
+                # A leading dot hides the identity as
+                # a dotfile and a trailing dot is
+                # stripped by some filesystems, so
+                # either spelling files as a different
+                # project than the one named.
+                if folded_value.startswith(".") or folded_value.endswith("."):
+                    raise ValueError(
+                        f"Project {field_name} must not start or end with a dot"
                     )
             object.__setattr__(self, field_name, folded_value)
 
@@ -130,6 +162,26 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must contain a letter or digit"
+            )
+        # Capabilities join report paths as the name
+        # and role identities do, so a reserved
+        # device name opens the device instead of
+        # naming a capability.
+        if any(_is_reserved_device_name(capability) for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not be reserved device names"
+            )
+        # A leading dot hides the capability as a
+        # dotfile and a trailing dot is stripped by
+        # some filesystems, so either spelling files
+        # as a different capability than the one
+        # named.
+        if any(
+            capability.startswith(".") or capability.endswith(".")
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must not start or end with a dot"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
