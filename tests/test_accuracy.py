@@ -1348,16 +1348,16 @@ class AccuracyCliTests(unittest.TestCase):
         # record labels, baseline names and regression
         # entries all reject it, while clean names
         # score as before.
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             accuracy_report(
                 [{"expected_intent": "ch\u200bat", "predicted_intent": "chat"}]
             )
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             accuracy_report(
                 [{"expected_intent": "chat", "predicted_intent": "chat"}],
                 baseline={"ch\u200bat": 1.0},
             )
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             promotion_gate(
                 {"accuracy": 0.9},
                 {
@@ -1366,7 +1366,7 @@ class AccuracyCliTests(unittest.TestCase):
                 },
                 tests_passed=True,
             )
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             dedupe_cases(
                 [
                     EvalCase(
@@ -1388,13 +1388,13 @@ class AccuracyCliTests(unittest.TestCase):
         # reject invisible characters the way record
         # labels and baseline names do: a quoted name
         # carrying one matches no recomputation.
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             compact_report({"per_intent": {"ch\u200bat": 0.5}})
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             compact_report({"weakest_intents": ["ch\u200bat"]})
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             compact_report({"weakest_route": "ch\u200bat"})
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             compact_report(
                 {
                     "weakest_route": "chat",

@@ -283,7 +283,7 @@ class TrainnerValidationTests(unittest.TestCase):
                 return "the answer"
 
         cases = [EvalCase("c1", "prompt", ["answer"], "chat")]
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             evaluate(cases, StubClient())
 
     def test_rejects_empty_expected_phrase_in_dataset(self):

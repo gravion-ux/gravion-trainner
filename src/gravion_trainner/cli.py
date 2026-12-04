@@ -3,8 +3,10 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 from typing import Any
 import unicodedata
 
@@ -54,10 +56,24 @@ def _write_json(path: str, payload: dict) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     # Reports are consumed as JSON by later tracking steps, so reject
     # NaN and infinities instead of emitting Python-only JSON tokens.
-    output.write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-        encoding="utf-8",
+    text = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    # Write beside the target and rename over it: a
+    # failed encode or an interrupted write must not
+    # truncate the previous verified report into a
+    # partial file later steps would read as corrupt.
+    handle, temp_name = tempfile.mkstemp(
+        dir=output.parent, prefix=output.name + ".", suffix=".tmp"
     )
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temp_name, output)
+    except BaseException:
+        try:
+            os.unlink(temp_name)
+        except OSError:
+            pass
+        raise
     return output
 
 

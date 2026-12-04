@@ -80,15 +80,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         case_id, prompt = raw.get("id"), raw.get("prompt")
         if not isinstance(case_id, str) or not case_id.strip() or not isinstance(prompt, str) or not prompt.strip():
             raise ValueError(f"Line {line_number} requires non-empty string fields id and prompt")
-        # Control and format characters are invisible
+        # Invisible characters are invisible
         # in every listing, so an id carrying one can
         # impersonate a clean id while comparing as a
         # different case: reject them in the id. The
         # prompt is evaluated text, not an identity,
         # and may legitimately carry newlines.
-        if any(unicodedata.category(char) in ("Cc", "Cf") for char in case_id):
+        if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in case_id):
             raise ValueError(
-                f"Line {line_number}: id must not contain control or format characters"
+                f"Line {line_number}: id must not contain invisible characters"
             )
         # Ids compare case-folded, as catalog model ids
         # do: "Case-1" beside "case-1" is one case listed
@@ -121,14 +121,14 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                 value = raw[field]
                 if not isinstance(value, str) or not value.strip():
                     raise ValueError(f"Line {line_number}: {field} must be a non-empty string")
-                if any(unicodedata.category(char) in ("Cc", "Cf") for char in value):
+                if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in value):
                     # An intent is an identity matched
                     # across reports: an invisible
                     # character splits one intent into
                     # two groups nobody can tell apart
                     # in a listing, as with case ids.
                     raise ValueError(
-                        f"Line {line_number}: {field} must not contain control or format characters"
+                        f"Line {line_number}: {field} must not contain invisible characters"
                     )
                 stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
@@ -176,14 +176,14 @@ def case_fingerprint(case: EvalCase) -> str:
         raise ValueError("case prompt must be a non-empty string")
     if not isinstance(case.intent, str) or not case.intent.strip():
         raise ValueError("case intent must be a non-empty string")
-    if any(unicodedata.category(char) in ("Cc", "Cf") for char in case.intent):
+    if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in case.intent):
         # The loader rejects an intent carrying an
         # invisible character because it splits one
         # intent into two indistinguishable groups:
         # a direct caller gets the same verdict
         # instead of a fingerprint for a group
         # nobody can name.
-        raise ValueError("case intent must not contain control or format characters")
+        raise ValueError("case intent must not contain invisible characters")
     if (
         not isinstance(case.expected_contains, list)
         or not case.expected_contains
@@ -285,7 +285,7 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError("cases must be eval case records")
         if not isinstance(case.case_id, str) or not case.case_id.strip():
             raise ValueError("case id must be a non-empty string")
-        if any(unicodedata.category(char) in ("Cc", "Cf") for char in case.case_id):
+        if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in case.case_id):
             # The loader rejects an id carrying an
             # invisible character because it can
             # impersonate a clean id in every listing:
@@ -293,7 +293,7 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # the same verdict instead of a dedup report
             # naming cases nobody can tell apart.
             raise ValueError(
-                "case id must not contain control or format characters"
+                "case id must not contain invisible characters"
             )
         if not isinstance(case.prompt, str) or not case.prompt.strip():
             raise ValueError(f"Case {case.case_id} prompt must be a non-empty string")
@@ -311,9 +311,9 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             )
         if not isinstance(case.intent, str) or not case.intent.strip():
             raise ValueError(f"Case {case.case_id} intent must be a non-empty string")
-        if any(unicodedata.category(char) in ("Cc", "Cf") for char in case.intent):
+        if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in case.intent):
             raise ValueError(
-                f"Case {case.case_id} intent must not contain control or format characters"
+                f"Case {case.case_id} intent must not contain invisible characters"
             )
         fingerprint = case_fingerprint(case)
         # Case ids name one case, as the loader enforces:
@@ -456,7 +456,7 @@ class OpenAICompatibleClient:
             char.isspace()
             or ord(char) < 32
             or ord(char) == 127
-            or unicodedata.category(char) in ("Cc", "Cf")
+            or unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
             for char in self.base_url
         ):
             raise ValueError(
@@ -466,7 +466,7 @@ class OpenAICompatibleClient:
             char.isspace()
             or ord(char) < 32
             or ord(char) == 127
-            or unicodedata.category(char) in ("Cc", "Cf")
+            or unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
             for char in self.model
         ):
             # Outer padding was trimmed above, so any
@@ -518,7 +518,7 @@ class OpenAICompatibleClient:
             char.isspace()
             or ord(char) < 32
             or ord(char) == 127
-            or unicodedata.category(char) in ("Cc", "Cf")
+            or unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
             for char in self.api_key
         ):
             # The key travels in an Authorization header:
@@ -601,7 +601,7 @@ def evaluate(
         raise ValueError("Client must provide a complete method")
     model_name = getattr(client, "model", None)
     if isinstance(model_name, str) and any(
-        unicodedata.category(char) in ("Cc", "Cf") for char in model_name
+        unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in model_name
     ):
         # A duck-typed client bypasses the endpoint
         # client's identity checks: a model name
@@ -609,7 +609,7 @@ def evaluate(
         # the report under a spelling that impersonates
         # the clean model name, so it fails here as
         # the client rejects the same name.
-        raise ValueError("Client model name must not contain control or format characters")
+        raise ValueError("Client model name must not contain invisible characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

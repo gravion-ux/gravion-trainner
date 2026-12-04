@@ -136,14 +136,14 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             route = "unknown"
         if not isinstance(route, str) or not route.strip():
             raise ValueError(f"Line {line_number}: route must be a non-empty string")
-        if any(unicodedata.category(char) in ("Cc", "Cf") for char in route):
+        if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in route):
             # A route is an identity matched across the
             # fingerprint, the dedupe and the summary:
             # an invisible character splits one route
             # into two groups nobody can tell apart in
             # a listing, as with intent names.
             raise ValueError(
-                f"Line {line_number}: route must not contain control or format characters"
+                f"Line {line_number}: route must not contain invisible characters"
             )
         record["route"] = route.strip()
         for field in ("score_before", "score_after"):
@@ -191,7 +191,7 @@ def _fold_route_name(value: Any) -> str:
     if value is None:
         return "unknown"
     if isinstance(value, str) and any(
-        unicodedata.category(char) in ("Cc", "Cf") for char in value
+        unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in value
     ):
         # The loader rejects a route carrying an
         # invisible character because it splits one
@@ -199,7 +199,7 @@ def _fold_route_name(value: Any) -> str:
         # direct caller gets the same verdict instead
         # of a fingerprint, dedupe or summary keyed
         # on a route nobody can name.
-        raise ValueError("mistake route must not contain control or format characters")
+        raise ValueError("mistake route must not contain invisible characters")
     return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold() or "unknown"
 
 
@@ -1004,7 +1004,7 @@ def dialogue_cross_check(
         if not isinstance(responder_name, str) or not responder_name.strip():
             raise ValueError("Responder names must be non-empty strings")
         if any(
-            unicodedata.category(char) in ("Cc", "Cf") for char in responder_name
+            unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in responder_name
         ):
             # An invisible character makes one responder
             # name impersonate another in the report
@@ -1013,7 +1013,7 @@ def dialogue_cross_check(
             # reject it instead of reporting one
             # responder as two.
             raise ValueError(
-                "Responder names must not contain control or format characters"
+                "Responder names must not contain invisible characters"
             )
         # Names fold the way intent names fold across
         # reports: "Model-A" beside " model-a " names one

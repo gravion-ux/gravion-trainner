@@ -542,7 +542,7 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 # extraction too, so they fold the way names
                 # fold across the trainer instead of counting
                 # one array's parameters twice.
-                # Control and format characters are
+                # Invisible characters are
                 # invisible in every listing, so an
                 # entry name carrying one can
                 # impersonate a clean name while
@@ -551,10 +551,10 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 # them instead of folding them away
                 # silently, as catalog ids do.
                 if any(
-                    unicodedata.category(char) in ("Cc", "Cf") for char in name
+                    unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in name
                 ):
                     raise ValueError(
-                        f"Weights archive entry name must not contain control or format characters: {name}"
+                        f"Weights archive entry name must not contain invisible characters: {name}"
                     )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
@@ -750,7 +750,7 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
             # must not disguise a duplicate and
             # double-count its parameters.
             if isinstance(entry_id, str):
-                # Control and format characters are
+                # Invisible characters are
                 # invisible in every listing, so an id
                 # carrying one can impersonate a clean
                 # id while folding to a different key
@@ -758,11 +758,11 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                 # reject them instead of folding them
                 # away silently, as intent names do.
                 if any(
-                    unicodedata.category(char) in ("Cc", "Cf")
+                    unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
                     for char in entry_id
                 ):
                     raise ValueError(
-                        "Catalog model id must not contain control or format characters"
+                        "Catalog model id must not contain invisible characters"
                     )
                 normalized_entry_id = " ".join(
                     unicodedata.normalize("NFC", entry_id).split()

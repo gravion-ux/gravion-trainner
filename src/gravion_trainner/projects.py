@@ -16,15 +16,15 @@ class ProjectSpec:
             value = getattr(self, field_name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Project {field_name} must be a non-empty string")
-            # Control and format characters are
+            # Invisible characters are
             # invisible in every listing, so a name
             # carrying one can impersonate a clean
             # name while comparing as a different
             # project: reject them instead of
             # folding them away silently.
-            if any(unicodedata.category(char) in ("Cc", "Cf") for char in value):
+            if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in value):
                 raise ValueError(
-                    f"Project {field_name} must not contain control or format characters"
+                    f"Project {field_name} must not contain invisible characters"
                 )
             # Identity fields fold like capabilities
             # below: whitespace runs collapse and
@@ -42,6 +42,21 @@ class ProjectSpec:
             self.capabilities, (tuple, list)
         ):
             raise ValueError("Project capabilities must be a tuple of strings")
+        # Judge invisible characters on the stated
+        # spellings, before folding: the fold below
+        # splits on line and paragraph separators, so
+        # checking only the folded text would fold a
+        # separator away silently instead of rejecting
+        # it, as the identity fields above reject them.
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+            for capability in self.capabilities
+            if isinstance(capability, str)
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain invisible characters"
+            )
         # Capabilities fold the way intent and route
         # names fold across the trainer: whitespace runs
         # collapse and canonically equivalent spellings
@@ -60,14 +75,6 @@ class ProjectSpec:
             for capability in capabilities
         ):
             raise ValueError("Project capabilities must be non-empty strings")
-        if any(
-            unicodedata.category(char) in ("Cc", "Cf")
-            for capability in capabilities
-            for char in capability
-        ):
-            raise ValueError(
-                "Project capabilities must not contain control or format characters"
-            )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
             raise ValueError("Project capabilities must not repeat")

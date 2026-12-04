@@ -105,6 +105,13 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             ProjectSpec("gravion\u200b-ai", "core_ai", "Platform.", ("chat",))
         with self.assertRaises(ValueError):
             ProjectSpec("gravion-ai", "core_ai", "Platform.", ("ch\u0007at",))
+        # A lone surrogate cannot be written back as
+        # UTF-8 and a line separator breaks listings:
+        # both are invisible in the same way.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion\ud800-ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("ch\u2028at",))
 
 
 class GravionTrainnerCliTests(unittest.TestCase):
@@ -115,6 +122,22 @@ class GravionTrainnerCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 _write_json(str(Path(tmp) / "report.json"), {"score": float("nan")})
+
+    def test_failed_report_write_keeps_previous_report(self):
+        from gravion_trainner.cli import _write_json
+        import tempfile
+
+        # A payload that cannot be encoded as UTF-8
+        # must fail without truncating the previous
+        # verified report or leaving a temp file.
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "report.json"
+            _write_json(str(target), {"score": 1})
+            before = target.read_text(encoding="utf-8")
+            with self.assertRaises(ValueError):
+                _write_json(str(target), {"note": "bad\ud800text"})
+            self.assertEqual(target.read_text(encoding="utf-8"), before)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["report.json"])
 
     def test_the_command_can_be_called_with_an_argument_list(self):
         from gravion_trainner.cli import main

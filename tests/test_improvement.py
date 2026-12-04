@@ -176,7 +176,7 @@ class ParameterTests(unittest.TestCase):
             with zipfile.ZipFile(weights, "w") as archive:
                 archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
                 archive.writestr("w\u200b.npy", _npy_bytes("<f8", (2,)))
-            with self.assertRaisesRegex(ValueError, "control or format"):
+            with self.assertRaisesRegex(ValueError, "invisible"):
                 count_parameters_in_npz_file(weights)
 
     def test_invisible_characters_in_mistake_routes_rejected(self):
@@ -192,14 +192,14 @@ class ParameterTests(unittest.TestCase):
             "corrected": "good",
             "route": "ch\u200bat",
         }
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             mistake_fingerprint(record)
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             summarize_mistakes([record])
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "mistakes.jsonl"
             log.write_text(json.dumps(record) + "\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "control or format"):
+            with self.assertRaisesRegex(ValueError, "invisible"):
                 load_mistakes(log)
         clean = {**record, "route": "chat"}
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
@@ -1011,7 +1011,7 @@ class ParameterTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            with self.assertRaisesRegex(ValueError, "control or format"):
+            with self.assertRaisesRegex(ValueError, "invisible"):
                 count_catalog_parameters(catalog)
 
     def test_json_weights_and_catalog_reject_duplicate_keys(self):
@@ -1439,7 +1439,7 @@ class ParameterTests(unittest.TestCase):
         # id: a direct caller bypassing the loader gets
         # the same verdict instead of a dedup report
         # naming cases nobody can tell apart.
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             dedupe_cases(
                 [EvalCase(case_id="a\u200bb", prompt="hi", expected_contains=["x"])]
             )
@@ -1508,7 +1508,7 @@ class ParameterTests(unittest.TestCase):
         # keying scores separately: it fails before any
         # responder is called, as a case id carrying
         # one impersonates a clean id.
-        with self.assertRaisesRegex(ValueError, "control or format"):
+        with self.assertRaisesRegex(ValueError, "invisible"):
             dialogue_cross_check(
                 cases, {"Model-A": responder, "Model\u200b-A": responder}
             )
