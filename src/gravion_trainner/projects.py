@@ -196,6 +196,25 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain list separator characters"
                     )
+                # An at sign splits an identity into
+                # a name and a host wherever
+                # identities join addresses or
+                # scoped report fields, so it can
+                # never name one project exactly
+                # there.
+                if "@" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain address separator characters"
+                    )
+                # A plus sign decodes to a space
+                # wherever identities join encoded
+                # fields, so it reads back as two
+                # words instead of naming one
+                # project there.
+                if "+" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain encoded space characters"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -386,6 +405,20 @@ class ProjectSpec:
         if any("," in capability for capability in capabilities):
             raise ValueError(
                 "Project capabilities must not contain list separator characters"
+            )
+        # An at sign splits a capability into a
+        # name and a host wherever capability
+        # names join addresses or scoped fields.
+        if any("@" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain address separator characters"
+            )
+        # A plus sign decodes to a space wherever
+        # capability names join encoded fields,
+        # so it reads back as two words there.
+        if any("+" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain encoded space characters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):

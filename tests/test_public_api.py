@@ -339,6 +339,30 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform 100%, chat first")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_address_and_encoded_space_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): an at
+        # sign splits an identity into a name
+        # and a host and a plus sign decodes to
+        # a space wherever identities join
+        # addresses or encoded fields. The
+        # free-text description keeps its
+        # punctuation.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion@ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core+ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web@search",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web+search",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform @ home, chat+support", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform @ home, chat+support")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
