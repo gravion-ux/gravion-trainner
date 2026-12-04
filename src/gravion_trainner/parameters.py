@@ -213,7 +213,22 @@ def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
         kind == "b" and int(size_text) != 1
     ):
         raise ValueError(f"Weights archive entry has an invalid .npy header: {name}")
-    return kind, None, subarray
+    # A plain non-numeric kind still stores a fixed
+    # number of bytes per element (one for a boolean,
+    # four per text character, eight for a datetime),
+    # so its payload length is verifiable like a
+    # numeric entry's. An object array stores a
+    # pickled stream whose length its shape cannot
+    # state, so only it reports no item size.
+    if kind == "O":
+        return kind, None, subarray
+    if kind in ("M", "m"):
+        return kind, 8, subarray
+    if kind == "b":
+        return kind, 1, subarray
+    if kind == "U":
+        return kind, 4 * int(size_text), subarray
+    return kind, int(size_text), subarray
 
 
 def _validate_structured_npy_descr(descr: list[Any], name: str) -> None:
@@ -433,8 +448,17 @@ def _count_npy_stream(stream: Any, name: str) -> int:
         count *= dim
     # The header alone must not inflate the count: a truncated
     # payload does not store the parameters its shape claims.
+    # A non-numeric entry stores no parameters either way,
+    # but its payload must still hold the elements its
+    # shape claims: a truncated boolean or text payload
+    # is a corrupt entry a numeric entry would fail, not
+    # an array to wave through as zero, as its shape and
+    # descr are already judged before its kind decides
+    # it contributes zero.
     if _drained_length() < header_end + count * itemsize:
         raise ValueError(f"Weights archive entry has a truncated payload: {name}")
+    if kind not in _NUMERIC_NPY_KINDS:
+        return 0
     # A complex element stores two real parameters (real and
     # imaginary parts), so it counts twice.
     if kind == "c":
@@ -464,7 +488,13 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 # Names differing only by letter case name the
                 # same stored array on case-insensitive
                 # extraction, so they dedupe the same way.
-                folded_name = name.casefold()
+                # Canonically equivalent spellings (a composed
+                # accent beside its decomposed form) name the
+                # same stored array on normalization-insensitive
+                # extraction too, so they fold the way names
+                # fold across the trainer instead of counting
+                # one array's parameters twice.
+                folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
                     continue
                 seen.add(folded_name)

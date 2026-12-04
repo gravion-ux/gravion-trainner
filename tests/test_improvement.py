@@ -172,6 +172,51 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "truncated payload"):
                 count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_truncated_non_numeric_payload(self):
+        # A boolean, text or datetime entry contributes
+        # zero parameters, but its payload must still
+        # hold the elements its shape claims: a
+        # truncated payload is a corrupt entry a
+        # numeric entry would fail, not an array to
+        # wave through as zero beside the numeric one.
+        def entry_bytes(descr, shape, payload_bytes):
+            header = (
+                f"{{'descr': '{descr}', 'fortran_order': False, 'shape': {shape!r}, }}"
+            ).encode("latin1")
+            padding = 64 - ((10 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x01\x00"
+                + struct.pack("<H", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for descr, shape, payload_bytes in (
+            ("|b1", (100,), 3),
+            ("<U3", (50,), 4),
+            ("<M8[ns]", (10,), 8),
+            ("|S4", (10,), 39),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(
+                        "extra.npy", entry_bytes(descr, shape, payload_bytes)
+                    )
+                with self.assertRaisesRegex(ValueError, "truncated payload"):
+                    count_parameters_in_npz_file(weights)
+        # Full non-numeric payloads still contribute
+        # zero beside the numeric array.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("flags.npy", entry_bytes("|b1", (100,), 100))
+                archive.writestr("names.npy", entry_bytes("<U3", (50,), 600))
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_invalid_element_sizes(self):
         # A descr such as "<f3" or "<c4" names no stored
         # array: counting its shape at the stated size
@@ -2620,6 +2665,26 @@ class ParameterNamingTests(unittest.TestCase):
             with zipfile.ZipFile(weights, "w") as archive:
                 archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
                 archive.writestr("W.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("b.npy", _npy_bytes("<f4", (3,)))
+            result = count_parameters_in_paths([weights])
+            self.assertEqual(result["current_parameters"], 5)
+
+    def test_npz_normalization_variant_duplicate_entries_count_once(self):
+        # Entry names differing only by canonical
+        # composition (a composed accent beside its
+        # decomposed form) name the same stored array,
+        # as case variants do, so the duplicate must
+        # not inflate the total.
+        import unicodedata
+
+        composed = unicodedata.normalize("NFC", "café.npy")
+        decomposed = unicodedata.normalize("NFD", "café.npy")
+        self.assertNotEqual(composed, decomposed)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr(composed, _npy_bytes("<f8", (2,)))
+                archive.writestr(decomposed, _npy_bytes("<f8", (2,)))
                 archive.writestr("b.npy", _npy_bytes("<f4", (3,)))
             result = count_parameters_in_paths([weights])
             self.assertEqual(result["current_parameters"], 5)
