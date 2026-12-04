@@ -273,6 +273,19 @@ def accuracy_report(
         )
         labels_match = predicted is not None and _fold_intent_name(predicted) == expected_fold
         score = _exact_score(record["score"], f"Record {index} score") if "score" in record else None
+        if predicted is not None and score is not None and (score >= threshold) != labels_match:
+            # A stated prediction and a stated score are
+            # two verdicts on the same record: a label
+            # matching the expected intent beside a score
+            # under the pass threshold (or a mismatching
+            # label beside a passing score) states both,
+            # and silently scoring on the label would
+            # count the record against a verdict its
+            # score denies, as the flag check below
+            # already rejects beside a score.
+            raise ValueError(
+                f"Record {index} score contradicts its predicted label"
+            )
         if "correct" in record:
             if not isinstance(record["correct"], bool):
                 raise ValueError(f"Record {index} correct must be a boolean")

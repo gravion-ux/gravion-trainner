@@ -2399,6 +2399,23 @@ class ImprovementTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_mistakes(path)
 
+    def test_load_mistakes_rejects_regressed_correction_score(self):
+        # The corrected output is the one training moves
+        # toward: a correction scoring below the
+        # rejected output states a fix that regressed,
+        # and a preference pair built from it would
+        # train toward the worse answer. An equal score
+        # is no regression and still loads.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            bad = dict(MISTAKES[0], score_before=0.8, score_after=0.3)
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "score_after must not be below"):
+                load_mistakes(path)
+            even = dict(MISTAKES[0], score_before=0.5, score_after=0.5)
+            path.write_text(json.dumps(even), encoding="utf-8")
+            self.assertEqual(len(load_mistakes(path)), 1)
+
     def test_propose_methods_ranks_seed_expansion_first(self):
         methods = propose_methods(summarize_mistakes(MISTAKES))
         self.assertEqual(methods[0]["method"], "seed_expansion")

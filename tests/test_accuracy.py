@@ -312,6 +312,26 @@ class AccuracyReportTests(unittest.TestCase):
             pass_threshold=0.5,
         )
         self.assertEqual(agreeing["accuracy"], 1.0)
+        # A stated prediction and a stated score are
+        # two verdicts too: a matching label beside a
+        # failing score (or a mismatching label beside
+        # a passing one) must not score on the label
+        # alone.
+        with self.assertRaisesRegex(ValueError, "score contradicts its predicted label"):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat", "score": 0.1}],
+                pass_threshold=0.5,
+            )
+        with self.assertRaisesRegex(ValueError, "score contradicts its predicted label"):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "code", "score": 0.9}],
+                pass_threshold=0.5,
+            )
+        labelled = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat", "score": 0.9}],
+            pass_threshold=0.5,
+        )
+        self.assertEqual(labelled["accuracy"], 1.0)
 
     def test_accuracy_report_rejects_disagreeing_label_aliases(self):
         # Expected and predicted aliases name one label

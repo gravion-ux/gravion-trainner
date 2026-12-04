@@ -152,6 +152,20 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
                 if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
                     raise ValueError(f"Line {line_number}: {field} must be a number between 0 and 1")
                 record[field] = float(value)
+        if (
+            "score_before" in record
+            and "score_after" in record
+            and record["score_after"] < record["score_before"]
+        ):
+            # The corrected output is the one training
+            # moves toward: a correction scoring below
+            # the rejected output states a fix that
+            # regressed, and building a preference pair
+            # from it would train toward the worse
+            # answer.
+            raise ValueError(
+                f"Line {line_number}: score_after must not be below score_before"
+            )
         mistakes.append(record)
         if len(mistakes) > MAX_MISTAKES:
             raise ValueError(f"Mistake log exceeds the {MAX_MISTAKES}-record limit")
