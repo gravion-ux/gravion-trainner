@@ -315,6 +315,30 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform! Mode=chat")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_format_and_list_separator_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): a percent
+        # sign starts a format substitution and a
+        # comma separates list entries wherever
+        # identities join format strings or
+        # comma-separated report fields. The
+        # free-text description keeps its
+        # punctuation.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion%ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core,ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web%search",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web,search",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform 100%, chat first", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform 100%, chat first")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

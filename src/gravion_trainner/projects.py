@@ -177,6 +177,25 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain assignment characters"
                     )
+                # A percent sign starts a format
+                # substitution wherever identities
+                # join format strings or encoded
+                # fields, so it rewrites the identity
+                # instead of naming one project there.
+                if "%" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain format characters"
+                    )
+                # A comma separates list entries
+                # wherever identities join
+                # comma-separated report fields, so
+                # it splits one identity into two
+                # entries instead of naming one
+                # project there.
+                if "," in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain list separator characters"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -353,6 +372,20 @@ class ProjectSpec:
         if any("=" in capability for capability in capabilities):
             raise ValueError(
                 "Project capabilities must not contain assignment characters"
+            )
+        # A percent sign starts a format
+        # substitution wherever capability names
+        # join format strings or encoded fields.
+        if any("%" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain format characters"
+            )
+        # A comma separates list entries wherever
+        # capability names join comma-separated
+        # report fields.
+        if any("," in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain list separator characters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
