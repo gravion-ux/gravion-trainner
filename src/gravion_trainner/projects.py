@@ -304,6 +304,35 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain underscore impersonator characters"
                     )
+                # A non-ASCII dot reads as the dot
+                # separator in listings yet compares
+                # as a different identity, so it
+                # impersonates the dotted spelling
+                # instead of naming one project, and
+                # a leading one hides the identity
+                # as a dotfile lookalike. The ASCII
+                # dot stays valid.
+                if any(
+                    char in "\uFF0E\u2024\u3002\uFE52\uFF61"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain dot impersonator characters"
+                    )
+                # An unassigned or private-use
+                # character has no agreed rendering,
+                # so it shows as a box or blank in
+                # listings while comparing as a
+                # different identity, impersonating
+                # the clean spelling instead of
+                # naming one project.
+                if any(
+                    unicodedata.category(char) in ("Cn", "Co")
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain unassigned or private-use characters"
+                    )
                 # A compatibility character folds
                 # to a separator or metacharacter
                 # wherever identities are normalised
@@ -603,6 +632,31 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain underscore impersonator characters"
+            )
+        # A non-ASCII dot impersonates the dot
+        # separator in capability listings while
+        # comparing as a different capability, as
+        # with the identity fields above. The
+        # ASCII dot stays valid.
+        if any(
+            char in "\uFF0E\u2024\u3002\uFE52\uFF61"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain dot impersonator characters"
+            )
+        # An unassigned or private-use character
+        # has no agreed rendering in capability
+        # listings, as with the identity fields
+        # above.
+        if any(
+            unicodedata.category(char) in ("Cn", "Co")
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain unassigned or private-use characters"
             )
         # A compatibility character folds to a
         # separator or metacharacter wherever

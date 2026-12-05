@@ -493,6 +493,29 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_dot_impersonator_and_unassigned_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A non-ASCII dot impersonates the dotted
+        # spelling and an unassigned or private-use
+        # character has no agreed rendering; an
+        # internal ASCII dot stays valid.
+        for bad_name in (
+            "gravion\uFF0Eai",
+            "gravion\u3002ai",
+            "gravion\ue000ai",
+            "gravion\u0378ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\uFF0Eai", "Platform.", ("chat",))
+        for bad_capability in ("web\uFF0Esearch", "chat\ue000"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec("gravion.ai", "core", "Platform.", ("chat",))
+        self.assertEqual(valid.name, "gravion.ai")
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
