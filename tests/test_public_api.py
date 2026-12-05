@@ -593,6 +593,36 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         valid = ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web.search",))
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_quote_and_asterisk_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A typographic quote impersonates the
+        # quote character that splits quoted fields
+        # and an asterisk-shaped symbol impersonates
+        # the glob wildcard; plain letters, single
+        # separators and the free-text description
+        # stay valid.
+        for bad_name in (
+            "gravion\u2019ai",
+            "gravion\u201cai",
+            "gravion\u02b9ai",
+            "gravion\u2032ai",
+            "gravion\u2217ai",
+            "gravion\u204eai",
+            "gravion\u2731ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u201dai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2019search", "web\u2217search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u201cchat\u201d notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

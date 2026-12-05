@@ -418,6 +418,38 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain tilde impersonator characters"
                     )
+                # A typographic quote reads as the
+                # quote character in listings yet
+                # compares as a different identity,
+                # so it impersonates the quoted
+                # spelling instead of naming one
+                # project. These spellings never fold
+                # to an ASCII quote, so the quote and
+                # compatibility checks above never
+                # see them.
+                if any(
+                    char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain quote impersonator characters"
+                    )
+                # An asterisk-shaped symbol reads as
+                # the glob wildcard in listings yet
+                # compares as a different identity,
+                # so it impersonates the wildcard
+                # spelling instead of naming one
+                # project. These spellings never fold
+                # to the ASCII asterisk, so the glob
+                # and compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u204e\u2217\u2731"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain asterisk impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -837,6 +869,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain tilde impersonator characters"
+            )
+        # A typographic quote impersonates the
+        # quote character in capability listings
+        # while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain quote impersonator characters"
+            )
+        # An asterisk-shaped symbol impersonates
+        # the glob wildcard in capability listings
+        # while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            char in "\u204e\u2217\u2731"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain asterisk impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
