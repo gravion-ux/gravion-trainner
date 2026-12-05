@@ -300,6 +300,29 @@ def _exact_threshold(value: int | float | Decimal | Fraction) -> Fraction:
     return Fraction(value)
 
 
+def _stored_mistake_score(value: Any) -> Fraction | None:
+    # Only a finite stored number in 0..1 states a
+    # score: an invalid score is filtered the way the
+    # summary filters it, while a valid pair below is
+    # judged on its exact value so a correction that
+    # regresses by less than float resolution still
+    # fails instead of training toward the worse
+    # answer.
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, Fraction)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, Decimal) and not value.is_finite():
+        return None
+    if not 0 <= value <= 1:
+        return None
+    if isinstance(value, float):
+        return Fraction(Decimal(str(value)))
+    if isinstance(value, Decimal) and value.as_tuple().exponent < -10_000:
+        return Fraction(float(value))
+    return Fraction(value)
+
+
 def dedupe_mistakes(
     mistakes: list[dict[str, Any]], near_threshold: float = 0.9
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -349,6 +372,17 @@ def dedupe_mistakes(
             # missing or None route still reads as
             # "unknown".
             raise ValueError("mistake route must be a string")
+        score_before = _stored_mistake_score(mistake.get("score_before"))
+        score_after = _stored_mistake_score(mistake.get("score_after"))
+        if score_before is not None and score_after is not None and score_after < score_before:
+            # The loader rejects a correction scoring
+            # below the rejected output because a
+            # preference pair built from it would train
+            # toward the worse answer: a direct caller
+            # bypassing the loader gets the same verdict
+            # before dedupe, pairs or regression cases
+            # can carry the regressed correction on.
+            raise ValueError("mistake score_after must not be below score_before")
         fingerprint = mistake_fingerprint(mistake)
         if fingerprint in fingerprints:
             duplicates.append({"prompt": mistake.get("prompt", ""), "kind": "exact"})

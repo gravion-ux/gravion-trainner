@@ -132,6 +132,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "params":
             if not args.weights and not args.catalog:
                 raise ValueError("params requires --weights or --catalog")
+            if args.weights and args.catalog:
+                # Stored weights and catalog counts are
+                # different counting bases for the same
+                # capacity plan: accepting both would let
+                # one total silently stand in for the
+                # other, so the run must name the one
+                # basis its current count comes from.
+                raise ValueError(
+                    "params accepts --weights or --catalog, not both"
+                )
             payload = {}
             current = 0
             if args.weights:

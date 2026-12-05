@@ -2484,6 +2484,31 @@ class ImprovementTests(unittest.TestCase):
             path.write_text(json.dumps(even), encoding="utf-8")
             self.assertEqual(len(load_mistakes(path)), 1)
 
+    def test_direct_mistake_records_reject_regressed_correction_score(self):
+        # A direct caller bypassing the loader gets the
+        # loader's verdict: dedupe is where pairs and
+        # regression cases start, so a correction
+        # scoring below the rejected output fails there
+        # instead of training toward the worse answer.
+        # The comparison is exact: a Fraction 1/3 after a
+        # Decimal 0.33333333333333334 regresses even
+        # though both share one float.
+        from decimal import Decimal
+        from fractions import Fraction
+
+        bad = dict(MISTAKES[0], score_before=0.8, score_after=0.3)
+        with self.assertRaisesRegex(ValueError, "score_after must not be below"):
+            dedupe_mistakes([bad])
+        exact_bad = dict(
+            MISTAKES[0],
+            score_before=Decimal("0.33333333333333334"),
+            score_after=Fraction(1, 3),
+        )
+        with self.assertRaisesRegex(ValueError, "score_after must not be below"):
+            build_preference_pairs([exact_bad])
+        even = dict(MISTAKES[0], score_before=0.5, score_after=0.5)
+        self.assertEqual(len(build_preference_pairs([even])), 1)
+
     def test_propose_methods_ranks_seed_expansion_first(self):
         methods = propose_methods(summarize_mistakes(MISTAKES))
         self.assertEqual(methods[0]["method"], "seed_expansion")
@@ -2718,6 +2743,39 @@ class CliTests(unittest.TestCase):
             self.assertEqual(params["capacity_plan"]["current_parameters"], 15)
             # Neither weights nor catalog is a caller error.
             self.assertEqual(cli.main(["params"]), 2)
+
+    def test_cli_params_rejects_weights_and_catalog_together(self):
+        # Stored weights and catalog counts are
+        # different counting bases: a run naming both
+        # would let one total silently stand in for the
+        # other in the capacity plan, so it fails
+        # before any report is written.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            weights = root / "weights.json"
+            weights.write_text(json.dumps({"w": [1, 2]}), encoding="utf-8")
+            catalog = root / "catalog.json"
+            catalog.write_text(
+                json.dumps({"models": [{"id": "m1", "parameter_count": 10}]}),
+                encoding="utf-8",
+            )
+            params_out = root / "params.json"
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                result = cli.main(
+                    [
+                        "params",
+                        "--weights",
+                        str(weights),
+                        "--catalog",
+                        str(catalog),
+                        "--output",
+                        str(params_out),
+                    ]
+                )
+            self.assertEqual(result, 2)
+            self.assertIn("not both", stderr.getvalue())
+            self.assertFalse(params_out.exists())
 
     def test_cli_params_rejects_all_missing_weights(self):
         # A weights run where every listed file is missing
