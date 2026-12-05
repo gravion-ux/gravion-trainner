@@ -717,6 +717,37 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion.ai")
 
+    def test_comma_and_question_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A comma-shaped symbol impersonates
+        # the list separator and a
+        # question-shaped symbol impersonates
+        # the glob wildcard; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u060cai",
+            "gravion\u066cai",
+            "gravion\u2e41ai",
+            "gravion\u3001ai",
+            "gravion\u00bfai",
+            "gravion\u061fai",
+            "gravion\u2e2eai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u3001ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u061fai", "Platform.", ("chat",))
+        for bad_capability in ("web\u060csearch", "web\u00bfsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u060c chat \u061f notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

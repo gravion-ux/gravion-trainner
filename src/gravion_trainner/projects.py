@@ -546,6 +546,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain semicolon impersonator characters"
                     )
+                # A comma-shaped symbol reads as
+                # the list separator in listings
+                # yet compares as a different
+                # identity, so it impersonates
+                # the separated spelling instead
+                # of naming one project. These
+                # spellings never fold to the
+                # ASCII comma, so the list
+                # separator and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u060c\u066c\u2e41\u3001"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain comma impersonator characters"
+                    )
+                # A question-shaped symbol reads
+                # as the glob wildcard in listings
+                # yet compares as a different
+                # identity, so it impersonates
+                # the wildcard spelling instead
+                # of naming one project. These
+                # spellings never fold to the
+                # ASCII question mark, so the
+                # glob and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\u00bf\u061f\u2e2e"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain question mark impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1064,6 +1098,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain semicolon impersonator characters"
+            )
+        # A comma-shaped symbol impersonates
+        # the list separator in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u060c\u066c\u2e41\u3001"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain comma impersonator characters"
+            )
+        # A question-shaped symbol impersonates
+        # the glob wildcard in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u00bf\u061f\u2e2e"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain question mark impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
