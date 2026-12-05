@@ -979,6 +979,43 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_check_and_arrow_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A check-shaped symbol impersonates a
+        # status verdict and an arrow-shaped
+        # symbol impersonates a flow marker;
+        # the free-text description keeps both
+        # spellings.
+        for bad_name in (
+            "gravion\u2610ai",
+            "gravion\u2611ai",
+            "gravion\u2612ai",
+            "gravion\u2713ai",
+            "gravion\u2714ai",
+            "gravion\u2717ai",
+            "gravion\u2718ai",
+            "gravion\u2190ai",
+            "gravion\u2191ai",
+            "gravion\u2192ai",
+            "gravion\u2193ai",
+            "gravion\u21d0ai",
+            "gravion\u21d2ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2713ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2192ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2714search", "web\u21d2search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u2713 chat \u2192 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

@@ -824,6 +824,42 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain star impersonator characters"
                     )
+                # A check-shaped symbol reads
+                # as a passed or failed status
+                # marker in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # a status verdict instead of
+                # naming one project. These
+                # spellings never fold to an
+                # ASCII letter, so the letter
+                # and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\u2610\u2611\u2612\u2713\u2714\u2717\u2718"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain check impersonator characters"
+                    )
+                # An arrow-shaped symbol reads
+                # as a flow or redirect marker
+                # in listings yet compares as
+                # a different identity, so it
+                # impersonates a direction
+                # instead of naming one
+                # project. These spellings
+                # never fold to an ASCII
+                # hyphen or angle bracket, so
+                # the separator checks above
+                # never see them.
+                if any(
+                    char in "\u2190\u2191\u2192\u2193\u21d0\u21d2"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain arrow impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1561,6 +1597,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain star impersonator characters"
+            )
+        # A check-shaped symbol impersonates
+        # a passed or failed status marker
+        # in capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2610\u2611\u2612\u2713\u2714\u2717\u2718"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain check impersonator characters"
+            )
+        # An arrow-shaped symbol impersonates
+        # a flow or redirect marker in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2190\u2191\u2192\u2193\u21d0\u21d2"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain arrow impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
