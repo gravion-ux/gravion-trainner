@@ -687,6 +687,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain brace impersonator characters"
                     )
+                # A backslash-shaped symbol reads
+                # as the shell escape character
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the escaped
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to an ASCII backslash, so
+                # the escape and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u29f5\u2572"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain backslash impersonator characters"
+                    )
+                # A plus-shaped symbol reads as
+                # the joining mark in listings
+                # yet compares as a different
+                # identity, so it impersonates
+                # the joined spelling instead of
+                # naming one project. These
+                # spellings never fold to an
+                # ASCII plus, so the joining and
+                # compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u2795\u271a\u271b"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain plus impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1314,6 +1348,33 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain brace impersonator characters"
+            )
+        # A backslash-shaped symbol
+        # impersonates the shell escape
+        # character in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u29f5\u2572"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain backslash impersonator characters"
+            )
+        # A plus-shaped symbol impersonates
+        # the joining mark in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u2795\u271a\u271b"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain plus impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

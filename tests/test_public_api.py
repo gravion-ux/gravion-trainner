@@ -851,6 +851,35 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_backslash_and_plus_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A backslash-shaped symbol impersonates
+        # the shell escape character and a
+        # plus-shaped symbol impersonates the
+        # joining mark; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u29f5ai",
+            "gravion\u2572ai",
+            "gravion\u2795ai",
+            "gravion\u271aai",
+            "gravion\u271bai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u29f5ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2795ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2572search", "web\u271bsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u29f5 chat \u2795 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
