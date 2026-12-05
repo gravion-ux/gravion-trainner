@@ -483,6 +483,41 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain percent impersonator characters"
                     )
+                # A caret-shaped symbol reads as
+                # the pattern anchor in listings
+                # yet compares as a different
+                # identity, so it impersonates
+                # the anchored spelling instead
+                # of naming one project. These
+                # spellings never fold to the
+                # ASCII caret, so the anchor and
+                # compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u02c4\u02c6\u2038\u2303"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain caret impersonator characters"
+                    )
+                # An angle-shaped symbol reads as
+                # a redirection bracket in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the redirected
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to the ASCII angle
+                # brackets, so the shell and
+                # compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u2039\u203a\u02c2\u02c3\u276e\u276f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain angle impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -954,6 +989,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain percent impersonator characters"
+            )
+        # A caret-shaped symbol impersonates
+        # the pattern anchor in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u02c4\u02c6\u2038\u2303"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain caret impersonator characters"
+            )
+        # An angle-shaped symbol impersonates
+        # a redirection bracket in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u2039\u203a\u02c2\u02c3\u276e\u276f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain angle impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

@@ -652,6 +652,40 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_caret_and_angle_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A caret-shaped symbol impersonates the
+        # pattern anchor and an angle-shaped symbol
+        # impersonates the redirection brackets;
+        # plain letters, single separators and the
+        # free-text description stay valid.
+        for bad_name in (
+            "gravion\u02c4ai",
+            "gravion\u02c6ai",
+            "gravion\u2038ai",
+            "gravion\u2303ai",
+            "gravion\u2039ai",
+            "gravion\u203aai",
+            "gravion\u02c2ai",
+            "gravion\u02c3ai",
+            "gravion\u276eai",
+            "gravion\u276fai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2038ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2039ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u02c6search", "web\u203asearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u2038 chat \u2039 notes \u203a.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
