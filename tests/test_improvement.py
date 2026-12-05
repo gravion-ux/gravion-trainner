@@ -258,6 +258,62 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("names.npy", entry_bytes("<U3", (50,), 600))
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_oversized_payload(self):
+        # A plain array stores exactly the bytes its
+        # shape and element size state: bytes past
+        # them are stored data the shape does not
+        # claim, so counting the shape alone would
+        # wave a corrupt entry through a verified
+        # count, as a truncated payload fails.
+        for bad_entry in (
+            ("bad.npy", _npy_bytes("<f8", (2,)) + b"\x00"),
+            ("flags.npy", _npy_bytes("|b1", (5,)) + b"\x00"),
+            ("empty.npy", _npy_bytes("<f4", (0,)) + b"\x00"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(*bad_entry)
+                with self.assertRaisesRegex(ValueError, "oversized payload"):
+                    count_parameters_in_npz_file(weights)
+        # A standalone .npy weights file states the
+        # same exact payload length.
+        with tempfile.TemporaryDirectory() as tmp:
+            standalone = Path(tmp) / "weights.npy"
+            standalone.write_bytes(_npy_bytes("<f4", (2,)) + b"X")
+            with self.assertRaisesRegex(ValueError, "oversized payload"):
+                count_parameters_in_paths([standalone])
+        # Exact payloads still count, a structured
+        # record grown by alignment padding still
+        # contributes zero, and an object array's
+        # pickled stream states no exact length.
+        def entry_bytes(descr_repr, shape, payload_bytes):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': {shape!r}, }}"
+            ).encode("latin1")
+            padding = 64 - ((10 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x01\x00"
+                + struct.pack("<H", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    entry_bytes("[('x', '|b1'), ('y', '<f8')]", (1,), 16),
+                )
+                archive.writestr(
+                    "objects.npy", entry_bytes("'|O'", (3,), 7)
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_invalid_element_sizes(self):
         # A descr such as "<f3" or "<c4" names no stored
         # array: counting its shape at the stated size

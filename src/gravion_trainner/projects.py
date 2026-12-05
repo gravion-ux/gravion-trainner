@@ -18,6 +18,24 @@ def _is_reserved_device_name(identity: str) -> bool:
     return identity.split(".", 1)[0].upper() in _RESERVED_DEVICE_NAMES
 
 
+def _is_blank_rendering(char: str) -> bool:
+    # Variation selectors, the combining grapheme
+    # joiner and filler letters render as nothing
+    # (or only restyle a neighbour) yet carry mark
+    # or letter categories, so the invisible
+    # category check in ProjectSpec never sees
+    # them: an identity carrying one shows as the
+    # clean spelling in listings while comparing
+    # as a different project.
+    code = ord(char)
+    return (
+        char in "\u034f\u115f\u1160\u2800\u3164\uffa0"
+        or 0x180B <= code <= 0x180D
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+    )
+
+
 @dataclass(frozen=True)
 class ProjectSpec:
     name: str
@@ -349,6 +367,20 @@ class ProjectSpec:
                 ):
                     raise ValueError(
                         f"Project {field_name} must not contain orphan combining marks"
+                    )
+                # A blank-rendering character shows
+                # as nothing in listings yet
+                # compares as a different identity,
+                # so it impersonates the clean
+                # spelling instead of naming one
+                # project, and a filler letter alone
+                # even passes the letter-or-digit
+                # check above while naming nothing.
+                # A mark riding on a letter, such
+                # as an accent, stays valid.
+                if any(_is_blank_rendering(char) for char in folded_value):
+                    raise ValueError(
+                        f"Project {field_name} must not contain blank-rendering characters"
                     )
                 # An unassigned or private-use
                 # character has no agreed rendering,
@@ -703,6 +735,20 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain orphan combining marks"
+            )
+        # A blank-rendering character shows as
+        # nothing in capability listings yet
+        # compares as a different capability, as
+        # with the identity fields above, and a
+        # filler letter alone names no capability
+        # while passing the letter-or-digit check.
+        if any(
+            _is_blank_rendering(char)
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain blank-rendering characters"
             )
         # An unassigned or private-use character
         # has no agreed rendering in capability

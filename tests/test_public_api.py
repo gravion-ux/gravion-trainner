@@ -541,6 +541,36 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         valid = ProjectSpec("cafe\u0301-ai", "core", "Platform.", ("chat",))
         self.assertEqual(valid.name, "caf\u00e9-ai")
 
+    def test_blank_rendering_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A variation selector, grapheme joiner or
+        # filler letter renders as nothing yet
+        # compares as a different identity, and a
+        # filler alone names nothing while passing
+        # as a letter; an accent riding on a letter
+        # and the free-text description stay valid.
+        for bad_name in (
+            "gravion\ufe0fai",
+            "gravion\u034fai",
+            "gravion\u3164ai",
+            "gravion\u2800ai",
+            "gravion\U000e0100ai",
+            "\u3164",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ufe0fai", "Platform.", ("chat",))
+        for bad_capability in ("chat\ufe0f", "web\u2800search", "\u3164"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "cafe\u0301-ai", "core", "Platform \u2764\ufe0f chat", ("chat",)
+        )
+        self.assertEqual(valid.name, "caf\u00e9-ai")
+        self.assertEqual(valid.description, "Platform \u2764\ufe0f chat")
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

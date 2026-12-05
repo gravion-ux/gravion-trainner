@@ -513,8 +513,21 @@ def _count_npy_stream(stream: Any, name: str) -> int:
     # an array to wave through as zero, as its shape and
     # descr are already judged before its kind decides
     # it contributes zero.
-    if _drained_length() < header_end + count * itemsize:
+    drained_length = _drained_length()
+    if drained_length < header_end + count * itemsize:
         raise ValueError(f"Weights archive entry has a truncated payload: {name}")
+    # A plain array stores exactly the bytes its shape
+    # and element size state, so bytes past them are
+    # stored data the shape does not claim: counting
+    # the shape alone would wave a corrupt entry
+    # through a verified count, as a truncated
+    # payload fails. Structured records keep their
+    # packed-minimum rule above because alignment
+    # padding legitimately grows a record, and an
+    # object array's pickled stream states no length
+    # to verify against.
+    if drained_length > header_end + count * itemsize:
+        raise ValueError(f"Weights archive entry has an oversized payload: {name}")
     if kind not in _NUMERIC_NPY_KINDS:
         return 0
     # A complex element stores two real parameters (real and
