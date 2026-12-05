@@ -384,6 +384,17 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain dot-adjacent separator characters"
                     )
+                # A repeated dot names an empty
+                # segment between the dots wherever
+                # identities join paths or dotted
+                # report fields, so it files as a
+                # segment that is not there instead
+                # of naming one project. A single
+                # dot between letters stays valid.
+                if ".." in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain repeated dot characters"
+                    )
                 # A pipe-shaped letter or symbol
                 # reads as the shell pipe separator
                 # in listings yet compares as a
@@ -517,6 +528,23 @@ class ProjectSpec:
                 ):
                     raise ValueError(
                         f"Project {field_name} must not contain angle impersonator characters"
+                    )
+                # A semicolon-shaped symbol reads
+                # as the shell command separator
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the separated
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to the ASCII semicolon, so
+                # the shell and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u061b\u1364\u204f\u236e\u2e35"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain semicolon impersonator characters"
                     )
                 # A combining mark with no letter or
                 # digit before it has nothing to
@@ -912,6 +940,14 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain dot-adjacent separator characters"
             )
+        # A repeated dot names an empty segment
+        # in capability listings, as with the
+        # identity fields above. A single dot
+        # between letters stays valid.
+        if any(".." in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain repeated dot characters"
+            )
         # A pipe-shaped letter or symbol
         # impersonates the shell pipe separator
         # in capability listings while comparing
@@ -1015,6 +1051,19 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain angle impersonator characters"
+            )
+        # A semicolon-shaped symbol impersonates
+        # the shell command separator in
+        # capability listings while comparing as
+        # a different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u061b\u1364\u204f\u236e\u2e35"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain semicolon impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

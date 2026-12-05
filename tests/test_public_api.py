@@ -686,6 +686,37 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_repeated_dot_and_semicolon_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A repeated dot names an empty segment
+        # between the dots and a semicolon-shaped
+        # symbol impersonates the shell command
+        # separator; a single dot between letters
+        # and the free-text description stay valid.
+        for bad_name in (
+            "gravion..ai",
+            "gravion...ai",
+            "gravion\u061bai",
+            "gravion\u1364ai",
+            "gravion\u204fai",
+            "gravion\u236eai",
+            "gravion\u2e35ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core..ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u204fai", "Platform.", ("chat",))
+        for bad_capability in ("web..search", "web\u061bsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion.ai", "core_ai", "Platform .. chat \u204f notes.", ("web.search",)
+        )
+        self.assertEqual(valid.name, "gravion.ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
