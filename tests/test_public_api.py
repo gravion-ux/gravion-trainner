@@ -541,6 +541,32 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         valid = ProjectSpec("cafe\u0301-ai", "core", "Platform.", ("chat",))
         self.assertEqual(valid.name, "caf\u00e9-ai")
 
+    def test_colon_impersonator_and_dot_adjacent_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A colon-shaped modifier impersonates
+        # the drive or stream separator and a
+        # separator beside a dot names an empty
+        # segment; a dot between letters and
+        # single separators stay valid.
+        for bad_name in (
+            "gravion\u02f8ai",
+            "gravion\ua789ai",
+            "gravion-.ai",
+            "gravion.-ai",
+            "gravion_.ai",
+            "gravion._ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u02d0ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u02f8search", "web-.search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec("gravion.ai", "core-ai", "Platform.", ("web.search",))
+        self.assertEqual(valid.name, "gravion.ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

@@ -353,6 +353,37 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain slash impersonator characters"
                     )
+                # A colon-shaped modifier reads as
+                # the drive or stream separator in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the colon spelling
+                # instead of naming one project.
+                # These spellings never fold to the
+                # ASCII colon, so the colon and
+                # compatibility checks above never
+                # see them.
+                if any(
+                    char in "\u02f8\u02f6\u02d0\u02d1\ua789"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain colon impersonator characters"
+                    )
+                # A separator beside a dot names an
+                # empty segment between them wherever
+                # identities join paths or dotted
+                # report fields, so it files as a
+                # segment that is not there instead
+                # of naming one project. A dot
+                # between letters stays valid.
+                if any(
+                    pair in folded_value
+                    for pair in ("-.", ".-", "_.", "._")
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain dot-adjacent separator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -721,6 +752,31 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain slash impersonator characters"
+            )
+        # A colon-shaped modifier impersonates
+        # the drive or stream separator in
+        # capability listings while comparing as
+        # a different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u02f8\u02f6\u02d0\u02d1\ua789"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain colon impersonator characters"
+            )
+        # A separator beside a dot names an
+        # empty segment in capability listings,
+        # as with the identity fields above. A
+        # dot between letters stays valid.
+        if any(
+            pair in capability
+            for capability in capabilities
+            for pair in ("-.", ".-", "_.", "._")
+        ):
+            raise ValueError(
+                "Project capabilities must not contain dot-adjacent separator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
