@@ -384,6 +384,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain dot-adjacent separator characters"
                     )
+                # A pipe-shaped letter or symbol
+                # reads as the shell pipe separator
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the piped spelling
+                # instead of naming one project.
+                # These spellings never fold to the
+                # ASCII pipe, so the shell and
+                # compatibility checks above never
+                # see them.
+                if any(
+                    char in "\u01c0\u2223\u02c8\u02cc"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain pipe impersonator characters"
+                    )
+                # A tilde-shaped modifier reads as
+                # the home-directory marker in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the tilde spelling
+                # instead of naming one project.
+                # These spellings never fold to the
+                # ASCII tilde, so the shell and
+                # compatibility checks above never
+                # see them.
+                if any(
+                    char in "\u02dc\u223c\ufe4b"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain tilde impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -777,6 +811,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain dot-adjacent separator characters"
+            )
+        # A pipe-shaped letter or symbol
+        # impersonates the shell pipe separator
+        # in capability listings while comparing
+        # as a different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u01c0\u2223\u02c8\u02cc"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain pipe impersonator characters"
+            )
+        # A tilde-shaped modifier impersonates
+        # the home-directory marker in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            char in "\u02dc\u223c\ufe4b"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain tilde impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

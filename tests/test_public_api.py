@@ -567,6 +567,32 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         valid = ProjectSpec("gravion.ai", "core-ai", "Platform.", ("web.search",))
         self.assertEqual(valid.name, "gravion.ai")
 
+    def test_pipe_and_tilde_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A pipe-shaped letter impersonates the
+        # shell pipe separator and a tilde-shaped
+        # modifier impersonates the home marker;
+        # plain letters and single separators
+        # stay valid.
+        for bad_name in (
+            "gravion\u01c0ai",
+            "gravion\u2223ai",
+            "gravion\u02c8ai",
+            "gravion\u02dcai",
+            "gravion\u223cai",
+            "gravion\ufe4bai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u02ccai", "Platform.", ("chat",))
+        for bad_capability in ("web\u01c0search", "web\u02dcsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web.search",))
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
