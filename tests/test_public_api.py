@@ -778,6 +778,41 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_hash_and_parenthesis_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A hash-shaped symbol impersonates
+        # the comment marker and a
+        # parenthesis-shaped ornament
+        # impersonates the shell grouping
+        # character; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u266fai",
+            "gravion\u2317ai",
+            "gravion\u2768ai",
+            "gravion\u2769ai",
+            "gravion\u27eeai",
+            "gravion\u27efai",
+            "gravion\u2985ai",
+            "gravion\u2986ai",
+            "gravion\u2e28ai",
+            "gravion\u2e29ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u266fai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2768ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u266fsearch", "web\u2769search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u266f chat \u2768 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

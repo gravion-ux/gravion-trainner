@@ -616,6 +616,42 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain ampersand impersonator characters"
                     )
+                # A hash-shaped symbol reads as
+                # the comment or fragment marker
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the marked
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to the ASCII hash, so the
+                # comment marker and
+                # compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u266f\u2317"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain hash impersonator characters"
+                    )
+                # A parenthesis-shaped ornament
+                # reads as the shell grouping
+                # character in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the grouped spelling instead
+                # of naming one project. These
+                # spellings never fold to an
+                # ASCII parenthesis, so the
+                # grouping and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain parenthesis impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1188,6 +1224,33 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain ampersand impersonator characters"
+            )
+        # A hash-shaped symbol impersonates
+        # the comment marker in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u266f\u2317"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain hash impersonator characters"
+            )
+        # A parenthesis-shaped ornament
+        # impersonates the shell grouping
+        # character in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain parenthesis impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
