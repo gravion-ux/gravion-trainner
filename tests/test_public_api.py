@@ -472,6 +472,27 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.name, "gravion_ai")
         self.assertEqual(valid.capabilities, ("web_search", "chat"))
 
+    def test_leading_underscore_and_repeated_separator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A leading underscore marks an identity
+        # private and a repeated separator
+        # impersonates the single-separator
+        # spelling; internal single separators
+        # stay valid.
+        for bad_name in ("_gravion", "gravion--ai", "gravion__ai", "gravion-_ai"):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "_core", "Platform.", ("chat",))
+        for bad_capability in ("_chat", "web--search", "web__search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform.", ("web-search", "chat_2")
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

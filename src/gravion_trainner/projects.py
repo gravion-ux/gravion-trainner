@@ -242,6 +242,30 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not end with separator characters"
                     )
+                # A leading underscore marks the
+                # identity as a private or hidden
+                # name wherever identities join
+                # listings, so it files as an
+                # internal entry instead of naming
+                # a project. An internal underscore
+                # stays valid.
+                if folded_value.startswith("_"):
+                    raise ValueError(
+                        f"Project {field_name} must not start with an underscore"
+                    )
+                # A repeated separator reads as one
+                # separator in listings yet compares
+                # as a different identity, so it
+                # impersonates the single-separator
+                # spelling instead of naming one
+                # project.
+                if any(
+                    pair in folded_value
+                    for pair in ("--", "__", "-_", "_-")
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain repeated separator characters"
+                    )
                 # A hash starts a comment or fragment
                 # wherever identities join paths,
                 # command lines or addresses, not
@@ -523,6 +547,27 @@ class ProjectSpec:
         if any(capability.endswith(("-", "_")) for capability in capabilities):
             raise ValueError(
                 "Project capabilities must not end with separator characters"
+            )
+        # A leading underscore marks a capability
+        # as a private or hidden name wherever
+        # capability names join listings, as with
+        # the identity fields above. An internal
+        # underscore stays valid.
+        if any(capability.startswith("_") for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not start with an underscore"
+            )
+        # A repeated separator reads as one
+        # separator in capability listings yet
+        # compares as a different capability, as
+        # with the identity fields above.
+        if any(
+            pair in capability
+            for capability in capabilities
+            for pair in ("--", "__", "-_", "_-")
+        ):
+            raise ValueError(
+                "Project capabilities must not contain repeated separator characters"
             )
         # A hash starts a comment or fragment
         # wherever capability names join paths,
