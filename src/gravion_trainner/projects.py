@@ -580,6 +580,42 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain question mark impersonator characters"
                     )
+                # An exclamation-shaped symbol
+                # reads as the shell history
+                # expansion mark in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the expanded spelling instead
+                # of naming one project. These
+                # spellings never fold to the
+                # ASCII exclamation mark, so the
+                # shell and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\u01c3\u1944\u2e51\u2e53"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain exclamation impersonator characters"
+                    )
+                # An ampersand-shaped symbol
+                # reads as the shell background
+                # separator in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the separated spelling instead
+                # of naming one project. These
+                # spellings never fold to the
+                # ASCII ampersand, so the shell
+                # and compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u214b\u204a"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain ampersand impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1124,6 +1160,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain question mark impersonator characters"
+            )
+        # An exclamation-shaped symbol
+        # impersonates the shell history
+        # expansion mark in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u01c3\u1944\u2e51\u2e53"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain exclamation impersonator characters"
+            )
+        # An ampersand-shaped symbol
+        # impersonates the shell background
+        # separator in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u214b\u204a"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain ampersand impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

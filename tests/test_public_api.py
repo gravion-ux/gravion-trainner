@@ -748,6 +748,36 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_exclamation_and_ampersand_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An exclamation-shaped symbol impersonates
+        # the shell history expansion mark and an
+        # ampersand-shaped symbol impersonates the
+        # shell background separator; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u01c3ai",
+            "gravion\u1944ai",
+            "gravion\u2e51ai",
+            "gravion\u2e53ai",
+            "gravion\u214bai",
+            "gravion\u204aai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u01c3ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u214bai", "Platform.", ("chat",))
+        for bad_capability in ("web\u01c3search", "web\u204asearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u01c3 chat \u214b notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
