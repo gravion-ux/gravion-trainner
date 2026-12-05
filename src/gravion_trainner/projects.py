@@ -233,6 +233,24 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain home expansion characters"
                     )
+                # A trailing separator joins the
+                # identity to an empty final segment
+                # wherever identities join paths or
+                # report fields, so it names a
+                # segment that is not there.
+                if folded_value.endswith(("-", "_")):
+                    raise ValueError(
+                        f"Project {field_name} must not end with separator characters"
+                    )
+                # A hash starts a comment or fragment
+                # wherever identities join paths,
+                # command lines or addresses, not
+                # only at the start, so the rest of
+                # the identity is dropped there.
+                if "#" in folded_value:
+                    raise ValueError(
+                        f"Project {field_name} must not contain comment marker characters"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -453,6 +471,22 @@ class ProjectSpec:
         if any("~" in capability for capability in capabilities):
             raise ValueError(
                 "Project capabilities must not contain home expansion characters"
+            )
+        # A trailing separator joins a capability
+        # to an empty final segment wherever
+        # capability names join paths or report
+        # fields.
+        if any(capability.endswith(("-", "_")) for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not end with separator characters"
+            )
+        # A hash starts a comment or fragment
+        # wherever capability names join paths,
+        # command lines or addresses, not only
+        # at the start.
+        if any("#" in capability for capability in capabilities):
+            raise ValueError(
+                "Project capabilities must not contain comment marker characters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):

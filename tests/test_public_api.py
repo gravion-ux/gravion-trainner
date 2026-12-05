@@ -387,6 +387,32 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform ^ home ~ chat")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_trailing_separator_and_comment_marker_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): a trailing
+        # separator joins an identity to an empty
+        # final segment and a hash anywhere starts
+        # a comment or fragment wherever identities
+        # join paths, command lines or addresses.
+        # Internal whitespace still folds and the
+        # free-text description keeps its marks.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai_", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("chat-",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion#ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web#search",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform # home - chat", ("web-search",)
+        )
+        self.assertEqual(valid.description, "Platform # home - chat")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
