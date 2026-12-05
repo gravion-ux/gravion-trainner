@@ -319,6 +319,37 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain dot impersonator characters"
                     )
+                # A slash-shaped symbol reads as the
+                # path separator in listings yet
+                # compares as a different identity,
+                # so it impersonates the slashed
+                # spelling instead of naming one
+                # project. These spellings never fold
+                # to the ASCII slash, so the path and
+                # compatibility checks above never
+                # see them.
+                if any(
+                    char in "\u2044\u2215\u2571\u2572\u29F5\u29F6\u29F7\u29F8"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain slash impersonator characters"
+                    )
+                # A combining mark with no letter or
+                # digit before it has nothing to
+                # combine with, so it renders on a
+                # dotted placeholder or vanishes in
+                # listings while comparing as a
+                # different identity. A mark riding
+                # on a letter stays valid.
+                if any(
+                    unicodedata.category(char).startswith("M")
+                    and (index == 0 or folded_value[index - 1] in "-_ .")
+                    for index, char in enumerate(folded_value)
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain orphan combining marks"
+                    )
                 # An unassigned or private-use
                 # character has no agreed rendering,
                 # so it shows as a box or blank in
@@ -645,6 +676,33 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain dot impersonator characters"
+            )
+        # A slash-shaped symbol impersonates the
+        # path separator in capability listings
+        # while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            char in "\u2044\u2215\u2571\u2572\u29F5\u29F6\u29F7\u29F8"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain slash impersonator characters"
+            )
+        # A combining mark with no letter or
+        # digit before it has nothing to combine
+        # with in capability listings, as with
+        # the identity fields above. A mark
+        # riding on a letter stays valid.
+        if any(
+            unicodedata.category(char).startswith("M")
+            and (index == 0 or capability[index - 1] in "-_ .")
+            for capability in capabilities
+            for index, char in enumerate(capability)
+        ):
+            raise ValueError(
+                "Project capabilities must not contain orphan combining marks"
             )
         # An unassigned or private-use character
         # has no agreed rendering in capability

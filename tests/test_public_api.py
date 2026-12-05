@@ -516,6 +516,31 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         valid = ProjectSpec("gravion.ai", "core", "Platform.", ("chat",))
         self.assertEqual(valid.name, "gravion.ai")
 
+    def test_slash_impersonator_and_orphan_mark_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A slash-shaped symbol impersonates the
+        # path separator and a combining mark with
+        # no letter before it renders on a
+        # placeholder; a mark riding on a letter
+        # stays valid.
+        for bad_name in (
+            "gravion\u2044ai",
+            "gravion\u2215ai",
+            "gravion\u29f8ai",
+            "\u0301gravion",
+            "gravion-\u0301ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2044ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2215search", "\u0301chat"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec("cafe\u0301-ai", "core", "Platform.", ("chat",))
+        self.assertEqual(valid.name, "caf\u00e9-ai")
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
