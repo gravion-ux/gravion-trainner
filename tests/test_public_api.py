@@ -813,6 +813,44 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_bracket_and_brace_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A bracket-shaped ornament impersonates
+        # the shell grouping character and a
+        # brace-shaped ornament impersonates the
+        # shell expansion character; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u2772ai",
+            "gravion\u2773ai",
+            "gravion\u27e6ai",
+            "gravion\u27e7ai",
+            "gravion\u298bai",
+            "gravion\u298cai",
+            "gravion\u2e26ai",
+            "gravion\u2e27ai",
+            "gravion\u301aai",
+            "gravion\u301bai",
+            "gravion\u2774ai",
+            "gravion\u2775ai",
+            "gravion\u2983ai",
+            "gravion\u2984ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2772ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2774ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u27e7search", "web\u2984search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u2772 chat \u2774 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

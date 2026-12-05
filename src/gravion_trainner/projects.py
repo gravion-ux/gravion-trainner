@@ -652,6 +652,41 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain parenthesis impersonator characters"
                     )
+                # A bracket-shaped ornament reads
+                # as the shell grouping character
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the grouped
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to an ASCII bracket, so
+                # the grouping and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain bracket impersonator characters"
+                    )
+                # A brace-shaped ornament reads
+                # as the shell expansion
+                # character in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the expanded spelling instead
+                # of naming one project. These
+                # spellings never fold to an
+                # ASCII brace, so the expansion
+                # and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\u2774\u2775\u2983\u2984"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain brace impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1251,6 +1286,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain parenthesis impersonator characters"
+            )
+        # A bracket-shaped ornament
+        # impersonates the shell grouping
+        # character in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain bracket impersonator characters"
+            )
+        # A brace-shaped ornament
+        # impersonates the shell expansion
+        # character in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2774\u2775\u2983\u2984"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain brace impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
