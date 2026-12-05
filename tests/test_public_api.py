@@ -910,6 +910,40 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_backtick_and_bullet_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A grave-shaped modifier impersonates
+        # the shell substitution backtick and a
+        # bullet-shaped symbol impersonates the
+        # dot separator; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u02cbai",
+            "gravion\u02ceai",
+            "gravion\u02f4ai",
+            "gravion\u02f5ai",
+            "gravion\u2035ai",
+            "gravion\u00b7ai",
+            "gravion\u2022ai",
+            "gravion\u2027ai",
+            "gravion\u22c5ai",
+            "gravion\u30fbai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u02cbai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2022ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2035search", "web\u22c5search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u02cb chat \u2022 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

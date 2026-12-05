@@ -755,6 +755,41 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain division impersonator characters"
                     )
+                # A grave-shaped modifier reads
+                # as the shell substitution
+                # backtick in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the substituted spelling
+                # instead of naming one
+                # project. These spellings never
+                # fold to an ASCII backtick, so
+                # the shell and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u02cb\u02ce\u02f4\u02f5\u2035"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain backtick impersonator characters"
+                    )
+                # A bullet-shaped symbol reads
+                # as the dot separator in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the dotted
+                # spelling instead of naming
+                # one project. These spellings
+                # never fold to an ASCII dot,
+                # so the dot and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u00b7\u2022\u2027\u22c5\u30fb"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain bullet impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1435,6 +1470,35 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain division impersonator characters"
+            )
+        # A grave-shaped modifier
+        # impersonates the shell
+        # substitution backtick in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u02cb\u02ce\u02f4\u02f5\u2035"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain backtick impersonator characters"
+            )
+        # A bullet-shaped symbol
+        # impersonates the dot separator
+        # in capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u00b7\u2022\u2027\u22c5\u30fb"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain bullet impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
