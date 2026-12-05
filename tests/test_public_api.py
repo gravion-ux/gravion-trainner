@@ -944,6 +944,41 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_ellipsis_and_star_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An ellipsis-shaped symbol impersonates
+        # the repeated dot separator and a
+        # star-shaped symbol impersonates the
+        # asterisk glob wildcard; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u2025ai",
+            "gravion\u2026ai",
+            "gravion\u22efai",
+            "gravion\u2605ai",
+            "gravion\u2606ai",
+            "gravion\u2726ai",
+            "gravion\u2727ai",
+            "gravion\u2732ai",
+            "gravion\u2733ai",
+            "gravion\u2734ai",
+            "gravion\u2735ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2026ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2605ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2026search", "web\u2733search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u2026 chat \u2605 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

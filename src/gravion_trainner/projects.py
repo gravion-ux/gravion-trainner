@@ -790,6 +790,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain bullet impersonator characters"
                     )
+                # An ellipsis-shaped symbol reads
+                # as the repeated dot separator
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the repeated-dot
+                # spelling instead of naming one
+                # project. The repeated dot check
+                # above never sees it: the stated
+                # spelling carries one ellipsis
+                # character, not two ASCII dots.
+                if any(
+                    char in "\u2025\u2026\u22ef"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain ellipsis impersonator characters"
+                    )
+                # A star-shaped symbol reads as
+                # the asterisk glob wildcard in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the wildcard
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to the ASCII asterisk, so
+                # the glob and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u2605\u2606\u2726\u2727\u2732\u2733\u2734\u2735"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain star impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1499,6 +1533,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain bullet impersonator characters"
+            )
+        # An ellipsis-shaped symbol
+        # impersonates the repeated dot
+        # separator in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2025\u2026\u22ef"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain ellipsis impersonator characters"
+            )
+        # A star-shaped symbol
+        # impersonates the asterisk glob
+        # wildcard in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2605\u2606\u2726\u2727\u2732\u2733\u2734\u2735"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain star impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
