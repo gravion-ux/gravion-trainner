@@ -413,6 +413,35 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform # home - chat")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_dash_impersonator_and_compatibility_identities(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): a
+        # non-ASCII dash impersonates the
+        # separator hyphen in listings while
+        # comparing as a different identity, and
+        # a compatibility character folds to a
+        # separator wherever other tools
+        # normalise identities. The ASCII hyphen,
+        # accented letters and the free-text
+        # description stay valid.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion\u2013ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core\u2212ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\u2014search",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion\uff1aai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\uff0fsearch",))
+        valid = ProjectSpec(
+            "caf\u00e9-ai", "core_ai", "Platform \u2013 chat\uff1a beta", ("web-search",)
+        )
+        self.assertEqual(valid.name, "caf\u00e9-ai")
+        self.assertEqual(valid.description, "Platform \u2013 chat\uff1a beta")
+        self.assertEqual(valid.capabilities, ("web-search",))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

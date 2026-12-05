@@ -251,6 +251,36 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain comment marker characters"
                     )
+                # A non-ASCII dash reads as the
+                # separator hyphen in listings yet
+                # compares as a different identity,
+                # so it impersonates the hyphenated
+                # spelling instead of naming one
+                # project. The ASCII hyphen stays
+                # valid.
+                if any(
+                    (unicodedata.category(char) == "Pd" and char != "-")
+                    or char == "\u2212"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain dash impersonator characters"
+                    )
+                # A compatibility character folds
+                # to a separator or metacharacter
+                # wherever identities are normalised
+                # by other tools, so a fullwidth
+                # colon or slash splits the identity
+                # there even though the ASCII checks
+                # above never see it.
+                compatibility_folded = unicodedata.normalize("NFKC", folded_value)
+                if compatibility_folded != folded_value and any(
+                    char in compatibility_folded
+                    for char in "/\\:*?[];|&$`<>(){}~#@+,%^=!\"'"
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain compatibility-folded separator characters"
+                    )
             object.__setattr__(self, field_name, folded_value)
 
         if isinstance(self.capabilities, (str, bytes)) or not isinstance(
@@ -487,6 +517,36 @@ class ProjectSpec:
         if any("#" in capability for capability in capabilities):
             raise ValueError(
                 "Project capabilities must not contain comment marker characters"
+            )
+        # A non-ASCII dash impersonates the
+        # separator hyphen in capability listings
+        # while comparing as a different
+        # capability, as with the identity fields
+        # above. The ASCII hyphen stays valid.
+        if any(
+            (unicodedata.category(char) == "Pd" and char != "-")
+            or char == "\u2212"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain dash impersonator characters"
+            )
+        # A compatibility character folds to a
+        # separator or metacharacter wherever
+        # capability names are normalised by
+        # other tools, as with the identity
+        # fields above.
+        if any(
+            unicodedata.normalize("NFKC", capability) != capability
+            and any(
+                char in unicodedata.normalize("NFKC", capability)
+                for char in "/\\:*?[];|&$`<>(){}~#@+,%^=!\"'"
+            )
+            for capability in capabilities
+        ):
+            raise ValueError(
+                "Project capabilities must not contain compatibility-folded separator characters"
             )
         folded = [capability.casefold() for capability in capabilities]
         if len(set(folded)) != len(folded):
