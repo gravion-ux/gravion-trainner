@@ -266,6 +266,20 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain dash impersonator characters"
                     )
+                # A non-ASCII underscore reads as the
+                # separator underscore in listings yet
+                # compares as a different identity, so
+                # it impersonates the underscored
+                # spelling instead of naming one
+                # project. The ASCII underscore stays
+                # valid.
+                if any(
+                    unicodedata.category(char) == "Pc" and char != "_"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain underscore impersonator characters"
+                    )
                 # A compatibility character folds
                 # to a separator or metacharacter
                 # wherever identities are normalised
@@ -532,6 +546,19 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain dash impersonator characters"
             )
+        # A non-ASCII underscore impersonates the
+        # separator underscore in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above. The ASCII underscore stays valid.
+        if any(
+            unicodedata.category(char) == "Pc" and char != "_"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain underscore impersonator characters"
+            )
         # A compatibility character folds to a
         # separator or metacharacter wherever
         # capability names are normalised by
@@ -548,7 +575,16 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain compatibility-folded separator characters"
             )
-        folded = [capability.casefold() for capability in capabilities]
+        # The repeat check folds compatibility
+        # spellings too: a fullwidth spelling names
+        # the same capability wherever other tools
+        # normalise it, so it repeats the ASCII
+        # spelling instead of naming a second
+        # capability beside it.
+        folded = [
+            unicodedata.normalize("NFKC", capability).casefold()
+            for capability in capabilities
+        ]
         if len(set(folded)) != len(folded):
             raise ValueError("Project capabilities must not repeat")
         object.__setattr__(self, "capabilities", capabilities)

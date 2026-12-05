@@ -442,6 +442,36 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.description, "Platform \u2013 chat\uff1a beta")
         self.assertEqual(valid.capabilities, ("web-search",))
 
+    def test_project_specs_reject_underscore_impersonator_and_folded_repeats(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Regression (5 Dec 2026 cycle): a
+        # non-ASCII underscore impersonates the
+        # separator underscore in listings while
+        # comparing as a different identity, and a
+        # fullwidth capability spelling repeats
+        # the ASCII capability wherever other
+        # tools normalise it. The ASCII underscore
+        # and distinct capabilities stay valid.
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion\uff3fai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core\u203fai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\uff3fsearch",))
+        with self.assertRaises(ValueError):
+            ProjectSpec(
+                "gravion-ai",
+                "core_ai",
+                "Platform.",
+                ("web search", "\uff57\uff45\uff42 search"),
+            )
+        valid = ProjectSpec(
+            "gravion_ai", "core_ai", "Platform.", ("web_search", "chat")
+        )
+        self.assertEqual(valid.name, "gravion_ai")
+        self.assertEqual(valid.capabilities, ("web_search", "chat"))
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):
