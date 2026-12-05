@@ -721,6 +721,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain plus impersonator characters"
                     )
+                # A cross-shaped symbol reads as
+                # the letter x joining mark in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the x-joined
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to an ASCII x, so the
+                # compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u2715\u2716\u00d7\u2a2f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain cross impersonator characters"
+                    )
+                # A division-shaped symbol reads
+                # as the slash separator in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the slashed
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to an ASCII slash, so the
+                # path and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\u00f7\u27cc"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain division impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1375,6 +1409,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain plus impersonator characters"
+            )
+        # A cross-shaped symbol impersonates
+        # the letter x joining mark in
+        # capability listings while comparing
+        # as a different capability, as with
+        # the identity fields above.
+        if any(
+            char in "\u2715\u2716\u00d7\u2a2f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain cross impersonator characters"
+            )
+        # A division-shaped symbol
+        # impersonates the slash separator in
+        # capability listings while comparing
+        # as a different capability, as with
+        # the identity fields above.
+        if any(
+            char in "\u00f7\u27cc"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain division impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

@@ -880,6 +880,36 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_cross_and_division_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A cross-shaped symbol impersonates
+        # the letter x joining mark and a
+        # division-shaped symbol impersonates
+        # the slash separator; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u2715ai",
+            "gravion\u2716ai",
+            "gravion\u00d7ai",
+            "gravion\u2a2fai",
+            "gravion\u00f7ai",
+            "gravion\u27ccai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2715ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u00f7ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2716search", "web\u27ccsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u2715 chat \u00f7 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
