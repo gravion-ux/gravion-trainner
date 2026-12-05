@@ -860,6 +860,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain arrow impersonator characters"
                     )
+                # A geometric shape reads as a
+                # decorative badge in listings
+                # yet compares as a different
+                # identity, so it impersonates
+                # a marker instead of naming
+                # one project. These spellings
+                # never fold to an ASCII
+                # letter, so the letter and
+                # compatibility checks above
+                # never see them.
+                if any(
+                    char in "\u25a0\u25b2\u25cf\u25c6"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain geometric impersonator characters"
+                    )
+                # A heart-shaped symbol reads
+                # as an endorsement marker in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates approval instead
+                # of naming one project. These
+                # spellings never fold to an
+                # ASCII letter, so the letter
+                # and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\u2661\u2665\u2764"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain heart impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1625,6 +1659,33 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain arrow impersonator characters"
+            )
+        # A geometric shape impersonates a
+        # decorative badge in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char in "\u25a0\u25b2\u25cf\u25c6"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain geometric impersonator characters"
+            )
+        # A heart-shaped symbol impersonates
+        # an endorsement marker in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u2661\u2665\u2764"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain heart impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

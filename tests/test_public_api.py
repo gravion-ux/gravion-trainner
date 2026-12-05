@@ -1016,6 +1016,37 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_geometric_and_heart_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A geometric shape impersonates a
+        # decorative badge and a heart-shaped
+        # symbol impersonates an endorsement
+        # marker; the free-text description
+        # keeps both spellings.
+        for bad_name in (
+            "gravion\u25a0ai",
+            "gravion\u25b2ai",
+            "gravion\u25cfai",
+            "gravion\u25c6ai",
+            "gravion\u2661ai",
+            "gravion\u2665ai",
+            "gravion\u2764ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u25cfai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2665ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u25a0search", "web\u2764search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u25cf chat \u2665 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
