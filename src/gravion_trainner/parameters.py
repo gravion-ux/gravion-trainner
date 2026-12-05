@@ -647,6 +647,14 @@ def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) 
             # as missing hides a caller error behind a
             # plausible-looking gap in the count.
             raise ValueError(f"Weights path is a directory, not a file: {path}")
+        if path.exists() and not path.is_file():
+            # An existing FIFO, device or socket is not
+            # a missing weights file either: naming it
+            # as missing hides the caller error behind
+            # the same plausible-looking gap. A broken
+            # symlink names no existing path and stays
+            # missing below.
+            raise ValueError(f"Weights path is not a file: {path}")
         if not path.is_file():
             # A missing file listed twice is one missing
             # file, not two: report each missing path once.

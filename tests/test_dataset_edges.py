@@ -158,6 +158,21 @@ class DatasetEdgesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 case_fingerprint(bad)
 
+    def test_direct_case_duplicate_expected_phrases_rejected(self):
+        # The loader rejects expected phrases that
+        # differ only by case or spacing as one
+        # expectation stated twice: a direct caller
+        # building EvalCase records gets the same
+        # verdict from the fingerprint and dedupe
+        # instead of a silently shortened expectation.
+        from gravion_trainner.evaluator import EvalCase, case_fingerprint, dedupe_cases
+
+        bad = EvalCase("a", "prompt", ["New York", "new  york"], "chat")
+        with self.assertRaisesRegex(ValueError, "duplicate phrases"):
+            case_fingerprint(bad)
+        with self.assertRaisesRegex(ValueError, "duplicate phrases"):
+            dedupe_cases([bad])
+
     def test_near_duplicate_intent_whitespace_variant_deduped(self):
         # The near-duplicate intent gate folds whitespace
         # the same way, or a whitespace variant of one

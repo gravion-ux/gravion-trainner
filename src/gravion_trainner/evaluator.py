@@ -195,6 +195,17 @@ def case_fingerprint(case: EvalCase) -> str:
         raise ValueError(
             "case expected phrases must be a non-empty list of non-empty strings"
         )
+    folded_expected = [
+        " ".join(unicodedata.normalize("NFC", item).split()).casefold()
+        for item in case.expected_contains
+    ]
+    if len(set(folded_expected)) != len(folded_expected):
+        # The loader rejects phrases that differ only
+        # by case or spacing as one expectation stated
+        # twice: a direct caller gets the same verdict
+        # instead of a fingerprint that silently drops
+        # the repeated phrase.
+        raise ValueError("case expected phrases must not contain duplicate phrases")
     payload = {
         # Fold internal whitespace as the loader does, so
         # "web  search" and "web search" state one intent
@@ -308,6 +319,14 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 f"Case {case.case_id} expected phrases must be a "
                 "non-empty list of non-empty strings"
+            )
+        folded_expected = [
+            " ".join(unicodedata.normalize("NFC", item).split()).casefold()
+            for item in case.expected_contains
+        ]
+        if len(set(folded_expected)) != len(folded_expected):
+            raise ValueError(
+                f"Case {case.case_id} expected phrases must not contain duplicate phrases"
             )
         if not isinstance(case.intent, str) or not case.intent.strip():
             raise ValueError(f"Case {case.case_id} intent must be a non-empty string")

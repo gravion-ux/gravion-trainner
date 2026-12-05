@@ -1881,6 +1881,18 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "directory, not a file"):
                 count_parameters_in_paths([Path(tmp)])
 
+    def test_count_parameters_in_paths_rejects_existing_non_file_by_name(self):
+        # An existing FIFO is not a missing weights
+        # file: it must fail by name instead of hiding
+        # in the missing list beside a mistyped path.
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFO creation is unavailable")
+        with tempfile.TemporaryDirectory() as tmp:
+            fifo = Path(tmp) / "weights.fifo"
+            os.mkfifo(fifo)
+            with self.assertRaisesRegex(ValueError, "not a file"):
+                count_parameters_in_paths([fifo])
+
     def test_count_parameters_in_npz_counts_subarray_elements(self):
         # A subarray dtype stores several numeric elements
         # per array element: (3,)<f4 over shape (2,) is six
