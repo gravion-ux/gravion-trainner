@@ -623,6 +623,35 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_equals_and_percent_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An equals-shaped symbol impersonates
+        # the assignment separator and a
+        # percent-shaped symbol impersonates the
+        # format marker; plain letters, single
+        # separators and the free-text description
+        # stay valid.
+        for bad_name in (
+            "gravion\u2248ai",
+            "gravion\u2261ai",
+            "gravion\u2550ai",
+            "gravion\u066aai",
+            "gravion\u2030ai",
+            "gravion\u2031ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2030ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2261search", "web\u2030search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u2248 chat \u2030 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

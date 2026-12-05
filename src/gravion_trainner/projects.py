@@ -450,6 +450,39 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain asterisk impersonator characters"
                     )
+                # An equals-shaped symbol reads as
+                # the assignment separator in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the assigned spelling
+                # instead of naming one project.
+                # These spellings never fold to the
+                # ASCII equals sign, so the
+                # assignment and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u2248\u2261\u2550"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain equals impersonator characters"
+                    )
+                # A percent-shaped symbol reads as
+                # the format marker in listings yet
+                # compares as a different identity,
+                # so it impersonates the encoded
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to the ASCII percent sign,
+                # so the format and compatibility
+                # checks above never see them.
+                if any(
+                    char in "\u066a\u2030\u2031"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain percent impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -895,6 +928,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain asterisk impersonator characters"
+            )
+        # An equals-shaped symbol impersonates
+        # the assignment separator in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            char in "\u2248\u2261\u2550"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain equals impersonator characters"
+            )
+        # A percent-shaped symbol impersonates
+        # the format marker in capability listings
+        # while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            char in "\u066a\u2030\u2031"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain percent impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
