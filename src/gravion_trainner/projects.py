@@ -1203,6 +1203,23 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain enclosed supplement digit impersonator characters"
                     )
+                # A circled zero variant reads as
+                # the plain digit zero in listings
+                # yet compares as a different
+                # identity, so it impersonates the
+                # numeric spelling instead of
+                # naming one project. These
+                # spellings sit just past the
+                # enclosed supplement digit range
+                # above, so that check never sees
+                # them.
+                if any(
+                    "\U0001f10b" <= char <= "\U0001f10d"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain enclosed supplement zero impersonator characters"
+                    )
                 # A phonetic extension letter
                 # reads as the plain letter in
                 # listings yet compares as a
@@ -1404,6 +1421,27 @@ class ProjectSpec:
                 ):
                     raise ValueError(
                         f"Project {field_name} must not contain presentation form impersonator characters"
+                    )
+                # An Arabic presentation form
+                # reads as the plain Arabic letter
+                # or ligature it stands for in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # These spellings fold only to
+                # plain Arabic letters, so the
+                # compatibility check below never
+                # sees them, and the presentation
+                # form check above stops at the
+                # alphabetic forms.
+                if any(
+                    "\ufb50" <= char <= "\ufdff"
+                    or "\ufe70" <= char <= "\ufeff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain arabic presentation form impersonator characters"
                     )
                 # A Latin Extended-E small letter
                 # reads as the plain letter in
@@ -2586,6 +2624,19 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain enclosed supplement digit impersonator characters"
             )
+        # A circled zero variant impersonates
+        # the plain digit zero spelling in
+        # capability listings while comparing
+        # as a different capability, as with
+        # the identity fields above.
+        if any(
+            "\U0001f10b" <= char <= "\U0001f10d"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain enclosed supplement zero impersonator characters"
+            )
         # A phonetic extension letter
         # impersonates the plain letter
         # spelling in capability listings
@@ -2750,6 +2801,21 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain presentation form impersonator characters"
+            )
+        # An Arabic presentation form
+        # impersonates the plain Arabic
+        # letter spelling in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            "\ufb50" <= char <= "\ufdff"
+            or "\ufe70" <= char <= "\ufeff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain arabic presentation form impersonator characters"
             )
         # A Latin Extended-E small letter
         # impersonates the plain letter

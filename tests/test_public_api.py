@@ -1386,6 +1386,35 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_enclosed_supplement_zero_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A circled zero variant reads as
+        # the plain digit zero, yet
+        # compares as a different identity;
+        # plain letters and digits and the
+        # free-text description keep the
+        # spelling.
+        for bad_name in (
+            "gravion\U0001f10bai",
+            "\U0001f10cravion-ai",
+            "gravion-\U0001f10d",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001f10bai", "Platform.", ("chat",))
+        for bad_capability in ("web\U0001f10bsearch", "web\U0001f10dsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \U0001f10b chat notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_enclosed_supplement_letter_and_phonetic_supplement_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
@@ -1758,6 +1787,36 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             "gravion-2ai",
             "core_ai",
             "Platform \ufb13 chat notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
+    def test_arabic_presentation_form_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An Arabic presentation form reads
+        # as the plain Arabic letter it
+        # stands for, yet compares as a
+        # different identity; plain letters
+        # and digits and the free-text
+        # description keep the spelling.
+        for bad_name in (
+            "gravion\ufb50ai",
+            "\ufb56ravion-ai",
+            "gravion-\ufe8d",
+            "gravion\ufef3ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ufb50ai", "Platform.", ("chat",))
+        for bad_capability in ("web\ufb50search", "web\ufe8dsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \ufb50 chat \ufe8d notes.",
             ("chat2",),
         )
         self.assertEqual(valid.name, "gravion-2ai")
