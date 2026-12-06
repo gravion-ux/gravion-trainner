@@ -1422,6 +1422,42 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_squared_abbreviation_and_modifier_supplement_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A squared abbreviation reads as
+        # the plain letters it stands for
+        # and a modifier letter supplement
+        # letter reads as the plain letter,
+        # yet both compare as a different
+        # identity; plain letters and digits
+        # and the free-text description keep
+        # both spellings.
+        for bad_name in (
+            "gravion\U0001f14aai",
+            "\U0001f14dravion-ai",
+            "gravion-\U0001f14f",
+            "gravion\u1da0ai",
+            "\u1dabravion-ai",
+            "gravion-\u1dbf",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001f14aai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u1da0ai", "Platform.", ("chat",))
+        for bad_capability in ("web\U0001f14asearch", "web\u1da0search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \U0001f14a chat \u1da0 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

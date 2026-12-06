@@ -1253,6 +1253,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain phonetic extension supplement impersonator characters"
                     )
+                # A squared abbreviation reads as
+                # the plain letters it stands for
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # These spellings sit between the
+                # squared and negative circled
+                # ranges above, so those checks
+                # never see them.
+                if any(
+                    "\U0001f14a" <= char <= "\U0001f14f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain squared abbreviation impersonator characters"
+                    )
+                # A modifier letter supplement
+                # letter reads as the plain letter
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # These spellings sit past the
+                # phonetic extension supplement
+                # range above, so that check never
+                # sees them.
+                if any(
+                    "\u1da0" <= char <= "\u1dbf"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain modifier letter supplement impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2340,6 +2374,33 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain phonetic extension supplement impersonator characters"
+            )
+        # A squared abbreviation impersonates
+        # the plain letter spelling in
+        # capability listings while comparing
+        # as a different capability, as with
+        # the identity fields above.
+        if any(
+            "\U0001f14a" <= char <= "\U0001f14f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain squared abbreviation impersonator characters"
+            )
+        # A modifier letter supplement letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u1da0" <= char <= "\u1dbf"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain modifier letter supplement impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
