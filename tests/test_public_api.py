@@ -1702,6 +1702,66 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_latin_extended_additional_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A Latin Extended Additional letter
+        # reads as the plain letter, yet
+        # compares as a different identity;
+        # plain letters and digits and the
+        # free-text description keep the
+        # spelling.
+        for bad_name in (
+            "gravion\u1e09ai",
+            "\u1e00ravion-ai",
+            "gravion-\u1ea0",
+            "gravion\u1e9eai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u1e09ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u1e09search", "web\u1ea0search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u1e09 chat notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
+    def test_presentation_form_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An alphabetic presentation form
+        # reads as the plain letters it
+        # stands for, yet compares as a
+        # different identity; plain letters
+        # and digits and the free-text
+        # description keep the spelling.
+        for bad_name in (
+            "gravion\ufb13ai",
+            "\ufb17ravion-ai",
+            "gravion-\ufb14",
+            "gravion\ufb4fai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ufb13ai", "Platform.", ("chat",))
+        for bad_capability in ("web\ufb13search", "web\ufb4fsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \ufb13 chat notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

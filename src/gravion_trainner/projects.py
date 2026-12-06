@@ -1387,6 +1387,24 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain ligature impersonator characters"
                     )
+                # An alphabetic presentation form
+                # reads as the plain letters it
+                # stands for in listings yet
+                # compares as a different identity,
+                # so it impersonates the letter
+                # spelling instead of naming one
+                # project. These spellings fold
+                # only to plain letters, so the
+                # compatibility check below never
+                # sees them, and the ligature check
+                # above stops at the Latin forms.
+                if any(
+                    "\ufb13" <= char <= "\ufb4f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain presentation form impersonator characters"
+                    )
                 # A Latin Extended-E small letter
                 # reads as the plain letter in
                 # listings yet compares as a
@@ -1502,6 +1520,25 @@ class ProjectSpec:
                 ):
                     raise ValueError(
                         f"Project {field_name} must not contain latin extended-b impersonator characters"
+                    )
+                # A Latin Extended Additional
+                # letter reads as the plain letter
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # These spellings never fold to
+                # plain letters under the NFC fold
+                # above (a decomposed spelling
+                # composes into this block instead),
+                # so the checks above never see
+                # them.
+                if any(
+                    "\u1e00" <= char <= "\u1eff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain latin extended additional impersonator characters"
                     )
                 # A combining mark with no letter or
                 # digit before it has nothing to
@@ -2700,6 +2737,20 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain ligature impersonator characters"
             )
+        # An alphabetic presentation form
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\ufb13" <= char <= "\ufb4f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain presentation form impersonator characters"
+            )
         # A Latin Extended-E small letter
         # impersonates the plain letter
         # spelling in capability listings
@@ -2797,6 +2848,20 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain latin extended-b impersonator characters"
+            )
+        # A Latin Extended Additional letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u1e00" <= char <= "\u1eff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain latin extended additional impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
