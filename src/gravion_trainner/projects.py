@@ -1154,6 +1154,38 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain non-ASCII digit impersonator characters"
                     )
+                # A small-capital modifier letter
+                # reads as the plain capital letter
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # These spellings never fold to
+                # plain letters, so the superscript
+                # check above never sees them.
+                if any(
+                    "\u1d00" <= char <= "\u1d2b"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain small capital impersonator characters"
+                    )
+                # A segmented digit reads as the
+                # plain digit in listings yet
+                # compares as a different identity,
+                # so it impersonates the numeric
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to ASCII digits, so the
+                # digit checks above never see
+                # them.
+                if any(
+                    "\U0001fbf0" <= char <= "\U0001fbf9"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain segmented digit impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2158,6 +2190,33 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain non-ASCII digit impersonator characters"
+            )
+        # A small-capital modifier letter
+        # impersonates the plain capital
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u1d00" <= char <= "\u1d2b"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain small capital impersonator characters"
+            )
+        # A segmented digit impersonates the
+        # plain digit spelling in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            "\U0001fbf0" <= char <= "\U0001fbf9"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain segmented digit impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

@@ -1316,6 +1316,41 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "caf\u00e9-2ai")
 
+    def test_small_capital_and_segmented_digit_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A small-capital modifier letter reads
+        # as the plain capital and a segmented
+        # digit reads as the plain digit, yet
+        # both compare as a different identity;
+        # plain letters and digits and the
+        # free-text description keep both
+        # spellings.
+        for bad_name in (
+            "gravion\u1d07ai",
+            "\u1d00ravion-ai",
+            "gravion-\u1d0f",
+            "gravion\U0001fbf2ai",
+            "\U0001fbf8ravion-ai",
+            "gravion-\U0001fbf0",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u1d07ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001fbf2ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u1d07search", "web\U0001fbf2search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u1d07 chat \U0001fbf2 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
