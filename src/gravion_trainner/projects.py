@@ -894,6 +894,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain heart impersonator characters"
                     )
+                # A fullwidth or small currency
+                # sign reads as the ASCII sign in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the priced
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to an ASCII letter, so the
+                # letter and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\uff04\ufe69\uffe0\uffe1\uffe5"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain currency impersonator characters"
+                    )
+                # A fullwidth or small at sign
+                # reads as the ASCII at sign in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the addressed
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to an ASCII letter, so the
+                # letter and compatibility checks
+                # above never see them.
+                if any(
+                    char in "\uff20\ufe6b"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain at sign impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1686,6 +1720,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain heart impersonator characters"
+            )
+        # A fullwidth or small currency sign
+        # impersonates the ASCII sign in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\uff04\ufe69\uffe0\uffe1\uffe5"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain currency impersonator characters"
+            )
+        # A fullwidth or small at sign
+        # impersonates the ASCII at sign in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\uff20\ufe6b"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain at sign impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

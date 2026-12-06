@@ -1047,6 +1047,38 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_currency_and_at_sign_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A fullwidth or small currency sign
+        # impersonates the ASCII sign and a
+        # fullwidth or small at sign
+        # impersonates the ASCII at sign; the
+        # free-text description keeps both
+        # spellings.
+        for bad_name in (
+            "gravion\uff04ai",
+            "gravion\ufe69ai",
+            "gravion\uffe0ai",
+            "gravion\uffe1ai",
+            "gravion\uffe5ai",
+            "gravion\uff20ai",
+            "gravion\ufe6bai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\uff04ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\uff20ai", "Platform.", ("chat",))
+        for bad_capability in ("web\uff04search", "web\ufe6bsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \uff04 chat \uff20 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
