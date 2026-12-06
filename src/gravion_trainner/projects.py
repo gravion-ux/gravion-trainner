@@ -1287,6 +1287,38 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain modifier letter supplement impersonator characters"
                     )
+                # A negative squared abbreviation
+                # reads as the plain letters it
+                # stands for in listings yet
+                # compares as a different identity,
+                # so it impersonates the letter
+                # spelling instead of naming one
+                # project. These spellings sit past
+                # the negative squared range above,
+                # so that check never sees them.
+                if any(
+                    "\U0001f18a" <= char <= "\U0001f18f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain negative squared abbreviation impersonator characters"
+                    )
+                # A squared word reads as the plain
+                # letters it stands for in listings
+                # yet compares as a different
+                # identity, so it impersonates the
+                # letter spelling instead of naming
+                # one project. These spellings sit
+                # past the negative squared
+                # abbreviation range above, so that
+                # check never sees them.
+                if any(
+                    "\U0001f190" <= char <= "\U0001f1ac"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain squared word impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2401,6 +2433,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain modifier letter supplement impersonator characters"
+            )
+        # A negative squared abbreviation
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U0001f18a" <= char <= "\U0001f18f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain negative squared abbreviation impersonator characters"
+            )
+        # A squared word impersonates the
+        # plain letter spelling in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U0001f190" <= char <= "\U0001f1ac"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain squared word impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
