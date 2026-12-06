@@ -1495,6 +1495,39 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_spacing_modifier_and_modifier_tone_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A spacing modifier letter reads
+        # as the plain letter it modifies
+        # and a modifier tone letter reads
+        # as a plain letter or mark, yet
+        # both compare as a different
+        # identity; plain letters and
+        # digits and the free-text
+        # description keep both spellings.
+        for bad_name in (
+            "gravion\u02b0ai",
+            "\u02e0ravion-ai",
+            "gravion-\u02ec",
+            "gravion\ua700ai",
+            "\ua708ravion-ai",
+            "gravion-\ua71b",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u02b0ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ua700ai", "Platform.", ("chat",))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u02b0 chat \ua700 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

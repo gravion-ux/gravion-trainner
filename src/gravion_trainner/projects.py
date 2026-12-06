@@ -1319,6 +1319,41 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain squared word impersonator characters"
                     )
+                # A spacing modifier letter reads
+                # as the plain letter it modifies
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # A few spellings in this block
+                # already fail the separator
+                # impersonator checks above, but
+                # the rest never fold to plain
+                # letters, so those checks never
+                # see them.
+                if any(
+                    "\u02b0" <= char <= "\u02ff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain spacing modifier impersonator characters"
+                    )
+                # A modifier tone letter reads as
+                # a plain letter or mark in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # These spellings never fold to
+                # plain letters, so the letter
+                # checks above never see them.
+                if any(
+                    "\ua700" <= char <= "\ua71f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain modifier tone impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
