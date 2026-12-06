@@ -1280,6 +1280,42 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_enclosing_mark_and_non_ascii_digit_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A combining enclosing mark wraps the
+        # letter or digit before it in a circle,
+        # square or keycap, and a non-ASCII decimal
+        # digit reads as the plain digit, yet both
+        # compare as a different identity; plain
+        # digits, an accent riding on a letter and
+        # the free-text description keep both
+        # spellings.
+        for bad_name in (
+            "gravionA\u20ddai",
+            "gravionA\u20deai",
+            "gravion2\u20e3ai",
+            "gravion\u0662ai",
+            "\u0968ravion-ai",
+            "gravion-\u0e52",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "coreA\u20ddai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u0662ai", "Platform.", ("chat",))
+        for bad_capability in ("webA\u20ddsearch", "web\u0662search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "cafe\u0301-2ai",
+            "core_ai",
+            "Platform A\u20dd chat \u0662 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "caf\u00e9-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

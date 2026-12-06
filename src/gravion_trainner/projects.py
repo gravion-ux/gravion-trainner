@@ -688,23 +688,6 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain brace impersonator characters"
                     )
-                # A backslash-shaped symbol reads
-                # as the shell escape character
-                # in listings yet compares as a
-                # different identity, so it
-                # impersonates the escaped
-                # spelling instead of naming one
-                # project. These spellings never
-                # fold to an ASCII backslash, so
-                # the escape and compatibility
-                # checks above never see them.
-                if any(
-                    char in "\u29f5\u2572"
-                    for char in folded_value
-                ):
-                    raise ValueError(
-                        f"Project {field_name} must not contain backslash impersonator characters"
-                    )
                 # A plus-shaped symbol reads as
                 # the joining mark in listings
                 # yet compares as a different
@@ -1135,6 +1118,41 @@ class ProjectSpec:
                 ):
                     raise ValueError(
                         f"Project {field_name} must not contain regional indicator impersonator characters"
+                    )
+                # A combining enclosing mark wraps
+                # the letter or digit before it in a
+                # circle, square or keycap, so the
+                # pair reads as the enclosed spelling
+                # in listings yet compares as a
+                # different identity. These sequences
+                # never fold to the precomposed
+                # enclosed characters, so the enclosed
+                # check above never sees them. An
+                # accent riding on a letter stays
+                # valid.
+                if any(
+                    unicodedata.category(char) == "Me"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain enclosing mark impersonator characters"
+                    )
+                # A non-ASCII decimal digit reads as
+                # the plain digit in listings yet
+                # compares as a different identity, so
+                # it impersonates the numeric spelling
+                # instead of naming one project. These
+                # spellings never fold to ASCII digits,
+                # so the fullwidth and mathematical
+                # checks above never see them. The
+                # ASCII digits stay valid.
+                if any(
+                    unicodedata.category(char) == "Nd"
+                    and char not in "0123456789"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain non-ASCII digit impersonator characters"
                     )
                 # A combining mark with no letter or
                 # digit before it has nothing to
@@ -1764,20 +1782,6 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain brace impersonator characters"
             )
-        # A backslash-shaped symbol
-        # impersonates the shell escape
-        # character in capability listings
-        # while comparing as a different
-        # capability, as with the identity
-        # fields above.
-        if any(
-            char in "\u29f5\u2572"
-            for capability in capabilities
-            for char in capability
-        ):
-            raise ValueError(
-                "Project capabilities must not contain backslash impersonator characters"
-            )
         # A plus-shaped symbol impersonates
         # the joining mark in capability
         # listings while comparing as a
@@ -2127,6 +2131,33 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain regional indicator impersonator characters"
+            )
+        # A combining enclosing mark wraps the
+        # letter or digit before it in a circle,
+        # square or keycap in capability listings,
+        # as with the identity fields above. An
+        # accent riding on a letter stays valid.
+        if any(
+            unicodedata.category(char) == "Me"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain enclosing mark impersonator characters"
+            )
+        # A non-ASCII decimal digit impersonates
+        # the plain digit spelling in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above. The ASCII digits stay valid.
+        if any(
+            unicodedata.category(char) == "Nd"
+            and char not in "0123456789"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain non-ASCII digit impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
