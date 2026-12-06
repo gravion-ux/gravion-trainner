@@ -1004,6 +1004,42 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain superscript or subscript impersonator characters"
                     )
+                # A Roman numeral reads as the
+                # plain letters of the numeral
+                # in listings yet compares as
+                # a different identity, so it
+                # impersonates the letter
+                # spelling instead of naming
+                # one project. These spellings
+                # fold to plain letters, so
+                # the separator compatibility
+                # check above never sees them.
+                if any(
+                    "\u2160" <= char <= "\u2188"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain roman numeral impersonator characters"
+                    )
+                # A vulgar fraction reads as
+                # the plain digit-and-slash
+                # spelling in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the numeric spelling instead
+                # of naming one project. These
+                # spellings fold to digits and
+                # a slash, so the separator
+                # compatibility check above
+                # never sees them.
+                if any(
+                    "\u00bc" <= char <= "\u00be"
+                    or "\u2150" <= char <= "\u215e"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain fraction impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1886,6 +1922,35 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain superscript or subscript impersonator characters"
+            )
+        # A Roman numeral impersonates the
+        # plain letters of the numeral in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u2160" <= char <= "\u2188"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain roman numeral impersonator characters"
+            )
+        # A vulgar fraction impersonates
+        # the plain digit-and-slash
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u00bc" <= char <= "\u00be"
+            or "\u2150" <= char <= "\u215e"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain fraction impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

@@ -1147,6 +1147,41 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_roman_numeral_and_fraction_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A Roman numeral impersonates
+        # the plain letters of the
+        # numeral and a vulgar fraction
+        # impersonates the plain
+        # digit-and-slash spelling; the
+        # free-text description keeps
+        # both spellings.
+        for bad_name in (
+            "gravion-\u216b",
+            "gravion-\u2173",
+            "\u2160ravion-ai",
+            "gravion-\u00bd",
+            "gravion-\u215c",
+            "\u00bcravion-ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u216bai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u00bdai", "Platform.", ("chat",))
+        for bad_capability in ("web\u216bsearch", "web\u00bdsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai",
+            "core_ai",
+            "Platform \u216b chat \u00bd notes.",
+            ("chat",),
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
