@@ -1182,6 +1182,40 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_letterlike_and_squared_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A letterlike symbol impersonates
+        # the plain letter or letters it
+        # stands for and a squared letter
+        # impersonates the plain letter;
+        # the free-text description keeps
+        # both spellings.
+        for bad_name in (
+            "gravion\u2102ai",
+            "\u2113ravion-ai",
+            "gravion-\u2116",
+            "gravion\U0001f130ai",
+            "\U0001f131ravion-ai",
+            "gravion-\U0001f149",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2102ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001f130ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2102search", "web\U0001f130search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai",
+            "core_ai",
+            "Platform \u2102 chat \U0001f130 notes.",
+            ("chat",),
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

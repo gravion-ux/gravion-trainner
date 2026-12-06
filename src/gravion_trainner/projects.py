@@ -1040,6 +1040,41 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain fraction impersonator characters"
                     )
+                # A letterlike symbol reads as
+                # the plain letter or letters
+                # it stands for in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the letter spelling instead
+                # of naming one project. These
+                # spellings fold to plain
+                # letters, so the separator
+                # compatibility check above
+                # never sees them.
+                if any(
+                    "\u2100" <= char <= "\u214f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain letterlike impersonator characters"
+                    )
+                # A squared letter reads as the
+                # plain letter in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the plain spelling instead of
+                # naming one project. These
+                # spellings fold to plain
+                # letters, so the separator
+                # compatibility check above
+                # never sees them.
+                if any(
+                    "\U0001f130" <= char <= "\U0001f149"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain squared impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1951,6 +1986,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain fraction impersonator characters"
+            )
+        # A letterlike symbol impersonates
+        # the plain letter spelling in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u2100" <= char <= "\u214f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain letterlike impersonator characters"
+            )
+        # A squared letter impersonates
+        # the plain letter spelling in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U0001f130" <= char <= "\U0001f149"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain squared impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
