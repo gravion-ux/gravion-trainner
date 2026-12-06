@@ -1220,6 +1220,39 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain phonetic extension impersonator characters"
                     )
+                # An enclosed supplement letter
+                # reads as the plain letter in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the letter
+                # spelling instead of naming one
+                # project. These spellings sit
+                # between the enclosed supplement
+                # digit and squared ranges above,
+                # so those checks never see them.
+                if any(
+                    "\U0001f12a" <= char <= "\U0001f12e"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain enclosed supplement letter impersonator characters"
+                    )
+                # A phonetic extension supplement
+                # letter reads as the plain letter
+                # in listings yet compares as a
+                # different identity, so it
+                # impersonates the letter spelling
+                # instead of naming one project.
+                # These spellings sit past the
+                # phonetic extension range above,
+                # so that check never sees them.
+                if any(
+                    "\u1d80" <= char <= "\u1d9f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain phonetic extension supplement impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2279,6 +2312,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain phonetic extension impersonator characters"
+            )
+        # An enclosed supplement letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U0001f12a" <= char <= "\U0001f12e"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain enclosed supplement letter impersonator characters"
+            )
+        # A phonetic extension supplement
+        # letter impersonates the plain
+        # letter spelling in capability
+        # listings while comparing as a
+        # different capability, as with
+        # the identity fields above.
+        if any(
+            "\u1d80" <= char <= "\u1d9f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain phonetic extension supplement impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

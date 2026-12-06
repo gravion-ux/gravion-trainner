@@ -293,8 +293,6 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(f"Report: {output}")
             return 0
-
-        parser.error(f"unknown command: {args.command}")
     except (OSError, ValueError, RuntimeError, http.client.HTTPException) as exc:
         print(f"gravion-trainner: {exc}", file=sys.stderr)
         return 2
