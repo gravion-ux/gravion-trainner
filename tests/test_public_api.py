@@ -1667,6 +1667,41 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_latin_extended_a_and_b_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A Latin Extended-A letter and a
+        # Latin Extended-B letter each read
+        # as the plain letter, yet compare
+        # as a different identity; plain
+        # letters and digits and the
+        # free-text description keep both
+        # spellings.
+        for bad_name in (
+            "gravion\u0101ai",
+            "\u0100ravion-ai",
+            "gravion-\u015f",
+            "gravion\u0192ai",
+            "\u0180ravion-ai",
+            "gravion-\u024f",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u0101ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u0192ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u0101search", "web\u0192search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u0101 chat \u0192 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
