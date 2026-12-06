@@ -1079,6 +1079,37 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_enclosed_and_fullwidth_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An enclosed letter or digit
+        # impersonates the plain letter or
+        # digit and a fullwidth letter or
+        # digit impersonates the ASCII
+        # spelling; the free-text
+        # description keeps both spellings.
+        for bad_name in (
+            "gravion\u24b6ai",
+            "gravion\u24d0ai",
+            "gravion\u2460ai",
+            "\uff47ravion-ai",
+            "gravion-\uff21i",
+            "gravion\uff11ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u24b6ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\uff47ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u24b6search", "web\uff47search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u24b6 chat \uff47 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

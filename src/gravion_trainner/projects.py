@@ -928,6 +928,42 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain at sign impersonator characters"
                     )
+                # An enclosed letter or digit
+                # reads as the plain letter or
+                # digit in listings yet compares
+                # as a different identity, so it
+                # impersonates the plain spelling
+                # instead of naming one project.
+                # These spellings fold to plain
+                # letters and digits, so the
+                # separator compatibility check
+                # above never sees them.
+                if any(
+                    "\u2460" <= char <= "\u24ff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain enclosed impersonator characters"
+                    )
+                # A fullwidth letter or digit
+                # reads as the ASCII letter or
+                # digit in listings yet compares
+                # as a different identity, so it
+                # impersonates the ASCII spelling
+                # instead of naming one project.
+                # These spellings fold to ASCII
+                # letters and digits, so the
+                # separator compatibility check
+                # above never sees them.
+                if any(
+                    "\uff10" <= char <= "\uff19"
+                    or "\uff21" <= char <= "\uff3a"
+                    or "\uff41" <= char <= "\uff5a"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain fullwidth impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1748,6 +1784,36 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain at sign impersonator characters"
+            )
+        # An enclosed letter or digit
+        # impersonates the plain letter or
+        # digit in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u2460" <= char <= "\u24ff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain enclosed impersonator characters"
+            )
+        # A fullwidth letter or digit
+        # impersonates the ASCII letter or
+        # digit in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\uff10" <= char <= "\uff19"
+            or "\uff21" <= char <= "\uff3a"
+            or "\uff41" <= char <= "\uff5a"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain fullwidth impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
