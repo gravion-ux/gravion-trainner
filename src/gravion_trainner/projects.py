@@ -1578,6 +1578,51 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain latin extended additional impersonator characters"
                     )
+                # A squared Latin abbreviation
+                # reads as the plain letters or
+                # digits it stands for in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the letter
+                # spelling instead of naming one
+                # project. These spellings fold
+                # only to plain letters and
+                # digits, so the compatibility
+                # check below never sees them,
+                # and the squared checks above
+                # stop at the enclosed supplement
+                # ranges.
+                if any(
+                    "\u3371" <= char <= "\u337a"
+                    or "\u3380" <= char <= "\u33df"
+                    or char == "\u33ff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain squared latin abbreviation impersonator characters"
+                    )
+                # A vertical presentation form
+                # reads as the separator it
+                # stands for in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the separated spelling instead
+                # of naming one project. A few
+                # spellings in this block fold
+                # to separators the compatibility
+                # check below catches, but the
+                # ideographic, bracket and
+                # ellipsis forms fold only to
+                # ideographic punctuation,
+                # lenticular brackets or dots,
+                # so that check never sees them.
+                if any(
+                    "\ufe10" <= char <= "\ufe19"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain vertical presentation form impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2928,6 +2973,36 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain latin extended additional impersonator characters"
+            )
+        # A squared Latin abbreviation
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u3371" <= char <= "\u337a"
+            or "\u3380" <= char <= "\u33df"
+            or char == "\u33ff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain squared latin abbreviation impersonator characters"
+            )
+        # A vertical presentation form
+        # impersonates the separated
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\ufe10" <= char <= "\ufe19"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain vertical presentation form impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

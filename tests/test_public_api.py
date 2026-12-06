@@ -1821,6 +1821,42 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_squared_latin_abbreviation_and_vertical_presentation_form_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A squared Latin abbreviation reads
+        # as the plain letters it stands for
+        # and a vertical presentation form
+        # reads as the separator it stands
+        # for, yet both compare as a
+        # different identity; plain letters
+        # and digits and the free-text
+        # description keep both spellings.
+        for bad_name in (
+            "gravion\u338fai",
+            "\u3371ravion-ai",
+            "gravion-\u33ff",
+            "gravion\ufe11ai",
+            "\ufe12ravion-ai",
+            "gravion-\ufe19",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u338fai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ufe17ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u338fsearch", "web\ufe19search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u338f chat \ufe19 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
