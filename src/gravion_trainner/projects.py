@@ -1186,6 +1186,40 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain segmented digit impersonator characters"
                     )
+                # An enclosed supplement digit
+                # reads as the plain digit in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the numeric
+                # spelling instead of naming one
+                # project. These spellings sit
+                # outside the enclosed range
+                # above, so that check never
+                # sees them.
+                if any(
+                    "\U0001f100" <= char <= "\U0001f10a"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain enclosed supplement digit impersonator characters"
+                    )
+                # A phonetic extension letter
+                # reads as the plain letter in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the letter
+                # spelling instead of naming one
+                # project. These spellings sit
+                # past the superscript range
+                # above, so that check never
+                # sees them.
+                if any(
+                    "\u1d6b" <= char <= "\u1d7f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain phonetic extension impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2217,6 +2251,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain segmented digit impersonator characters"
+            )
+        # An enclosed supplement digit
+        # impersonates the plain digit
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U0001f100" <= char <= "\U0001f10a"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain enclosed supplement digit impersonator characters"
+            )
+        # A phonetic extension letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u1d6b" <= char <= "\u1d7f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain phonetic extension impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

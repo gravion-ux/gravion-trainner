@@ -1351,6 +1351,41 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_enclosed_supplement_digit_and_phonetic_extension_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An enclosed supplement digit reads
+        # as the plain digit and a phonetic
+        # extension letter reads as the plain
+        # letter, yet both compare as a
+        # different identity; plain letters
+        # and digits and the free-text
+        # description keep both spellings.
+        for bad_name in (
+            "gravion\U0001f100ai",
+            "\U0001f109ravion-ai",
+            "gravion-\U0001f10a",
+            "gravion\u1d6bai",
+            "\u1d77ravion-ai",
+            "gravion-\u1d7f",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001f100ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u1d6bai", "Platform.", ("chat",))
+        for bad_capability in ("web\U0001f100search", "web\u1d6bsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \U0001f100 chat \u1d6b notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
