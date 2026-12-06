@@ -1623,6 +1623,44 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain vertical presentation form impersonator characters"
                     )
+                # An enclosed CJK character reads
+                # as the circled number or word it
+                # stands for in listings yet
+                # compares as a different identity,
+                # so it impersonates the plain
+                # spelling instead of naming one
+                # project. The enclosed check above
+                # stops at the enclosed
+                # alphanumerics block, and circled
+                # numbers past twenty fold only to
+                # digits, so the compatibility
+                # check below never sees them.
+                if any(
+                    "\u3200" <= char <= "\u32ff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain enclosed CJK impersonator characters"
+                    )
+                # A CJK vertical form reads as the
+                # punctuation or line it stands
+                # for in listings yet compares as
+                # a different identity, so it
+                # impersonates the separated
+                # spelling instead of naming one
+                # project. The vertical check above
+                # stops at the vertical forms
+                # block, and the sesame and dashed
+                # overline forms fold only to
+                # punctuation the compatibility
+                # check below never sees.
+                if any(
+                    "\ufe30" <= char <= "\ufe4f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain CJK vertical form impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -3003,6 +3041,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain vertical presentation form impersonator characters"
+            )
+        # An enclosed CJK character
+        # impersonates the plain spelling in
+        # capability listings while comparing
+        # as a different capability, as with
+        # the identity fields above.
+        if any(
+            "\u3200" <= char <= "\u32ff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain enclosed CJK impersonator characters"
+            )
+        # A CJK vertical form impersonates
+        # the separated spelling in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            "\ufe30" <= char <= "\ufe4f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain CJK vertical form impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

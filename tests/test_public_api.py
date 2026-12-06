@@ -1857,6 +1857,42 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_enclosed_cjk_and_cjk_vertical_form_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An enclosed CJK character reads as
+        # the circled number it stands for
+        # and a CJK vertical form reads as
+        # the punctuation it stands for, yet
+        # both compare as a different
+        # identity; plain letters and digits
+        # and the free-text description keep
+        # both spellings.
+        for bad_name in (
+            "gravion\u32d1ai",
+            "\u32d1ravion-ai",
+            "gravion-\u32d1",
+            "gravion\ufe45ai",
+            "\ufe49ravion-ai",
+            "gravion-\ufe49",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u32d1ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ufe45ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u32d1search", "web\ufe49search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u32d1 chat \ufe49 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
