@@ -1216,6 +1216,37 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_negative_circled_and_squared_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A negative circled or negative squared
+        # letter reads as the plain letter in
+        # listings yet compares as a different
+        # identity; the free-text description
+        # keeps both spellings.
+        for bad_name in (
+            "gravion\U0001f150ai",
+            "\U0001f169ravion-ai",
+            "gravion-\U0001f170",
+            "gravion\U0001f189ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001f150ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001f170ai", "Platform.", ("chat",))
+        for bad_capability in ("web\U0001f150search", "web\U0001f170search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai",
+            "core_ai",
+            "Platform \U0001f150 chat \U0001f170 notes.",
+            ("chat",),
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
@@ -1231,6 +1262,7 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             "gravion\u3164ai",
             "gravion\u2800ai",
             "gravion\U000e0100ai",
+            "gravion\u180fai",
             "\u3164",
         ):
             with self.assertRaises(ValueError, msg=bad_name):

@@ -18,6 +18,26 @@ MAX_NPY_HEADER_BYTES = 1024 * 1024
 _MILESTONES = (100_000_000, 1_000_000_000, 7_000_000_000, 30_000_000_000)
 
 
+def _is_blank_rendering(char: str) -> bool:
+    # Variation selectors, the combining grapheme
+    # joiner and filler letters render as nothing
+    # (or only restyle a neighbour) yet carry mark
+    # or letter categories, so the invisible
+    # category checks below never see them: an
+    # identity carrying one shows as the clean
+    # spelling in listings while folding to a
+    # different key, as project identities already
+    # reject them.
+    code = ord(char)
+    return (
+        char in "\u034f\u115f\u1160\u2800\u3164\uffa0"
+        or 0x180B <= code <= 0x180D
+        or code == 0x180F
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+    )
+
+
 def count_numeric_leaves(value: Any) -> int:
     """Count numeric leaves in decoded JSON data, excluding booleans.
 
@@ -579,6 +599,16 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain invisible characters: {name}"
                     )
+                # A blank-rendering character shows
+                # as nothing in listings yet folds to
+                # a different key, so it impersonates
+                # the clean entry name and counts one
+                # array twice, as an invisible
+                # character does above.
+                if any(_is_blank_rendering(char) for char in name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain blank-rendering characters: {name}"
+                    )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
                     continue
@@ -794,6 +824,16 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                 ):
                     raise ValueError(
                         "Catalog model id must not contain invisible characters"
+                    )
+                # A blank-rendering character shows
+                # as nothing in listings yet folds to
+                # a different key, so it impersonates
+                # the clean id and double-counts its
+                # parameters, as an invisible
+                # character does above.
+                if any(_is_blank_rendering(char) for char in entry_id):
+                    raise ValueError(
+                        "Catalog model id must not contain blank-rendering characters"
                     )
                 normalized_entry_id = " ".join(
                     unicodedata.normalize("NFC", entry_id).split()

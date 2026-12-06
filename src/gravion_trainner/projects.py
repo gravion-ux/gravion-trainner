@@ -31,6 +31,7 @@ def _is_blank_rendering(char: str) -> bool:
     return (
         char in "\u034f\u115f\u1160\u2800\u3164\uffa0"
         or 0x180B <= code <= 0x180D
+        or code == 0x180F
         or 0xFE00 <= code <= 0xFE0F
         or 0xE0100 <= code <= 0xE01EF
     )
@@ -1075,6 +1076,36 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain squared impersonator characters"
                     )
+                # A negative circled letter reads as
+                # the plain letter in listings yet
+                # compares as a different identity, so
+                # it impersonates the plain spelling
+                # instead of naming one project. These
+                # spellings never fold to plain
+                # letters, so the enclosed and squared
+                # checks above never see them.
+                if any(
+                    "\U0001f150" <= char <= "\U0001f169"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain negative circled impersonator characters"
+                    )
+                # A negative squared letter reads as
+                # the plain letter in listings yet
+                # compares as a different identity, so
+                # it impersonates the plain spelling
+                # instead of naming one project. These
+                # spellings never fold to plain
+                # letters, so the squared check above
+                # never sees them.
+                if any(
+                    "\U0001f170" <= char <= "\U0001f189"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain negative squared impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2014,6 +2045,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain squared impersonator characters"
+            )
+        # A negative circled letter impersonates
+        # the plain letter spelling in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            "\U0001f150" <= char <= "\U0001f169"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain negative circled impersonator characters"
+            )
+        # A negative squared letter impersonates
+        # the plain letter spelling in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            "\U0001f170" <= char <= "\U0001f189"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain negative squared impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

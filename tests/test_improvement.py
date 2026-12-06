@@ -180,6 +180,23 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invisible"):
                 count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_blank_rendering_entry_name(self):
+        # A blank-rendering character shows as
+        # nothing in listings yet folds to a
+        # different key, so it impersonates the
+        # clean entry name and one stored array
+        # could be counted twice behind a
+        # clean-looking listing, as an invisible
+        # character does.
+        for bad_name in ("w\ufe0f.npy", "w\u3164.npy", "w\u180f.npy"):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                    count_parameters_in_npz_file(weights)
+
     def test_invisible_characters_in_mistake_routes_rejected(self):
         # A route is matched across the fingerprint,
         # the dedupe and the summary, so a zero-width
@@ -1100,6 +1117,30 @@ class ParameterTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "invisible"):
                 count_catalog_parameters(catalog)
+
+    def test_count_catalog_parameters_rejects_blank_rendering_id(self):
+        # A blank-rendering character shows as
+        # nothing in listings yet folds to a
+        # different key, so it impersonates the
+        # clean id and the same model could be
+        # counted twice behind a clean-looking
+        # listing, as an invisible character does.
+        for bad_id in ("gravion\ufe0f-ai", "gravion\u3164-ai", "gravion\u180f-ai"):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {
+                            "models": [
+                                {"id": "gravion-ai", "parameter_count": 10},
+                                {"id": bad_id, "parameter_count": 10},
+                            ]
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                    count_catalog_parameters(catalog)
 
     def test_json_weights_and_catalog_reject_duplicate_keys(self):
         # A repeated JSON key keeps only its last value
