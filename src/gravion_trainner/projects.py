@@ -1387,6 +1387,23 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain ligature impersonator characters"
                     )
+                # A Latin Extended-E small letter
+                # reads as the plain letter in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the letter
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to plain letters, so the
+                # letter checks above never see
+                # them.
+                if any(
+                    "\uab30" <= char <= "\uab6f"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain latin extended-e impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2530,6 +2547,34 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain squared word impersonator characters"
             )
+        # A spacing modifier letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\u02b0" <= char <= "\u02ff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain spacing modifier impersonator characters"
+            )
+        # A modifier tone letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\ua700" <= char <= "\ua71f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain modifier tone impersonator characters"
+            )
         # An IPA extension letter impersonates
         # the plain letter spelling in
         # capability listings while comparing
@@ -2555,6 +2600,20 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain ligature impersonator characters"
+            )
+        # A Latin Extended-E small letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\uab30" <= char <= "\uab6f"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain latin extended-e impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
