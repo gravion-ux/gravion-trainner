@@ -1893,6 +1893,41 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_cjk_radical_and_kangxi_radical_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A CJK radical supplement character
+        # and a Kangxi radical read as the
+        # ideograph they stand for, yet both
+        # compare as a different identity;
+        # plain letters and digits and the
+        # free-text description keep both
+        # spellings.
+        for bad_name in (
+            "gravion\u2e80ai",
+            "\u2e80ravion-ai",
+            "gravion-\u2e80",
+            "gravion\u2f00ai",
+            "\u2f00ravion-ai",
+            "gravion-\u2f00",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2e80ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2f00ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2e80search", "web\u2f00search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u2e80 chat \u2f00 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

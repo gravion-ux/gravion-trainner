@@ -1661,6 +1661,43 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain CJK vertical form impersonator characters"
                     )
+                # A CJK radical supplement
+                # character reads as the ideograph
+                # component it stands for in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the ideograph
+                # spelling instead of naming one
+                # project. These forms fold only
+                # to ideographs, so the
+                # compatibility check below never
+                # sees them.
+                if any(
+                    "\u2e80" <= char <= "\u2eff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain CJK radical supplement impersonator characters"
+                    )
+                # A Kangxi radical reads as the
+                # ideograph it stands for in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the ideograph
+                # spelling instead of naming one
+                # project. The radical check above
+                # stops at the supplement block,
+                # and these forms fold only to
+                # ideographs, so the
+                # compatibility check below never
+                # sees them.
+                if any(
+                    "\u2f00" <= char <= "\u2fdf"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain Kangxi radical impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -3067,6 +3104,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain CJK vertical form impersonator characters"
+            )
+        # A CJK radical supplement character
+        # impersonates the ideograph spelling
+        # in capability listings while
+        # comparing as a different capability,
+        # as with the identity fields above.
+        if any(
+            "\u2e80" <= char <= "\u2eff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain CJK radical supplement impersonator characters"
+            )
+        # A Kangxi radical impersonates the
+        # ideograph spelling in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            "\u2f00" <= char <= "\u2fdf"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain Kangxi radical impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
