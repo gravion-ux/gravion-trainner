@@ -1528,6 +1528,42 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_ipa_extension_and_ligature_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # An IPA extension letter reads as
+        # the plain letter and a Latin
+        # ligature reads as the plain
+        # letters it joins, yet both
+        # compare as a different identity;
+        # plain letters and digits and the
+        # free-text description keep both
+        # spellings.
+        for bad_name in (
+            "gravion\u0251ai",
+            "\u0261ravion-ai",
+            "gravion-\u0274",
+            "gravion\ufb01ai",
+            "\ufb00ravion-ai",
+            "gravion-\ufb06",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u0251ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ufb01ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u0251search", "web\ufb01search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u0251 chat \ufb01 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
