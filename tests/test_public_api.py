@@ -1631,6 +1631,42 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_latin_extended_f_and_g_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A Latin Extended-F modifier
+        # letter and a Latin Extended-G
+        # letter each read as the plain
+        # letter, yet compare as a
+        # different identity; plain
+        # letters and digits and the
+        # free-text description keep both
+        # spellings.
+        for bad_name in (
+            "gravion\U00010783ai",
+            "\U00010780ravion-ai",
+            "gravion-\U000107ba",
+            "gravion\U0001df02ai",
+            "\U0001df00ravion-ai",
+            "gravion-\U0001df2a",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U00010783ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001df02ai", "Platform.", ("chat",))
+        for bad_capability in ("web\U00010783search", "web\U0001df02search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \U00010783 chat \U0001df02 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

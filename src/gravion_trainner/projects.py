@@ -1436,6 +1436,39 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain latin extended-d impersonator characters"
                     )
+                # A Latin Extended-F modifier
+                # letter reads as the plain
+                # letter in listings yet compares
+                # as a different identity, so it
+                # impersonates the letter
+                # spelling instead of naming one
+                # project. These spellings never
+                # fold to plain letters, so the
+                # letter checks above never see
+                # them.
+                if any(
+                    "\U00010780" <= char <= "\U000107ba"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain latin extended-f impersonator characters"
+                    )
+                # A Latin Extended-G letter reads
+                # as the plain letter in listings
+                # yet compares as a different
+                # identity, so it impersonates
+                # the letter spelling instead of
+                # naming one project. These
+                # spellings never fold to plain
+                # letters, so the letter checks
+                # above never see them.
+                if any(
+                    "\U0001df00" <= char <= "\U0001dfff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain latin extended-g impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2674,6 +2707,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain latin extended-d impersonator characters"
+            )
+        # A Latin Extended-F modifier letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U00010780" <= char <= "\U000107ba"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain latin extended-f impersonator characters"
+            )
+        # A Latin Extended-G letter
+        # impersonates the plain letter
+        # spelling in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U0001df00" <= char <= "\U0001dfff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain latin extended-g impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
