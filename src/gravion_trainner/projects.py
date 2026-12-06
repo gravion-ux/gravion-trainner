@@ -964,6 +964,46 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain fullwidth impersonator characters"
                     )
+                # A mathematical alphanumeric
+                # letter or digit reads as the
+                # plain letter or digit in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the plain
+                # spelling instead of naming
+                # one project. These spellings
+                # fold to plain letters and
+                # digits, so the separator
+                # compatibility check above
+                # never sees them.
+                if any(
+                    "\U0001d400" <= char <= "\U0001d7ff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain mathematical impersonator characters"
+                    )
+                # A superscript or subscript
+                # letter or digit reads as the
+                # plain letter or digit in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the plain
+                # spelling instead of naming
+                # one project. These spellings
+                # fold to plain letters and
+                # digits, so the separator
+                # compatibility check above
+                # never sees them.
+                if any(
+                    char in "\u00b9\u00b2\u00b3"
+                    or "\u2070" <= char <= "\u209f"
+                    or "\u1d2c" <= char <= "\u1d6a"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain superscript or subscript impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -1814,6 +1854,38 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain fullwidth impersonator characters"
+            )
+        # A mathematical alphanumeric
+        # letter or digit impersonates the
+        # plain letter or digit in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            "\U0001d400" <= char <= "\U0001d7ff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain mathematical impersonator characters"
+            )
+        # A superscript or subscript
+        # letter or digit impersonates the
+        # plain letter or digit in
+        # capability listings while
+        # comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char in "\u00b9\u00b2\u00b3"
+            or "\u2070" <= char <= "\u209f"
+            or "\u1d2c" <= char <= "\u1d6a"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain superscript or subscript impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine

@@ -1110,6 +1110,43 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_mathematical_and_superscript_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A mathematical alphanumeric
+        # letter or digit impersonates
+        # the plain spelling and a
+        # superscript or subscript letter
+        # or digit impersonates the
+        # plain spelling; the free-text
+        # description keeps both
+        # spellings.
+        for bad_name in (
+            "\U0001d420ravion-ai",
+            "gravion-\U0001d400i",
+            "gravion\U0001d7cfai",
+            "\U0001d4c1ravion-ai",
+            "gravion\u00b2ai",
+            "gravion\u2081ai",
+            "gravion\u1d43i",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001d420ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u00b2ai", "Platform.", ("chat",))
+        for bad_capability in ("web\U0001d420search", "web\u00b2search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai",
+            "core_ai",
+            "Platform \U0001d420 chat \u00b2 notes.",
+            ("chat",),
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
