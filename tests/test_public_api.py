@@ -1247,6 +1247,39 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_dingbat_circled_and_regional_indicator_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A dingbat circled digit or regional
+        # indicator letter reads as the plain
+        # digit or letter in listings yet compares
+        # as a different identity; plain digits and
+        # letters and the free-text description
+        # keep both spellings.
+        for bad_name in (
+            "gravion\u2776ai",
+            "\u2793ravion-ai",
+            "gravion-\u2780",
+            "gravion\U0001f1e6ai",
+            "\U0001f1ffravion-ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u2776ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\U0001f1e6ai", "Platform.", ("chat",))
+        for bad_capability in ("web\u2776search", "web\U0001f1e6search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u2776 chat \U0001f1e6 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

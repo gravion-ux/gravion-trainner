@@ -1106,6 +1106,36 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain negative squared impersonator characters"
                     )
+                # A dingbat circled digit reads as
+                # the plain digit in listings yet
+                # compares as a different identity, so
+                # it impersonates the numeric spelling
+                # instead of naming one project. These
+                # spellings never fold to plain digits,
+                # so the enclosed check above never
+                # sees them.
+                if any(
+                    "\u2776" <= char <= "\u2793"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain dingbat circled impersonator characters"
+                    )
+                # A regional indicator letter reads as
+                # the plain letter in listings yet
+                # compares as a different identity, so
+                # it impersonates the letter spelling
+                # instead of naming one project. These
+                # spellings never fold to plain
+                # letters, so the enclosed and squared
+                # checks above never see them.
+                if any(
+                    "\U0001f1e6" <= char <= "\U0001f1ff"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain regional indicator impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -2071,6 +2101,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain negative squared impersonator characters"
+            )
+        # A dingbat circled digit impersonates
+        # the plain digit spelling in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            "\u2776" <= char <= "\u2793"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain dingbat circled impersonator characters"
+            )
+        # A regional indicator letter impersonates
+        # the plain letter spelling in capability
+        # listings while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            "\U0001f1e6" <= char <= "\U0001f1ff"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain regional indicator impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
