@@ -1006,6 +1006,32 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain decomposed impersonator characters"
             )
+        if _contains_dot_impostor(self.model):
+            # A dot-shaped character reads as the dot
+            # separator in listings yet names a
+            # different model at the endpoint, so it
+            # files results under a model nobody can
+            # match to the endpoint, as a decomposed
+            # spelling does. The endpoint path already
+            # rejects the same character; the model
+            # name must reject it too instead of
+            # sending it.
+            raise ValueError(
+                "model must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(self.model):
+            # A slash-shaped character reads as the
+            # path separator in listings yet names a
+            # different model at the endpoint, so it
+            # files results under a model nobody can
+            # match to the endpoint, as a dot
+            # impostor does. The endpoint path already
+            # rejects the same character; the model
+            # name must reject it too instead of
+            # sending it.
+            raise ValueError(
+                "model must not contain slash impersonator characters"
+            )
 
         try:
             parsed = urlsplit(self.base_url)
@@ -1297,6 +1323,24 @@ def evaluate(
         # the client rejects the same name.
         raise ValueError("Client model name must not contain invisible characters")
     if isinstance(model_name, str) and any(
+        char.isspace() and char != " " for char in model_name
+    ):
+        # A space separator that is not a plain space
+        # reads as a space in listings yet names a
+        # different model, so it files the results
+        # under a name nobody can match to the
+        # endpoint. The report folds it to a plain
+        # space, which would hide the difference
+        # entirely, while the endpoint client rejects
+        # every whitespace character in a model name:
+        # it fails here as the client rejects the same
+        # name. A plain space stays accepted and
+        # folded, as padded and double-spaced
+        # spellings already are in the report.
+        raise ValueError(
+            "Client model name must not contain whitespace impersonator characters"
+        )
+    if isinstance(model_name, str) and any(
         _is_blank_rendering(char) for char in model_name
     ):
         # A blank-rendering character in the model name
@@ -1353,6 +1397,20 @@ def evaluate(
         # different model, so it fails here the
         # same way.
         raise ValueError("Client model name must not contain decomposed impersonator characters")
+    if isinstance(model_name, str) and _contains_dot_impostor(model_name):
+        # A dot-shaped character in the model name
+        # reads as the dot separator in the report
+        # yet files the results under a different
+        # model, so it fails here the same way as a
+        # decomposed spelling does.
+        raise ValueError("Client model name must not contain dot impersonator characters")
+    if isinstance(model_name, str) and _contains_slash_impostor(model_name):
+        # A slash-shaped character in the model name
+        # reads as the path separator in the report
+        # yet files the results under a different
+        # model, so it fails here the same way as a
+        # dot impostor does.
+        raise ValueError("Client model name must not contain slash impersonator characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

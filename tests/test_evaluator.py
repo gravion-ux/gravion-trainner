@@ -997,6 +997,83 @@ class EvaluateClientModelTests(unittest.TestCase):
         )
         self.assertEqual(client.model, "caf\u00e9-model")
 
+    def test_client_and_evaluate_reject_dot_and_slash_impostor_model_names(self):
+        # A dot- or slash-shaped character in the
+        # model name reads as the separator in
+        # listings yet names a different model at the
+        # endpoint, so it files results under a model
+        # nobody can match to the endpoint, as a
+        # decomposed spelling does. The endpoint
+        # client rejects it instead of sending it,
+        # the evaluate guard rejects the same name
+        # from a duck-typed client before any case
+        # runs, and a plain slash and dot stay usable
+        # model-name separators.
+        calls = []
+
+        class ImpostorModelClient:
+            def __init__(self, model):
+                self.model = model
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        for bad_model, family in (
+            ("gpt\uff0f4", "slash impersonator"),
+            ("gpt\u20444", "slash impersonator"),
+            ("gpt\u22154", "slash impersonator"),
+            ("gpt\u30024", "dot impersonator"),
+            ("gpt\u20244", "dot impersonator"),
+            ("gpt\uff0e4", "dot impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                evaluate([case], ImpostorModelClient(bad_model))
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="<redacted>",
+                )
+        self.assertEqual(calls, [])
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1", model="org/model-1.0", api_key="k"
+        )
+        self.assertEqual(client.model, "org/model-1.0")
+
+    def test_evaluate_rejects_whitespace_impostor_model_name_before_running(self):
+        # A space separator that is not a plain space
+        # reads as a space in the report yet names a
+        # different model, and the report folds it to
+        # a plain space, hiding the difference
+        # entirely, while the endpoint client rejects
+        # every whitespace character in a model name:
+        # it fails before any case runs, as an
+        # invisible character does. A plain padded or
+        # double-spaced spelling stays accepted and
+        # folds in the report, as before.
+        calls = []
+
+        class WhitespaceModelClient:
+            def __init__(self, model):
+                self.model = model
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        for bad_model in ("gpt\u00a04", "gpt\u20034", "gpt\u30004"):
+            with self.assertRaisesRegex(
+                ValueError, "whitespace impersonator"
+            ):
+                evaluate([case], WhitespaceModelClient(bad_model))
+        self.assertEqual(calls, [])
+        report = evaluate([case], WhitespaceModelClient("  gpt  4  "))
+        self.assertEqual(report["model"], "gpt 4")
+        self.assertEqual(len(calls), 1)
+
     def test_client_rejects_decomposed_hostname_and_slash_and_dot_impostors(self):
         # A decomposed hostname renders as the composed
         # spelling yet names a different host, a one dot
