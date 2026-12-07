@@ -597,6 +597,48 @@ class LookalikeIdentityTests(unittest.TestCase):
             cases = load_dataset(path)
         self.assertEqual([case.case_id for case in cases], ["case-\u0436", "case-\u03b8"])
 
+    def test_dataset_rejects_blank_rendering_case_id_and_intent(self):
+        # A blank-rendering character shows as nothing
+        # in listings yet compares as a different case
+        # or intent, so it impersonates the clean
+        # spelling the same way an invisible character
+        # does. A variation selector and a combining
+        # grapheme joiner both render blank.
+        for bad_char in ("\ufe0f", "\u034f"):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                    load_dataset(path)
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+                f'"intent": "ch{bad_char}t"}}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                    load_dataset(path)
+
+    def test_fingerprint_and_dedupe_reject_blank_rendering_intent_and_id(self):
+        # Direct callers bypassing the loader get
+        # the same verdicts instead of a fingerprint
+        # or dedup report naming cases nobody can
+        # tell apart.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char in ("\ufe0f", "\u034f"):
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                dedupe_cases([EvalCase("a", "p", ["x"], "ch" + bad_char + "t")])
+
 
 class TokenlessPromptFingerprintTests(unittest.TestCase):
     def test_distinct_tokenless_prompts_are_not_exact_duplicates(self):
@@ -729,6 +771,36 @@ class EvaluateClientModelTests(unittest.TestCase):
             base_url="http://localhost:9/v1", model="ж-model", api_key="key"
         )
         self.assertEqual(client.model, "ж-model")
+
+    def test_evaluate_rejects_blank_rendering_model_name_before_running(self):
+        # A blank-rendering character in the model name
+        # shows as nothing in the report yet files the
+        # results under a different model, so it fails
+        # before any case runs, as a lookalike letter
+        # does. The endpoint client rejects the same
+        # names instead of sending a blank-rendering
+        # model identifier to the endpoint.
+        calls = []
+
+        for bad_model in ("ch\ufe0fat-model", "ch\u034fat-model"):
+
+            class BlankModelClient:
+                model = bad_model
+
+                def complete(self, prompt):
+                    calls.append(prompt)
+                    return "the expectedphrase appears here"
+
+            case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                evaluate([case], BlankModelClient())
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="key",
+                )
+        self.assertEqual(calls, [])
 
 
 class IncorrectIntentNameTests(unittest.TestCase):

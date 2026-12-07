@@ -51,6 +51,26 @@ _GREEK_LOOKALIKE_LETTERS = (
 )
 
 
+def _is_blank_rendering(char: str) -> bool:
+    # Variation selectors, the combining grapheme
+    # joiner and filler letters render as nothing
+    # (or only restyle a neighbour) yet carry mark
+    # or letter categories, so the invisible
+    # category checks below never see them: an
+    # identity carrying one shows as the clean
+    # spelling in listings while comparing as a
+    # different case or intent, as project
+    # identities already reject them.
+    code = ord(char)
+    return (
+        char in "\u034f\u115f\u1160\u2800\u3164\uffa0"
+        or 0x180B <= code <= 0x180D
+        or code == 0x180F
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+    )
+
+
 def _contains_fullwidth(value: str) -> bool:
     # A fullwidth letter or digit reads as the ASCII
     # letter or digit in listings yet compares as a
@@ -157,6 +177,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain invisible characters"
             )
+        # A blank-rendering character shows as
+        # nothing in listings yet compares as a
+        # different case, so it impersonates the
+        # clean id the same way an invisible
+        # character does above.
+        if any(_is_blank_rendering(char) for char in case_id):
+            raise ValueError(
+                f"Line {line_number}: id must not contain blank-rendering characters"
+            )
         # A Cyrillic lookalike letter reads as
         # the Latin letter or digit it resembles
         # in listings yet compares as a different
@@ -232,6 +261,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     # in a listing, as with case ids.
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain invisible characters"
+                    )
+                if any(_is_blank_rendering(char) for char in value):
+                    # A blank-rendering character shows
+                    # as nothing in listings yet compares
+                    # as a different intent, so it splits
+                    # one intent into two groups the same
+                    # way.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain blank-rendering characters"
                     )
                 if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in value):
                     # A Cyrillic lookalike letter reads
@@ -326,6 +364,13 @@ def case_fingerprint(case: EvalCase) -> str:
         # instead of a fingerprint for a group
         # nobody can name.
         raise ValueError("case intent must not contain invisible characters")
+    if any(_is_blank_rendering(char) for char in case.intent):
+        # The loader rejects an intent carrying a
+        # blank-rendering character because it shows
+        # as nothing in listings yet splits one intent
+        # into two indistinguishable groups the same
+        # way: a direct caller gets the same verdict.
+        raise ValueError("case intent must not contain blank-rendering characters")
     if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.intent):
         # The loader rejects a Cyrillic lookalike
         # in an intent because it splits one intent
@@ -470,6 +515,15 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain invisible characters"
             )
+        if any(_is_blank_rendering(char) for char in case.case_id):
+            # The loader rejects an id carrying a
+            # blank-rendering character because it shows
+            # as nothing in listings yet can impersonate
+            # a clean id the same way: a direct caller
+            # bypassing the loader gets the same verdict.
+            raise ValueError(
+                "case id must not contain blank-rendering characters"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.case_id):
             # The loader rejects a Cyrillic lookalike
             # in an id because it can impersonate a
@@ -535,6 +589,10 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in case.intent):
             raise ValueError(
                 f"Case {case.case_id} intent must not contain invisible characters"
+            )
+        if any(_is_blank_rendering(char) for char in case.intent):
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain blank-rendering characters"
             )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.intent):
             raise ValueError(
@@ -714,6 +772,15 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain whitespace or control characters"
             )
+        if any(_is_blank_rendering(char) for char in self.model):
+            # A blank-rendering character shows as
+            # nothing in listings yet names a different
+            # model at the endpoint, so it files results
+            # under a model nobody can match to the
+            # endpoint.
+            raise ValueError(
+                "model must not contain blank-rendering characters"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in self.model):
             # A Cyrillic lookalike letter reads as the
             # Latin letter or digit it resembles in
@@ -866,6 +933,14 @@ def evaluate(
         # the clean model name, so it fails here as
         # the client rejects the same name.
         raise ValueError("Client model name must not contain invisible characters")
+    if isinstance(model_name, str) and any(
+        _is_blank_rendering(char) for char in model_name
+    ):
+        # A blank-rendering character in the model name
+        # shows as nothing in the report yet files the
+        # results under a different model, so it fails
+        # here the same way.
+        raise ValueError("Client model name must not contain blank-rendering characters")
     if isinstance(model_name, str) and any(
         char in _CYRILLIC_LOOKALIKE_LETTERS for char in model_name
     ):

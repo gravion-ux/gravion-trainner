@@ -1256,6 +1256,14 @@ def dialogue_cross_check(
             raise ValueError(
                 "Responder names must not contain invisible characters"
             )
+        if any(_is_blank_rendering(char) for char in responder_name):
+            # A blank-rendering character shows as
+            # nothing in the report yet keys scores
+            # separately, so it reports one responder
+            # as two the same way.
+            raise ValueError(
+                "Responder names must not contain blank-rendering characters"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in responder_name):
             # A Cyrillic lookalike letter reads as the
             # Latin letter or digit it resembles in the

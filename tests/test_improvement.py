@@ -1981,6 +1981,28 @@ class ParameterTests(unittest.TestCase):
         )
         self.assertEqual(report["responders"], ["ψ", "ж"])
 
+    def test_dialogue_cross_check_rejects_blank_rendering_responder_names(self):
+        # A blank-rendering character shows as nothing
+        # in the report yet keys scores separately, so
+        # it reports one responder as two: it fails
+        # before any responder is called, as a lookalike
+        # letter does.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        for bad_name in ("Model-ch\ufe0fat", "Model-ch\u034fat"):
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                dialogue_cross_check(
+                    cases, {"Model-A": responder, bad_name: responder}
+                )
+        self.assertEqual(calls, [])
+
     def test_dialogue_cross_check_orders_responders_on_folded_names(self):
         # Responder names fold the way intent names fold:
         # ordering the report on the caller spelling

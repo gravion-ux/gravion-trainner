@@ -1852,6 +1852,73 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_blank_rendering_characters_in_intent_names_rejected(self):
+        # An intent name is matched across records and
+        # reports, so a blank-rendering character splits
+        # one intent into two groups nobody can tell
+        # apart: record labels, baseline names,
+        # regression entries, confusion pairs and
+        # quoted summaries all reject it, while clean
+        # names score as before. A variation selector
+        # and a combining grapheme joiner both render
+        # blank.
+        for bad_intent in ("ch\ufe0fat", "ch\u034fat"):
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": bad_intent}]
+                )
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad_intent: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={"per_intent": {bad_intent: {"support": 1, "correct": 1}}},
+                )
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                promotion_gate(
+                    {"accuracy": 0.9},
+                    {
+                        "accuracy": 0.95,
+                        "regressions": [{"intent": bad_intent, "drop": 0.1}],
+                    },
+                    tests_passed=True,
+                )
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                compact_report({"weakest_intents": [bad_intent]})
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                compact_report({"weakest_route": bad_intent})
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                compact_report(
+                    {
+                        "weakest_route": "chat",
+                        "by_route": {"chat": 1, bad_intent: 1},
+                        "total": 2,
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {"expected": bad_intent, "predicted": "chat", "count": 1}
+                        ],
+                        "total": 1,
+                        "correct": 0,
+                    }
+                )
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compact_report_rejects_invisible_intent_and_route_names(self):
         # The compact summary is what progress logs
         # quote, so its intent and route identities

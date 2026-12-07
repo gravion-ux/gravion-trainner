@@ -12,6 +12,25 @@ _EXPECTED_FIELDS = ("expected_intent", "intent", "expected_route", "route", "mod
 _PREDICTED_FIELDS = ("predicted_intent", "predicted_route", "predicted", "prediction")
 
 
+def _is_blank_rendering(char: str) -> bool:
+    # Variation selectors, the combining grapheme
+    # joiner and filler letters render as nothing
+    # (or only restyle a neighbour) yet carry mark
+    # or letter categories, so the invisible
+    # category checks below never see them: a label
+    # carrying one shows as the clean spelling in
+    # listings while comparing as a different intent,
+    # as project identities already reject them.
+    code = ord(char)
+    return (
+        char in "\u034f\u115f\u1160\u2800\u3164\uffa0"
+        or 0x180B <= code <= 0x180D
+        or code == 0x180F
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+    )
+
+
 def _contains_fullwidth(value: str) -> bool:
     # A fullwidth letter or digit reads as the ASCII
     # letter or digit in listings yet compares as a
@@ -109,6 +128,13 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # groups nobody can tell apart in a
                 # listing, as with dataset intents.
                 raise ValueError(f"{label} must not contain invisible characters")
+            if any(_is_blank_rendering(char) for char in value):
+                # A blank-rendering character shows as
+                # nothing in listings yet compares as a
+                # different intent, so it splits one
+                # intent into two groups the same way
+                # an invisible character does.
+                raise ValueError(f"{label} must not contain blank-rendering characters")
             if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in value):
                 # A Cyrillic lookalike letter reads as
                 # the Latin letter or digit it resembles
@@ -236,6 +262,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain invisible characters"
                 )
+            if any(_is_blank_rendering(char) for char in name):
+                # A blank-rendering character shows as
+                # nothing in listings yet never matches
+                # the candidate's clean name, so its
+                # regression hides behind a group the
+                # same way.
+                raise ValueError(
+                    "baseline intent names must not contain blank-rendering characters"
+                )
             if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
                 # A Cyrillic lookalike letter reads as
                 # the Latin letter or digit it resembles
@@ -342,6 +377,10 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
         if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in name):
             raise ValueError(
                 "baseline intent names must not contain invisible characters"
+            )
+        if any(_is_blank_rendering(char) for char in name):
+            raise ValueError(
+                "baseline intent names must not contain blank-rendering characters"
             )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
             raise ValueError(
@@ -640,6 +679,13 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # blocks promotion under a name nobody
             # can see in the report.
             raise ValueError(f"{prefix} intent must not contain invisible characters")
+        if any(_is_blank_rendering(char) for char in name):
+            # A blank-rendering character shows as
+            # nothing in listings yet names an intent
+            # no recomputation can match, so the entry
+            # blocks promotion under a name nobody can
+            # see the same way.
+            raise ValueError(f"{prefix} intent must not contain blank-rendering characters")
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
             # A Cyrillic lookalike letter reads as the
             # Latin letter or digit it resembles in
@@ -770,6 +816,20 @@ def _validate_confusion_pairs(
             # with per_intent names.
             raise ValueError(
                 "confusion_pairs labels must not contain invisible characters"
+            )
+        if any(
+            _is_blank_rendering(char)
+            for label in (expected, predicted)
+            for char in label
+        ):
+            # A label carrying a blank-rendering
+            # character shows as the clean spelling in
+            # listings yet names an intent no
+            # recomputation can match, so the pair would
+            # travel into the log as a confusion nobody
+            # can verify the same way.
+            raise ValueError(
+                "confusion_pairs labels must not contain blank-rendering characters"
             )
         if any(
             char in _CYRILLIC_LOOKALIKE_LETTERS
@@ -1220,6 +1280,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain invisible characters"
                 )
+            if any(_is_blank_rendering(char) for char in name):
+                # A blank-rendering character shows as
+                # nothing in listings yet never matches
+                # the name a recomputation produces, so
+                # the log would rank an intent nobody
+                # can see the same way.
+                raise ValueError(
+                    "per_intent intent names must not contain blank-rendering characters"
+                )
             if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
                 # A Cyrillic lookalike letter reads as
                 # the Latin letter or digit it resembles
@@ -1407,6 +1476,20 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 "weakest_intents must not contain invisible characters"
             )
         if any(
+            _is_blank_rendering(char)
+            for item in weakest_intents
+            for char in item
+        ):
+            # A ranking entry carrying a blank-rendering
+            # character shows as the clean spelling in
+            # listings yet names an intent no
+            # recomputation can match, so it would
+            # travel into the log as a weakest result
+            # nobody can verify the same way.
+            raise ValueError(
+                "weakest_intents must not contain blank-rendering characters"
+            )
+        if any(
             char in _CYRILLIC_LOOKALIKE_LETTERS
             for item in weakest_intents
             for char in item
@@ -1529,6 +1612,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain invisible characters"
             )
+        if any(_is_blank_rendering(char) for char in weakest_route):
+            # A weakest route carrying a blank-rendering
+            # character shows as the clean spelling in
+            # listings yet names a route no recomputation
+            # can match, so it would travel into the log
+            # as a result nobody can verify the same way.
+            raise ValueError(
+                "weakest_route must not contain blank-rendering characters"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in weakest_route):
             # A weakest route carrying a Cyrillic
             # lookalike letter reads as the Latin letter
@@ -1595,6 +1687,14 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # counts no recomputation matches.
                     raise ValueError(
                         "by_route route names must not contain invisible characters"
+                    )
+                if any(_is_blank_rendering(char) for char in route_name):
+                    # A blank-rendering character shows
+                    # as nothing in listings yet splits
+                    # one route's counts into two groups
+                    # nobody can tell apart the same way.
+                    raise ValueError(
+                        "by_route route names must not contain blank-rendering characters"
                     )
                 if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in route_name):
                     # A Cyrillic lookalike letter reads
