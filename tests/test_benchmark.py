@@ -141,6 +141,28 @@ class BenchmarkTests(unittest.TestCase):
         self.assertFalse(gate["accepted"])
         self.assertFalse(gate["tests_passed"])
 
+    def test_the_gate_accepts_a_gain_too_small_to_round_away(self):
+        # The shared gate decides on exact values, and so must
+        # this one: a gain of 0.00004 rounds to 0.0, so a
+        # candidate that really did improve must not be read as
+        # a candidate that held.
+        gate = gate_against_baseline(
+            {"average_score": 0.5}, {"average_score": 0.50004}, tests_passed=True
+        )
+
+        self.assertTrue(gate["accepted"])
+
+    def test_the_gate_rejects_a_candidate_that_regressed(self):
+        gate = gate_against_baseline(
+            {"average_score": 0.5}, {"average_score": 0.4}, tests_passed=True
+        )
+
+        self.assertFalse(gate["accepted"])
+
+    def test_the_gate_refuses_a_score_that_is_not_a_number(self):
+        with self.assertRaises(ValueError):
+            gate_against_baseline({"average_score": 0.5}, {"average_score": None})
+
     def test_the_cli_writes_a_benchmark_report(self):
         from gravion_trainner import cli
 
