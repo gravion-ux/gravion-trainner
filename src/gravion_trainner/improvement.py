@@ -1515,6 +1515,43 @@ def dialogue_cross_check(
             raise ValueError(
                 f"Responder names must not contain {family} impersonator characters"
             )
+        if _contains_dot_impostor(responder_name):
+            # A dot-shaped character reads as the dot
+            # separator in listings yet keys scores
+            # separately, so it reports one responder
+            # as two the same way a lookalike letter
+            # does.
+            raise ValueError(
+                "Responder names must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(responder_name):
+            # A slash-shaped character reads as the
+            # slash separator in listings yet keys
+            # scores separately, so it reports one
+            # responder as two the same way a dot
+            # impostor does.
+            raise ValueError(
+                "Responder names must not contain slash impersonator characters"
+            )
+        if any(char.isspace() and char != " " for char in responder_name):
+            # A non-plain-space whitespace character
+            # renders as a plain space in listings yet
+            # keys scores separately, so it reports one
+            # responder as two the same way a slash
+            # impostor does. Plain spaces stay valid:
+            # multi-word responder names use them.
+            raise ValueError(
+                "Responder names must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(responder_name):
+            # A decomposed spelling renders as the
+            # composed spelling in listings yet keys
+            # scores separately, so it reports one
+            # responder as two the same way a whitespace
+            # impostor does.
+            raise ValueError(
+                "Responder names must not contain decomposed impersonator characters"
+            )
         # Names fold the way intent names fold across
         # reports: "Model-A" beside " model-a " names one
         # responder twice, and keying scores by both

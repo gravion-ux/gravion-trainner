@@ -2247,6 +2247,40 @@ class ParameterTests(unittest.TestCase):
                 )
         self.assertEqual(calls, [])
 
+    def test_dialogue_cross_check_rejects_dot_slash_whitespace_and_decomposed_responder_names(self):
+        # A dot or slash impostor, a non-plain-space
+        # whitespace character or a decomposed spelling
+        # reads as the clean responder name in the
+        # report yet keys scores separately, so it
+        # reports one responder as two: it fails before
+        # any responder is called, as a blank-rendering
+        # character does, while a plain space and a
+        # composed spelling stay usable names.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        for bad_name, family in (
+            ("Model\u2024A", "dot impersonator"),
+            ("Model\uff0fA", "slash impersonator"),
+            ("Model\u00a0A", "whitespace impersonator"),
+            ("cafe\u0301", "decomposed impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    cases, {"Model-A": responder, bad_name: responder}
+                )
+        self.assertEqual(calls, [])
+        report = dialogue_cross_check(
+            cases, {"Model A": responder, "café": responder}
+        )
+        self.assertEqual(report["responders"], ["café", "Model A"])
+
     def test_dialogue_cross_check_orders_responders_on_folded_names(self):
         # Responder names fold the way intent names fold:
         # ordering the report on the caller spelling

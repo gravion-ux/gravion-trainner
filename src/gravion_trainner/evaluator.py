@@ -1592,10 +1592,33 @@ def evaluate(
     _baseline_accuracies(baseline)
     results = []
     records = []
+    failures: list[BaseException] = []
     for case in unique_cases:
-        output = client.complete(case.prompt)
-        scored = score_output(output, case.expected_contains)
-        results.append({"id": case.case_id, "intent": case.intent, **scored, "output": output})
+        # One case failing must not abort the whole
+        # run: a client that raises or returns a
+        # non-string on one prompt scores zero for
+        # that case and the failure is named, so the
+        # remaining cases still measure instead of
+        # losing every result to one broken prompt,
+        # as one responder failing on one prompt does
+        # in the dialogue cross-check.
+        failure = None
+        try:
+            output = client.complete(case.prompt)
+            scored = score_output(output, case.expected_contains)
+        except Exception as exc:  # noqa: BLE001 - client boundary
+            output = ""
+            scored = {
+                "score": 0.0,
+                "matched": [],
+                "missing": list(case.expected_contains),
+            }
+            failure = type(exc).__name__
+            failures.append(exc)
+        result = {"id": case.case_id, "intent": case.intent, **scored, "output": output}
+        if failure is not None:
+            result["failure"] = failure
+        results.append(result)
         # Decide correctness on raw coverage, not the
         # rounded score: a case missing one of 20,000
         # phrases reports score 1.0 after rounding, but
@@ -1625,6 +1648,15 @@ def evaluate(
                 "score": raw_score,
             }
         )
+    if len(failures) == len(unique_cases):
+        # Every case failed at the client boundary, so
+        # the endpoint produced nothing to measure: a
+        # report of all-zero coverage would present a
+        # broken endpoint as a model that answered
+        # nothing, so the run fails with the first
+        # client error instead, as before, while a
+        # run where some cases answered still reports.
+        raise failures[0]
     # Average the raw coverage, not the rounded
     # per-case scores: each reported score rounds to
     # four places, so averaging the rounded values

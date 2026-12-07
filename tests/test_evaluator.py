@@ -41,6 +41,53 @@ class TrainnerTests(unittest.TestCase):
         # leaking an AttributeError from the scoring loop.
         with self.assertRaisesRegex(ValueError, "complete method"):
             evaluate([EvalCase("tls", "explain", ["encryption"])], lambda prompt: "x")
+    def test_evaluate_names_per_case_client_failure(self):
+        # One case failing must not abort the whole run:
+        # a client that raises or returns a non-string
+        # on one prompt scores zero for that case and
+        # the failure is named, so the remaining cases
+        # still measure, as one responder failing on one
+        # prompt does in the dialogue cross-check.
+        cases = [
+            EvalCase("c1", "Say hi", ["hi"]),
+            EvalCase("c2", "Say bye", ["bye"]),
+            EvalCase("c3", "Say ok", ["ok"]),
+        ]
+
+        class FlakyClient:
+            model = "flaky"
+            def complete(self, prompt):
+                if "bye" in prompt:
+                    return 42
+                return prompt.replace("Say ", "")
+
+        class RaisingClient:
+            model = "raising"
+            def complete(self, prompt):
+                if "bye" in prompt:
+                    raise RuntimeError("endpoint hiccup")
+                return prompt.replace("Say ", "")
+
+        for client, failure in ((FlakyClient(), "ValueError"), (RaisingClient(), "RuntimeError")):
+            report = evaluate(cases, client)
+            self.assertEqual(report["average_score"], 0.6667)
+            self.assertEqual(report["accuracy"]["correct"], 2)
+            self.assertEqual(report["results"][1]["failure"], failure)
+            self.assertEqual(report["results"][1]["score"], 0.0)
+            self.assertEqual(report["results"][1]["missing"], ["bye"])
+            self.assertNotIn("failure", report["results"][0])
+            self.assertNotIn("failure", report["results"][2])
+        # An endpoint that fails every case produced
+        # nothing to measure: the run fails with the
+        # client error instead of reporting all-zero
+        # coverage as a model that answered nothing.
+        class BrokenClient:
+            model = "broken"
+            def complete(self, prompt):
+                raise RuntimeError("endpoint hiccup")
+
+        with self.assertRaisesRegex(RuntimeError, "endpoint hiccup"):
+            evaluate(cases, BrokenClient())
     def test_missing_dataset_has_actionable_error(self):
         with self.assertRaisesRegex(ValueError, "Cannot read dataset"):
             load_dataset("/path/that/does/not/exist.jsonl")
