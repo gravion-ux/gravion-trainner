@@ -1004,6 +1004,111 @@ class LookalikeIdentityTests(unittest.TestCase):
             path.write_text(rows, encoding="utf-8")
             self.assertEqual(len(load_dataset(path)), 1)
 
+    def test_dataset_fingerprint_and_dedupe_reject_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostors(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character reads as
+        # the separator or marker in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id or intent the same
+        # way an angle impostor does: the loader, the
+        # fingerprint and the dedupe all reject it,
+        # while a plain ASCII pipe or tilde stays a
+        # usable id and intent. The dental click and
+        # modifier-letter vertical lines fail with the
+        # pipe reason, not the Latin Extended-B or
+        # spacing-modifier one, the turned ampersand
+        # with the ampersand reason, not the
+        # letterlike-symbol one, and the combining
+        # tilde with the tilde reason, not the
+        # decomposed one.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, pattern in (
+            ("\uff5c", "pipe impersonator"),
+            ("\u2223", "pipe impersonator"),
+            ("\u2016", "pipe impersonator"),
+            ("\u2758", "pipe impersonator"),
+            ("\u23b8", "pipe impersonator"),
+            ("\u01c0", "pipe impersonator"),
+            ("\u02c8", "pipe impersonator"),
+            ("\u02cc", "pipe impersonator"),
+            ("\uff5e", "tilde impersonator"),
+            ("\u223c", "tilde impersonator"),
+            ("\u223d", "tilde impersonator"),
+            ("\ufe4b", "tilde impersonator"),
+            ("\u0303", "tilde impersonator"),
+            ("\uff3e", "caret impersonator"),
+            ("\u2038", "caret impersonator"),
+            ("\u2303", "caret impersonator"),
+            ("\uff03", "hash impersonator"),
+            ("\u266f", "hash impersonator"),
+            ("\u2317", "hash impersonator"),
+            ("\uff06", "ampersand impersonator"),
+            ("\u204a", "ampersand impersonator"),
+            ("\u214b", "ampersand impersonator"),
+            ("\uff1f", "question impersonator"),
+            ("\u00bf", "question impersonator"),
+            ("\u2047", "question impersonator"),
+            ("\u2048", "question impersonator"),
+            ("\u203d", "question impersonator"),
+            ("\uff01", "exclamation impersonator"),
+            ("\u00a1", "exclamation impersonator"),
+            ("\u203c", "exclamation impersonator"),
+            ("\u2049", "exclamation impersonator"),
+            ("\uff0b", "plus impersonator"),
+            ("\u229e", "plus impersonator"),
+            ("\u2795", "plus impersonator"),
+            ("\u271a", "plus impersonator"),
+            ("\u271b", "plus impersonator"),
+            ("\u00d7", "cross impersonator"),
+            ("\u2715", "cross impersonator"),
+            ("\u2716", "cross impersonator"),
+            ("\u2717", "cross impersonator"),
+            ("\u2718", "cross impersonator"),
+            ("\u2a2f", "cross impersonator"),
+            ("\u271c", "cross impersonator"),
+            ("\u2629", "cross impersonator"),
+            ("\u00f7", "division impersonator"),
+            ("\u27cc", "division impersonator"),
+            ("\uff40", "grave impersonator"),
+            ("\u2035", "grave impersonator"),
+        ):
+            bad_id = "case" + bad_char + "2"
+            bad_intent = "chat" + bad_char + "support"
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "' + bad_id + '", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_dataset(path)
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+                '"intent": "' + bad_intent + '"}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, pattern):
+                case_fingerprint(EvalCase("a", "p", ["x"], bad_intent))
+            with self.assertRaisesRegex(ValueError, pattern):
+                dedupe_cases([EvalCase(bad_id, "p", ["x"], "chat")])
+            with self.assertRaisesRegex(ValueError, pattern):
+                dedupe_cases([EvalCase("a", "p", ["x"], bad_intent)])
+        rows = (
+            '{"id": "case|1", "prompt": "p", "expected_contains": ["x"], '
+            '"intent": "chat~support"}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            self.assertEqual(len(load_dataset(path)), 1)
+
     def test_client_and_evaluate_reject_new_compatibility_and_lookalike_model_names(self):
         # A model name carrying a Roman numeral,
         # superscript, ordinal indicator, ligature,
@@ -1577,6 +1682,102 @@ class EvaluateClientModelTests(unittest.TestCase):
             base_url="http://localhost:9/v1", model="gpt-4*1", api_key="k"
         )
         self.assertEqual(client.model, "gpt-4*1")
+
+    def test_client_and_evaluate_reject_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostor_model_names(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character in the
+        # model name reads as the separator or marker
+        # in listings yet names a different model at
+        # the endpoint, so it files results under a
+        # model nobody can match to the endpoint, as
+        # an angle impostor does. The endpoint client
+        # rejects it instead of sending it, the
+        # evaluate guard rejects the same name from a
+        # duck-typed client before any case runs, and
+        # a plain ASCII pipe stays a usable
+        # model-name character. The dental click and
+        # modifier-letter vertical lines fail with the
+        # pipe reason, not the Latin Extended-B or
+        # spacing-modifier one, the turned ampersand
+        # with the ampersand reason, not the
+        # letterlike-symbol one, and the combining
+        # tilde with the tilde reason, not the
+        # decomposed one.
+        calls = []
+
+        class PipeImpostorModelClient:
+            def __init__(self, model):
+                self.model = model
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        for bad_model, family in (
+            ("gpt\uff5c4", "pipe impersonator"),
+            ("gpt\u22234", "pipe impersonator"),
+            ("gpt\u20164", "pipe impersonator"),
+            ("gpt\u27584", "pipe impersonator"),
+            ("gpt\u23b84", "pipe impersonator"),
+            ("gpt\u01c04", "pipe impersonator"),
+            ("gpt\u02c84", "pipe impersonator"),
+            ("gpt\u02cc4", "pipe impersonator"),
+            ("gpt\uff5e4", "tilde impersonator"),
+            ("gpt\u223c4", "tilde impersonator"),
+            ("gpt\u223d4", "tilde impersonator"),
+            ("gpt\ufe4b4", "tilde impersonator"),
+            ("gpt\u03034", "tilde impersonator"),
+            ("gpt\uff3e4", "caret impersonator"),
+            ("gpt\u20384", "caret impersonator"),
+            ("gpt\u23034", "caret impersonator"),
+            ("gpt\uff034", "hash impersonator"),
+            ("gpt\u266f4", "hash impersonator"),
+            ("gpt\u23174", "hash impersonator"),
+            ("gpt\uff064", "ampersand impersonator"),
+            ("gpt\u204a4", "ampersand impersonator"),
+            ("gpt\u214b4", "ampersand impersonator"),
+            ("gpt\uff1f4", "question impersonator"),
+            ("gpt\u00bf4", "question impersonator"),
+            ("gpt\u20474", "question impersonator"),
+            ("gpt\u20484", "question impersonator"),
+            ("gpt\u203d4", "question impersonator"),
+            ("gpt\uff014", "exclamation impersonator"),
+            ("gpt\u00a14", "exclamation impersonator"),
+            ("gpt\u203c4", "exclamation impersonator"),
+            ("gpt\u20494", "exclamation impersonator"),
+            ("gpt\uff0b4", "plus impersonator"),
+            ("gpt\u229e4", "plus impersonator"),
+            ("gpt\u27954", "plus impersonator"),
+            ("gpt\u271a4", "plus impersonator"),
+            ("gpt\u271b4", "plus impersonator"),
+            ("gpt\u00d74", "cross impersonator"),
+            ("gpt\u27154", "cross impersonator"),
+            ("gpt\u27164", "cross impersonator"),
+            ("gpt\u27174", "cross impersonator"),
+            ("gpt\u27184", "cross impersonator"),
+            ("gpt\u2a2f4", "cross impersonator"),
+            ("gpt\u271c4", "cross impersonator"),
+            ("gpt\u26294", "cross impersonator"),
+            ("gpt\u00f74", "division impersonator"),
+            ("gpt\u27cc4", "division impersonator"),
+            ("gpt\uff404", "grave impersonator"),
+            ("gpt\u20354", "grave impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                evaluate([case], PipeImpostorModelClient(bad_model))
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="k",
+                )
+        self.assertEqual(calls, [])
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1", model="gpt-4|1", api_key="k"
+        )
+        self.assertEqual(client.model, "gpt-4|1")
 
     def test_evaluate_rejects_whitespace_impostor_model_name_before_running(self):
         # A space separator that is not a plain space

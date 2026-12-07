@@ -2199,6 +2199,31 @@ class GravionTrainnerCliTests(unittest.TestCase):
             self.assertEqual(target.read_text(encoding="utf-8"), before)
             self.assertEqual([p.name for p in Path(tmp).iterdir()], ["report.json"])
 
+    def test_test_all_script_calls_python3_not_bare_python(self):
+        # The gate script runs the suite, the CLI help,
+        # the compile check and the syntax and secret
+        # scans: every interpreter call in it must name
+        # python3, because a bare `python` names no
+        # interpreter on systems without that alias and
+        # the gate then fails before running any check.
+        # The smoke commands are exempt: syntax-checks
+        # rewrites their bare `python` to the running
+        # interpreter itself.
+        import re
+
+        root = Path(__file__).parents[1]
+        script = (root / "scripts" / "test-all.sh").read_text(encoding="utf-8")
+        commands = "\n".join(
+            line
+            for line in script.splitlines()
+            if not line.strip().startswith("#")
+        )
+        bare = re.findall(r"(?<![\w])python(?!3\b)", commands)
+        self.assertEqual(bare, [])
+        self.assertIn("python3 -m unittest", script)
+        self.assertIn("python3 scripts/syntax-checks.py", script)
+        self.assertIn("python3 scripts/scan-secrets.py", script)
+
     def test_the_command_can_be_called_with_an_argument_list(self):
         from gravion_trainner.cli import main
         import inspect
