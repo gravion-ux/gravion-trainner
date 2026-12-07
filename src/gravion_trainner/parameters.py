@@ -771,18 +771,21 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
     # archive entry names already use, in the same
     # order: an invisible character, a
     # blank-rendering character, a Cyrillic or Greek
-    # lookalike letter, a dot-, slash-, dash-,
+    # lookalike letter, a fullwidth letter or digit,
+    # a compatibility-folding form, a lookalike
+    # letter, a dot-, slash-, dash-,
     # underscore-, quote-, asterisk-, parenthesis-,
     # bracket-, brace-, angle-, pipe-, tilde-,
     # caret-, hash-, ampersand-, question-,
     # exclamation-, plus-, cross-, division- or
-    # grave-shaped character in a field name reads
+    # grave-shaped character, or a non-plain-space
+    # whitespace character in a field name reads
     # as nothing, as the plain letter, or as the
     # ASCII separator or marker in listings yet
     # names a different field, so it impersonates
     # the clean field name the same way one does
     # in an entry name. The decomposed check runs
-    # last, after the tilde check: a combining
+    # last, after the whitespace check: a combining
     # tilde on a composable letter is a tilde
     # impostor, while a genuine decomposed spelling
     # such as e with U+0301 is named as decomposed,
@@ -810,6 +813,38 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
         raise ValueError(
             "Weights archive entry field name must not contain "
             f"Greek lookalike impersonator characters: {name}"
+        )
+    if _contains_fullwidth(field_value):
+        # A fullwidth letter or digit reads as the
+        # ASCII letter or digit in listings yet
+        # compares as a different field, so it
+        # impersonates the clean field name the
+        # same way a Greek lookalike does.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"fullwidth impersonator characters: {name}"
+        )
+    family = _compatibility_impostor_family(field_value)
+    if family is not None:
+        # A compatibility-folding form reads as the
+        # plain spelling in listings yet compares as
+        # a different field, so it impersonates the
+        # clean field name the same way a fullwidth
+        # letter does.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"{family} impersonator characters: {name}"
+        )
+    family = _lookalike_letter_family(field_value)
+    if family is not None:
+        # A lookalike letter reads as the plain Latin
+        # letter it resembles in listings yet compares
+        # as a different field, so it impersonates the
+        # clean field name the same way a
+        # compatibility-folding form does.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"{family} impersonator characters: {name}"
         )
     if _contains_dot_impostor(field_value):
         raise ValueError(
@@ -915,6 +950,18 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
         raise ValueError(
             "Weights archive entry field name must not contain "
             f"grave impersonator characters: {name}"
+        )
+    if any(char.isspace() and char != " " for char in field_value):
+        # A non-plain-space whitespace character
+        # renders as a plain space in listings yet
+        # compares as a different field, so it
+        # impersonates the clean field name the
+        # same way a grave impostor does. Plain
+        # spaces stay valid: field names may
+        # carry them.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"whitespace impersonator characters: {name}"
         )
     if _contains_decomposed(field_value):
         raise ValueError(
