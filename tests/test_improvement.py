@@ -241,6 +241,38 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fullwidth"):
                 count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_dot_slash_whitespace_and_decomposed_entry_names(self):
+        # A dot-shaped or slash-shaped character reads
+        # as the separator in listings yet compares as
+        # a different entry name, a non-plain-space
+        # whitespace character renders as a plain
+        # space, and a decomposed spelling renders as
+        # the composed spelling, so each impersonates
+        # the clean entry and one stored array could
+        # be counted twice behind a clean-looking
+        # listing, as a fullwidth letter does. A plain
+        # dot, a plain slash and a plain space in an
+        # entry name stay valid.
+        for bad_name, pattern in (
+            ("chat\u2024support.npy", "dot impersonator"),
+            ("chat\uff0fsupport.npy", "slash impersonator"),
+            ("chat\u00a0support.npy", "whitespace impersonator"),
+            ("cafe\u0301.npy", "decomposed"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("chat.support.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("dir/chat support.npy", _npy_bytes("<f8", (2,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 4)
+
     def test_count_parameters_in_npz_rejects_compatibility_folding_entry_name(self):
         # A halfwidth Katakana form, small form
         # variant, CJK radical, Kangxi radical,
@@ -3666,12 +3698,17 @@ class ParameterNamingTests(unittest.TestCase):
             result = count_parameters_in_paths([weights])
             self.assertEqual(result["current_parameters"], 5)
 
-    def test_npz_normalization_variant_duplicate_entries_count_once(self):
+    def test_npz_decomposed_entry_name_rejected_not_folded(self):
         # Entry names differing only by canonical
         # composition (a composed accent beside its
-        # decomposed form) name the same stored array,
-        # as case variants do, so the duplicate must
-        # not inflate the total.
+        # decomposed form) used to name the same stored
+        # array and dedupe; a decomposed spelling now
+        # impersonates the composed spelling the way a
+        # lookalike letter does, so the archive fails
+        # loudly instead of folding it into its twin
+        # and counting one array once, as catalog ids
+        # reject decomposed ids. Case variants still
+        # dedupe and count once.
         import unicodedata
 
         composed = unicodedata.normalize("NFC", "café.npy")
@@ -3683,8 +3720,8 @@ class ParameterNamingTests(unittest.TestCase):
                 archive.writestr(composed, _npy_bytes("<f8", (2,)))
                 archive.writestr(decomposed, _npy_bytes("<f8", (2,)))
                 archive.writestr("b.npy", _npy_bytes("<f4", (3,)))
-            result = count_parameters_in_paths([weights])
-            self.assertEqual(result["current_parameters"], 5)
+            with self.assertRaisesRegex(ValueError, "decomposed"):
+                count_parameters_in_paths([weights])
 
 
 class RejectedOutputRespacingTests(unittest.TestCase):

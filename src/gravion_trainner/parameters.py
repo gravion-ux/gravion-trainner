@@ -754,12 +754,13 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                 # Names differing only by letter case name the
                 # same stored array on case-insensitive
                 # extraction, so they dedupe the same way.
-                # Canonically equivalent spellings (a composed
-                # accent beside its decomposed form) name the
-                # same stored array on normalization-insensitive
-                # extraction too, so they fold the way names
-                # fold across the trainer instead of counting
-                # one array's parameters twice.
+                # Canonically equivalent spellings no longer
+                # fold into one another here: a decomposed
+                # spelling impersonates its composed form
+                # the way a lookalike letter does, so it is
+                # rejected above instead of counting one
+                # array's parameters under a name nobody
+                # can match, as catalog ids reject it.
                 # Invisible characters are
                 # invisible in every listing, so an
                 # entry name carrying one can
@@ -832,6 +833,47 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     # way a compatibility-folding form does.
                     raise ValueError(
                         f"Weights archive entry name must not contain {family} impersonator characters: {name}"
+                    )
+                # A dot-shaped character reads as the dot
+                # separator in listings yet compares as a
+                # different entry name, so it impersonates
+                # the clean entry and counts one array
+                # twice, as a lookalike letter does above.
+                # The plain dot in ".npy" stays valid:
+                # only its lookalike forms are rejected.
+                if _contains_dot_impostor(name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain dot impersonator characters: {name}"
+                    )
+                # A slash-shaped character reads as the
+                # slash separator in listings yet compares
+                # as a different entry name, so it
+                # impersonates the clean entry the same
+                # way. The plain slash separating archive
+                # directories stays valid: only its
+                # lookalike forms are rejected.
+                if _contains_slash_impostor(name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain slash impersonator characters: {name}"
+                    )
+                # A non-plain-space whitespace character
+                # renders as a plain space in listings yet
+                # compares as a different entry name, so it
+                # impersonates the clean entry the same way
+                # a slash impostor does. Plain spaces stay
+                # valid: entry names may carry them.
+                if any(char.isspace() and char != " " for char in name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain whitespace impersonator characters: {name}"
+                    )
+                # A decomposed spelling renders as the
+                # composed spelling in listings yet compares
+                # as a different entry name, so it
+                # impersonates the clean entry the same way
+                # a whitespace impostor does.
+                if _contains_decomposed(name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain decomposed impersonator characters: {name}"
                     )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:

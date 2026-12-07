@@ -280,6 +280,36 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 raise ValueError(
                     f"{label} must not contain {family} impersonator characters"
                 )
+            if _contains_dot_impostor(value):
+                # A dot-shaped character reads as the dot
+                # separator in listings yet compares as a
+                # different intent, so it splits one intent
+                # into two groups the same way a lookalike
+                # letter does.
+                raise ValueError(f"{label} must not contain dot impersonator characters")
+            if _contains_slash_impostor(value):
+                # A slash-shaped character reads as the
+                # slash separator in listings yet compares
+                # as a different intent, so it splits one
+                # intent into two groups the same way a
+                # dot impostor does.
+                raise ValueError(f"{label} must not contain slash impersonator characters")
+            if any(char.isspace() and char != " " for char in value):
+                # A non-plain-space whitespace character
+                # renders as a plain space in listings yet
+                # compares as a different intent, so it
+                # splits one intent into two groups the
+                # same way a slash impostor does. Plain
+                # spaces stay valid: multi-word intents
+                # use them.
+                raise ValueError(f"{label} must not contain whitespace impersonator characters")
+            if _contains_decomposed(value):
+                # A decomposed spelling renders as the
+                # composed spelling in listings yet
+                # compares as a different intent, so it
+                # splits one intent into two groups the
+                # same way a whitespace impostor does.
+                raise ValueError(f"{label} must not contain decomposed impersonator characters")
             stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
             if chosen is None:
                 chosen = value.strip()
@@ -435,6 +465,44 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     f"baseline intent names must not contain {family} impersonator characters"
                 )
+            if _contains_dot_impostor(name):
+                # A dot-shaped character reads as the dot
+                # separator in listings yet never matches
+                # the candidate's clean name, so its
+                # regression hides behind a group the
+                # same way a lookalike letter does.
+                raise ValueError(
+                    "baseline intent names must not contain dot impersonator characters"
+                )
+            if _contains_slash_impostor(name):
+                # A slash-shaped character reads as the
+                # slash separator in listings yet never
+                # matches the candidate's clean name, so
+                # its regression hides behind a group the
+                # same way a dot impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain slash impersonator characters"
+                )
+            if any(char.isspace() and char != " " for char in name):
+                # A non-plain-space whitespace character
+                # renders as a plain space in listings yet
+                # never matches the candidate's clean name,
+                # so its regression hides behind a group
+                # the same way a slash impostor does.
+                # Plain spaces stay valid: multi-word
+                # intents use them.
+                raise ValueError(
+                    "baseline intent names must not contain whitespace impersonator characters"
+                )
+            if _contains_decomposed(name):
+                # A decomposed spelling renders as the
+                # composed spelling in listings yet never
+                # matches the candidate's clean name, so
+                # its regression hides behind a group the
+                # same way a whitespace impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain decomposed impersonator characters"
+                )
             if _fold_intent_name(name) in seen_folded:
                 raise ValueError(f"baseline intent {name} is duplicated")
             seen_folded.add(_fold_intent_name(name))
@@ -534,6 +602,44 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             # way a compatibility-folding form does.
             raise ValueError(
                 f"baseline intent names must not contain {family} impersonator characters"
+            )
+        if _contains_dot_impostor(name):
+            # A dot-shaped character reads as the dot
+            # separator in listings yet never matches
+            # the candidate's clean name, so its
+            # regression hides behind a group the
+            # same way a lookalike letter does.
+            raise ValueError(
+                "baseline intent names must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(name):
+            # A slash-shaped character reads as the
+            # slash separator in listings yet never
+            # matches the candidate's clean name, so
+            # its regression hides behind a group the
+            # same way a dot impostor does.
+            raise ValueError(
+                "baseline intent names must not contain slash impersonator characters"
+            )
+        if any(char.isspace() and char != " " for char in name):
+            # A non-plain-space whitespace character
+            # renders as a plain space in listings yet
+            # never matches the candidate's clean name,
+            # so its regression hides behind a group
+            # the same way a slash impostor does.
+            # Plain spaces stay valid: multi-word
+            # intents use them.
+            raise ValueError(
+                "baseline intent names must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(name):
+            # A decomposed spelling renders as the
+            # composed spelling in listings yet never
+            # matches the candidate's clean name, so
+            # its regression hides behind a group the
+            # same way a whitespace impostor does.
+            raise ValueError(
+                "baseline intent names must not contain decomposed impersonator characters"
             )
         if _fold_intent_name(name) in seen_folded:
             raise ValueError(f"baseline intent {name} is duplicated")

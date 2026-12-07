@@ -2036,6 +2036,48 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_dot_slash_whitespace_and_decomposed_intent_names_rejected(self):
+        # An intent name is matched across records and
+        # reports, so a dot or slash impostor, a
+        # non-plain-space whitespace character or a
+        # decomposed spelling splits one intent into
+        # two groups nobody can tell apart: record
+        # labels and baseline names all reject it,
+        # while a clean label with an ASCII dot, an
+        # ASCII slash or a plain space still scores.
+        for bad_intent, pattern in (
+            ("chat\u2024support", "dot impersonator"),
+            ("chat\uff0fsupport", "slash impersonator"),
+            ("chat\u00a0support", "whitespace impersonator"),
+            ("cafe\u0301", "decomposed"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": bad_intent}]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad_intent: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={"per_intent": {bad_intent: {"support": 1, "correct": 1}}},
+                )
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat.support", "predicted_intent": "chat.support"},
+                {"expected_intent": "chat/support", "predicted_intent": "chat/support"},
+                {"expected_intent": "chat support", "predicted_intent": "chat support"},
+            ]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compact_report_rejects_invisible_intent_and_route_names(self):
         # The compact summary is what progress logs
         # quote, so its intent and route identities
