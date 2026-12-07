@@ -1191,14 +1191,14 @@ class ParameterTests(unittest.TestCase):
                         "models": [
                             {"id": "a", "parameter_count": 100},
                             {"id": "Web  Search"},
-                            {"id": "cafe\u0301"},
+                            {"id": "  Support "},
                         ]
                     }
                 ),
                 encoding="utf-8",
             )
             result = count_catalog_parameters(catalog)
-        self.assertEqual(result["models_missing_count"], ["web search", "caf\u00e9"])
+        self.assertEqual(result["models_missing_count"], ["web search", "support"])
 
     def test_count_catalog_parameters_rejects_new_compatibility_and_lookalike_ids(self):
         # A catalog model id carrying a Roman numeral,
@@ -1228,6 +1228,33 @@ class ParameterTests(unittest.TestCase):
                 catalog.write_text(
                     json.dumps(
                         {"models": [{"id": "m" + bad_char, "parameter_count": 3}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
+    def test_count_catalog_parameters_rejects_dot_slash_whitespace_and_decomposed_ids(self):
+        # A dot-shaped or slash-shaped character reads as
+        # the separator in listings yet compares as a
+        # different id, a non-plain-space whitespace
+        # character renders as a plain space, and a
+        # decomposed spelling renders as the composed
+        # spelling, so each impersonates the clean id
+        # and double-counts its parameters, as a
+        # lookalike letter does. Plain spaces stay
+        # valid: multi-word ids use them.
+        for bad_id, family in (
+            ("gravion\u2024chat", "dot"),
+            ("gravion\uff0fchat", "slash"),
+            ("gravion\u00a0chat", "whitespace"),
+            ("cafe\u0301", "decomposed"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": bad_id, "parameter_count": 3}]}
                     ),
                     encoding="utf-8",
                 )
@@ -1502,10 +1529,11 @@ class ParameterTests(unittest.TestCase):
 
     def test_count_catalog_parameters_rejects_respaced_and_canonical_duplicate(self):
         # Ids fold the way intent names and case ids
-        # fold: a whitespace run or a canonically
-        # equivalent spelling must not disguise a
+        # fold: a whitespace run must not disguise a
         # duplicated id and double-count its
-        # parameters.
+        # parameters, and a canonically equivalent
+        # spelling is rejected at load before it can
+        # disguise one.
         with tempfile.TemporaryDirectory() as tmp:
             catalog = Path(tmp) / "models.json"
             catalog.write_text(
@@ -1532,7 +1560,7 @@ class ParameterTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            with self.assertRaisesRegex(ValueError, "twice"):
+            with self.assertRaisesRegex(ValueError, "decomposed"):
                 count_catalog_parameters(catalog)
 
     def test_count_catalog_parameters_rejects_invisible_id(self):

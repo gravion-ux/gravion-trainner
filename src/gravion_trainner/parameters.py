@@ -82,6 +82,42 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _contains_dot_impostor(value: str) -> bool:
+    # An ideographic, fullwidth or halfwidth full
+    # stop, a one dot leader or a small form full
+    # stop reads as the dot separator in listings
+    # yet compares as a different identity, so it
+    # impersonates the dotted spelling the same
+    # way a fullwidth letter does.
+    return any(char in "\u2024\u3002\ufe52\uff0e\uff61" for char in value)
+
+
+def _contains_slash_impostor(value: str) -> bool:
+    # A fullwidth solidus, fraction or division
+    # slash, box-drawing diagonal or slash operator
+    # reads as the slash separator in listings yet
+    # compares as a different identity, so it
+    # impersonates the slashed spelling the same
+    # way a dot impostor does.
+    return any(
+        char in "\uff0f\u2044\u2215\u2571\u2572\u29f5\u29f6\u29f7\u29f8"
+        for char in value
+    )
+
+
+def _contains_decomposed(value: str) -> bool:
+    # A decomposed spelling (a base letter beside
+    # its combining mark) renders as the composed
+    # spelling in listings yet compares as a
+    # different identity, so it impersonates the
+    # composed spelling the same way a lookalike
+    # letter does. Every other trainer identity
+    # folds to NFC before comparing; a spelling
+    # with no composed form is already NFC, so
+    # only spellings that have one are rejected.
+    return unicodedata.normalize("NFC", value) != value
+
+
 def _compatibility_impostor_family(value: str) -> str | None:
     # A halfwidth Katakana form, small form variant,
     # CJK radical, Kangxi radical, enclosed letter or
@@ -1073,6 +1109,45 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                     # way a compatibility-folding form does.
                     raise ValueError(
                         f"Catalog model id must not contain {family} impersonator characters"
+                    )
+                if _contains_dot_impostor(entry_id):
+                    # A dot-shaped character reads as the dot
+                    # separator in listings yet compares as a
+                    # different id, so it impersonates the
+                    # clean id and double-counts its
+                    # parameters the same way a lookalike
+                    # letter does.
+                    raise ValueError(
+                        "Catalog model id must not contain dot impersonator characters"
+                    )
+                if _contains_slash_impostor(entry_id):
+                    # A slash-shaped character reads as the
+                    # slash separator in listings yet compares
+                    # as a different id, so it impersonates the
+                    # clean id and double-counts its parameters
+                    # the same way a dot impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain slash impersonator characters"
+                    )
+                if any(char.isspace() and char != " " for char in entry_id):
+                    # A non-plain-space whitespace character
+                    # renders as a plain space in listings yet
+                    # compares as a different id, so it
+                    # impersonates the clean id and
+                    # double-counts its parameters the same way
+                    # a slash impostor does. Plain spaces stay
+                    # valid: multi-word ids use them.
+                    raise ValueError(
+                        "Catalog model id must not contain whitespace impersonator characters"
+                    )
+                if _contains_decomposed(entry_id):
+                    # A decomposed spelling renders as the
+                    # composed spelling in listings yet compares
+                    # as a different id, so it impersonates the
+                    # clean id and double-counts its parameters
+                    # the same way a whitespace impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain decomposed impersonator characters"
                     )
                 normalized_entry_id = " ".join(
                     unicodedata.normalize("NFC", entry_id).split()

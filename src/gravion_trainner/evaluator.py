@@ -341,6 +341,43 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain {family} impersonator characters"
             )
+        if _contains_dot_impostor(case_id):
+            # A dot-shaped character reads as the dot
+            # separator in listings yet compares as a
+            # different case, so it impersonates the
+            # clean id the same way a lookalike letter
+            # does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(case_id):
+            # A slash-shaped character reads as the
+            # slash separator in listings yet compares
+            # as a different case, so it impersonates
+            # the clean id the same way a dot impostor
+            # does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain slash impersonator characters"
+            )
+        if any(char.isspace() and char != " " for char in case_id):
+            # A non-plain-space whitespace character
+            # renders as a plain space in listings yet
+            # compares as a different case, so it
+            # impersonates the clean id the same way a
+            # slash impostor does. Plain spaces stay
+            # valid: multi-word ids use them.
+            raise ValueError(
+                f"Line {line_number}: id must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(case_id):
+            # A decomposed spelling renders as the
+            # composed spelling in listings yet compares
+            # as a different case, so it impersonates
+            # the clean id the same way a whitespace
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain decomposed impersonator characters"
+            )
         # Ids compare case-folded, as catalog model ids
         # do: "Case-1" beside "case-1" is one case listed
         # twice, not two cases. Internal whitespace runs
@@ -439,6 +476,44 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain {family} impersonator characters"
                     )
+                if _contains_dot_impostor(value):
+                    # A dot-shaped character reads as the dot
+                    # separator in listings yet compares as a
+                    # different intent, so it splits one intent
+                    # into two groups the same way a lookalike
+                    # letter does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain dot impersonator characters"
+                    )
+                if _contains_slash_impostor(value):
+                    # A slash-shaped character reads as the
+                    # slash separator in listings yet compares
+                    # as a different intent, so it splits one
+                    # intent into two groups the same way a
+                    # dot impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain slash impersonator characters"
+                    )
+                if any(char.isspace() and char != " " for char in value):
+                    # A non-plain-space whitespace character
+                    # renders as a plain space in listings yet
+                    # compares as a different intent, so it
+                    # splits one intent into two groups the
+                    # same way a slash impostor does. Plain
+                    # spaces stay valid: multi-word intents
+                    # use them.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain whitespace impersonator characters"
+                    )
+                if _contains_decomposed(value):
+                    # A decomposed spelling renders as the
+                    # composed spelling in listings yet compares
+                    # as a different intent, so it splits one
+                    # intent into two groups the same way a
+                    # whitespace impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain decomposed impersonator characters"
+                    )
                 stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
                     # Store the folded form, not the raw
@@ -532,6 +607,29 @@ def case_fingerprint(case: EvalCase) -> str:
         raise ValueError(
             f"case intent must not contain {family} impersonator characters"
         )
+    if _contains_dot_impostor(case.intent):
+        # The loader rejects a dot-shaped character
+        # in an intent because it splits one intent
+        # into two indistinguishable groups: a direct
+        # caller gets the same verdict.
+        raise ValueError("case intent must not contain dot impersonator characters")
+    if _contains_slash_impostor(case.intent):
+        # The loader rejects a slash-shaped character
+        # in an intent for the same reason: a direct
+        # caller gets the same verdict.
+        raise ValueError("case intent must not contain slash impersonator characters")
+    if any(char.isspace() and char != " " for char in case.intent):
+        # The loader rejects a non-plain-space
+        # whitespace character in an intent for the
+        # same reason: a direct caller gets the same
+        # verdict. Plain spaces stay valid: multi-word
+        # intents use them.
+        raise ValueError("case intent must not contain whitespace impersonator characters")
+    if _contains_decomposed(case.intent):
+        # The loader rejects a decomposed spelling in
+        # an intent for the same reason: a direct
+        # caller gets the same verdict.
+        raise ValueError("case intent must not contain decomposed impersonator characters")
     if (
         not isinstance(case.expected_contains, list)
         or not case.expected_contains
@@ -711,6 +809,37 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 f"case id must not contain {family} impersonator characters"
             )
+        if _contains_dot_impostor(case.case_id):
+            # The loader rejects a dot-shaped character
+            # in an id because it can impersonate a
+            # clean id in every listing: a direct caller
+            # bypassing the loader gets the same verdict.
+            raise ValueError(
+                "case id must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(case.case_id):
+            # The loader rejects a slash-shaped character
+            # in an id for the same reason: a direct caller
+            # bypassing the loader gets the same verdict.
+            raise ValueError(
+                "case id must not contain slash impersonator characters"
+            )
+        if any(char.isspace() and char != " " for char in case.case_id):
+            # The loader rejects a non-plain-space
+            # whitespace character in an id for the same
+            # reason: a direct caller bypassing the loader
+            # gets the same verdict. Plain spaces stay
+            # valid: multi-word ids use them.
+            raise ValueError(
+                "case id must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(case.case_id):
+            # The loader rejects a decomposed spelling in
+            # an id for the same reason: a direct caller
+            # bypassing the loader gets the same verdict.
+            raise ValueError(
+                "case id must not contain decomposed impersonator characters"
+            )
         if not isinstance(case.prompt, str) or not case.prompt.strip():
             raise ValueError(f"Case {case.case_id} prompt must be a non-empty string")
         if (
@@ -769,6 +898,39 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # way a compatibility-folding form does.
             raise ValueError(
                 f"Case {case.case_id} intent must not contain {family} impersonator characters"
+            )
+        if _contains_dot_impostor(case.intent):
+            # The loader rejects a dot-shaped character
+            # in an intent for the same reason: a direct
+            # caller bypassing the loader gets the same
+            # verdict.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(case.intent):
+            # The loader rejects a slash-shaped character
+            # in an intent for the same reason: a direct
+            # caller bypassing the loader gets the same
+            # verdict.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain slash impersonator characters"
+            )
+        if any(char.isspace() and char != " " for char in case.intent):
+            # The loader rejects a non-plain-space
+            # whitespace character in an intent for the
+            # same reason: a direct caller bypassing the
+            # loader gets the same verdict. Plain spaces
+            # stay valid: multi-word intents use them.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(case.intent):
+            # The loader rejects a decomposed spelling
+            # in an intent for the same reason: a direct
+            # caller bypassing the loader gets the same
+            # verdict.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain decomposed impersonator characters"
             )
         fingerprint = case_fingerprint(case)
         # Case ids name one case, as the loader enforces:

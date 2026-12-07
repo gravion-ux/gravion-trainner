@@ -643,6 +643,56 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
 
+    def test_dataset_fingerprint_and_dedupe_reject_dot_slash_whitespace_and_decomposed(self):
+        # A dot-shaped or slash-shaped character reads as
+        # the separator in listings yet compares as a
+        # different case, a non-plain-space whitespace
+        # character renders as a plain space, and a
+        # decomposed spelling renders as the composed
+        # spelling, so each impersonates the clean id or
+        # intent the same way a lookalike letter does.
+        # The loader, the fingerprint and the dedupe all
+        # reject them, so a direct caller bypassing the
+        # loader gets the same verdicts.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_id, bad_intent, family in (
+            ("case\u20242", "chat\u2024support", "dot"),
+            ("case\uff0f2", "chat\uff0fsupport", "slash"),
+            ("case\u00a02", "chat\u00a0support", "whitespace"),
+            # A combining acute beside a plain "e" is
+            # decomposed only where the base letter has
+            # a composed form, so the decomposed
+            # spelling is a full "cafe" with the accent
+            # beside its "e", not an accent beside a
+            # "t" that has no composed form.
+            ("cafe\u0301-2", "cafe\u0301", "decomposed"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "' + bad_id + '", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+                '"intent": "' + bad_intent + '"}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], bad_intent))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase(bad_id, "p", ["x"], "chat")])
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("a", "p", ["x"], bad_intent)])
+
     def test_client_and_evaluate_reject_new_compatibility_and_lookalike_model_names(self):
         # A model name carrying a Roman numeral,
         # superscript, ordinal indicator, ligature,
