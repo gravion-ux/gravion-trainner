@@ -1928,6 +1928,42 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_halfwidth_katakana_and_small_form_variant_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A halfwidth Katakana form and a
+        # small form variant read as the
+        # Katakana syllable or punctuation
+        # they stand for, yet both compare
+        # as a different identity; plain
+        # letters and digits and the
+        # free-text description keep both
+        # spellings.
+        for bad_name in (
+            "gravion\uff76ai",
+            "\uff76ravion-ai",
+            "gravion-\uff9d",
+            "gravion\ufe50ai",
+            "\ufe50ravion-ai",
+            "gravion-\ufe52",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\uff76ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\ufe50ai", "Platform.", ("chat",))
+        for bad_capability in ("web\uff76search", "web\ufe50search"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \uff76 chat \ufe50 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

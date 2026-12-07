@@ -1698,6 +1698,46 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain Kangxi radical impersonator characters"
                     )
+                # A halfwidth Katakana form reads
+                # as the Katakana syllable it
+                # stands for in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the Katakana spelling instead
+                # of naming one project. The
+                # fullwidth check above stops
+                # at the fullwidth Latin
+                # spellings, and these forms
+                # fold only to Katakana, so
+                # the compatibility check below
+                # never sees them.
+                if any(
+                    "\uff66" <= char <= "\uff9d"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain halfwidth Katakana impersonator characters"
+                    )
+                # A small form variant reads as
+                # the punctuation or letter it
+                # stands for in listings yet
+                # compares as a different
+                # identity, so it impersonates
+                # the plain spelling instead of
+                # naming one project. The
+                # Arabic presentation form
+                # check above starts at the
+                # FE70 block, and these forms
+                # fold only to punctuation, so
+                # the compatibility check below
+                # never sees them.
+                if any(
+                    "\ufe50" <= char <= "\ufe6b"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain small form variant impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -3130,6 +3170,32 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain Kangxi radical impersonator characters"
+            )
+        # A halfwidth Katakana form
+        # impersonates the Katakana spelling
+        # in capability listings while
+        # comparing as a different capability,
+        # as with the identity fields above.
+        if any(
+            "\uff66" <= char <= "\uff9d"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain halfwidth Katakana impersonator characters"
+            )
+        # A small form variant impersonates
+        # the plain punctuation spelling in
+        # capability listings while comparing
+        # as a different capability, as with
+        # the identity fields above.
+        if any(
+            "\ufe50" <= char <= "\ufe6b"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain small form variant impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
