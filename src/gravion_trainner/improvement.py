@@ -166,17 +166,20 @@ def _contains_underscore_impostor(value: str) -> bool:
 
 def _contains_quote_impostor(value: str) -> bool:
     # A typographic quote, low quote,
-    # modifier-letter apostrophe, prime or
-    # fullwidth quote reads as the quote
-    # character in listings yet compares as a
+    # modifier-letter apostrophe, prime,
+    # guillemet, reversed quote, heavy
+    # quote, Hebrew geresh or fullwidth
+    # quote reads as the quote character
+    # in listings yet compares as a
     # different identity, so it impersonates
     # the quoted spelling the same way an
     # underscore impostor does. Only the
-    # typographic, low, modifier-letter and
-    # fullwidth forms are listed; the ASCII
-    # quotes stay valid.
+    # typographic, low, modifier-letter,
+    # guillemet, reversed, heavy, geresh
+    # and fullwidth forms are listed; the
+    # ASCII quotes stay valid.
     return any(
-        char in "\u02b9\u02ba\u02bb\u02bc\u2018\u2019\u201a\u201c\u201d\u201e\u2032\u2033\uff02\uff07"
+        char in "\u00ab\u00bb\u02b9\u02ba\u02bb\u02bc\u05f3\u05f4\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\u2032\u2033\u275b\u275c\u275d\u275e\u275f\u2760\u2e42\u301d\u301e\u301f\uff02\uff07"
         for char in value
     )
 

@@ -443,12 +443,26 @@ class ProjectSpec:
                 # compares as a different identity,
                 # so it impersonates the quoted
                 # spelling instead of naming one
-                # project. These spellings never fold
+                # project. The low quotes, the
+                # modifier-letter turned comma and
+                # apostrophe and the fullwidth quotes
+                # are listed here too, so they are
+                # named as quotes instead of passing
+                # through or failing under the spacing
+                # modifier or compatibility checks
+                # below; the guillemets, reversed and
+                # heavy quotes, Hebrew geresh and
+                # reversed primes are listed as well.
+                # Most of these spellings never fold
                 # to an ASCII quote, so the quote and
                 # compatibility checks above never
-                # see them.
+                # see them; the fullwidth quotes do
+                # fold, so they are named here, ahead
+                # of the compatibility check below,
+                # to give them the quote verdict
+                # instead of the separator one.
                 if any(
-                    char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+                    char in "\u00ab\u00bb\u02b9\u02ba\u02bb\u02bc\u05f3\u05f4\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\u2032\u2033\u275b\u275c\u275d\u275e\u275f\u2760\u2e42\u301d\u301e\u301f\uff02\uff07"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -2235,9 +2249,13 @@ class ProjectSpec:
         # quote character in capability listings
         # while comparing as a different
         # capability, as with the identity fields
-        # above.
+        # above, including the low quotes, the
+        # modifier-letter turned comma and
+        # apostrophe, the fullwidth quotes and
+        # the guillemet, reversed, heavy and
+        # geresh quote forms.
         if any(
-            char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+            char in "\u00ab\u00bb\u02b9\u02ba\u02bb\u02bc\u05f3\u05f4\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\u2032\u2033\u275b\u275c\u275d\u275e\u275f\u2760\u2e42\u301d\u301e\u301f\uff02\uff07"
             for capability in capabilities
             for char in capability
         ):

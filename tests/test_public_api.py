@@ -617,6 +617,28 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             "gravion\u201cai",
             "gravion\u02b9ai",
             "gravion\u2032ai",
+            "gravion\u201aai",
+            "gravion\u201eai",
+            "gravion\u02bbai",
+            "gravion\u02bcai",
+            "gravion\uff02ai",
+            "gravion\uff07ai",
+            "gravion\u00abai",
+            "gravion\u00bbai",
+            "gravion\u05f3ai",
+            "gravion\u05f4ai",
+            "gravion\u201bai",
+            "gravion\u201fai",
+            "gravion\u275bai",
+            "gravion\u275cai",
+            "gravion\u275dai",
+            "gravion\u275eai",
+            "gravion\u275fai",
+            "gravion\u2760ai",
+            "gravion\u2e42ai",
+            "gravion\u301dai",
+            "gravion\u301eai",
+            "gravion\u301fai",
             "gravion\u2217ai",
             "gravion\u204eai",
             "gravion\u2731ai",
@@ -626,7 +648,19 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
                 ProjectSpec(bad_name, "core", "Platform.", ("chat",))
         with self.assertRaises(ValueError):
             ProjectSpec("gravion", "core\u201dai", "Platform.", ("chat",))
-        for bad_capability in ("web\u2019search", "web\u2217search", "web\uff0asearch"):
+        for bad_capability in (
+            "web\u2019search",
+            "web\u2217search",
+            "web\uff0asearch",
+            "web\u201asearch",
+            "web\u02bbsearch",
+            "web\uff02search",
+            "web\u00absearch",
+            "web\u201bsearch",
+            "web\u275dsearch",
+            "web\u301dsearch",
+            "web\u05f3search",
+        ):
             with self.assertRaises(ValueError, msg=bad_capability):
                 ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
         valid = ProjectSpec(
