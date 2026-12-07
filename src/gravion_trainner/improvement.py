@@ -23,7 +23,15 @@ _FIELD_ALIASES = {
     "rejected": ("rejected", "rejected_output", "rejected_response"),
     "corrected": ("corrected", "corrected_output", "corrected_response"),
 }
-_ROUTE_FIELDS = ("route", "module", "expected_intent", "expected_route", "model_id")
+# Only fields that name the route are route
+# aliases: a project log also carries a model
+# id naming the model and an expected route
+# naming the routing decision, and neither
+# names the route, so treating them as
+# aliases rejects every record whose model
+# or routing decision differs from its
+# module instead of loading the log.
+_ROUTE_FIELDS = ("route", "module", "expected_intent")
 
 
 def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:

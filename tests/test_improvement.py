@@ -2379,6 +2379,35 @@ class ImprovementTests(unittest.TestCase):
         self.assertEqual(pairs[0]["rejected"], "echo fallback")
         self.assertEqual(pairs[1]["corrected"], "badhai ho")
 
+    def test_load_mistakes_accepts_model_id_and_expected_route_beside_module(self):
+        # A project log record names its model and
+        # its expected routing decision beside the
+        # module that routes it: the model id and
+        # the routing decision are not the route,
+        # so the record loads with the module as
+        # its route instead of failing on fields
+        # that disagree, while two genuine route
+        # spellings that disagree still fail.
+        record = {
+            "prompt": "Build a landing page for a bakery",
+            "rejected_output": "echo fallback",
+            "corrected_output": "Landing page plan: hero and contact action",
+            "module": "website-builder",
+            "model_id": "gravion-builder",
+            "expected_route": "fallback",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            mistakes = load_mistakes(path)
+        self.assertEqual(mistakes[0]["route"], "website-builder")
+        bad = dict(record, expected_intent="chat")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "disagree"):
+                load_mistakes(path)
+
     def test_load_mistakes_alias_falls_through_blank_fields(self):
         record = {
             "prompt": "Explain TLS",
