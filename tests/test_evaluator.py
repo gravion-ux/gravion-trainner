@@ -867,9 +867,10 @@ class LookalikeIdentityTests(unittest.TestCase):
             path.write_text(rows, encoding="utf-8")
             self.assertEqual(len(load_dataset(path)), 1)
 
-    def test_dataset_fingerprint_and_dedupe_reject_underscore_and_quote_impostors(self):
-        # A non-ASCII underscore or typographic quote
-        # reads as the separator or quote character in
+    def test_dataset_fingerprint_and_dedupe_reject_underscore_quote_and_asterisk_impostors(self):
+        # A non-ASCII underscore, typographic quote
+        # or asterisk-shaped symbol reads as the
+        # separator, quote or wildcard character in
         # listings yet compares as a different case, so
         # it impersonates the clean id or intent the
         # same way a dash impostor does: the loader,
@@ -889,7 +890,16 @@ class LookalikeIdentityTests(unittest.TestCase):
             ("\u201c", "quote impersonator"),
             ("\u02b9", "quote impersonator"),
             ("\u02ba", "quote impersonator"),
+            ("\u02bb", "quote impersonator"),
+            ("\u02bc", "quote impersonator"),
+            ("\u201a", "quote impersonator"),
+            ("\u201e", "quote impersonator"),
+            ("\uff02", "quote impersonator"),
+            ("\uff07", "quote impersonator"),
             ("\u2032", "quote impersonator"),
+            ("\u204e", "asterisk impersonator"),
+            ("\u2217", "asterisk impersonator"),
+            ("\u2731", "asterisk impersonator"),
         ):
             bad_id = "case" + bad_char + "2"
             bad_intent = "chat" + bad_char + "support"
@@ -1375,6 +1385,63 @@ class EvaluateClientModelTests(unittest.TestCase):
         )
         self.assertEqual(client.model, "gpt-4")
 
+    def test_client_and_evaluate_reject_underscore_quote_and_asterisk_impostor_model_names(self):
+        # A non-ASCII underscore, typographic quote
+        # or asterisk-shaped symbol in the model name
+        # reads as the separator, quote or wildcard
+        # in listings yet names a different model at
+        # the endpoint, so it files results under a
+        # model nobody can match to the endpoint, as
+        # a dot or slash impostor does. The endpoint
+        # client rejects it instead of sending it,
+        # the evaluate guard rejects the same name
+        # from a duck-typed client before any case
+        # runs, and a plain ASCII asterisk stays a
+        # usable model-name character. The
+        # modifier-letter apostrophes fail with the
+        # quote reason, not the spacing-modifier one.
+        calls = []
+
+        class QuoteAsteriskImpostorModelClient:
+            def __init__(self, model):
+                self.model = model
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        for bad_model, family in (
+            ("gpt\uff3f4", "underscore impersonator"),
+            ("gpt\u20194", "quote impersonator"),
+            ("gpt\u201c4", "quote impersonator"),
+            ("gpt\u02b94", "quote impersonator"),
+            ("gpt\u02ba4", "quote impersonator"),
+            ("gpt\u02bb4", "quote impersonator"),
+            ("gpt\u02bc4", "quote impersonator"),
+            ("gpt\u201a4", "quote impersonator"),
+            ("gpt\u201e4", "quote impersonator"),
+            ("gpt\uff024", "quote impersonator"),
+            ("gpt\uff074", "quote impersonator"),
+            ("gpt\u20324", "quote impersonator"),
+            ("gpt\u204e4", "asterisk impersonator"),
+            ("gpt\u22174", "asterisk impersonator"),
+            ("gpt\u27314", "asterisk impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                evaluate([case], QuoteAsteriskImpostorModelClient(bad_model))
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="k",
+                )
+        self.assertEqual(calls, [])
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1", model="gpt-4*1", api_key="k"
+        )
+        self.assertEqual(client.model, "gpt-4*1")
+
     def test_evaluate_rejects_whitespace_impostor_model_name_before_running(self):
         # A space separator that is not a plain space
         # reads as a space in the report yet names a
@@ -1424,6 +1491,8 @@ class EvaluateClientModelTests(unittest.TestCase):
             ("https://api.exa\u0301mple.com/v1", "decomposed"),
             ("https://api\u2024example.com/v1", "dot impersonator"),
             ("https://api\u2571example.com/v1", "slash impersonator"),
+            ("https://api\u2019example.com/v1", "quote impersonator"),
+            ("https://api\u2217example.com/v1", "asterisk impersonator"),
             ("https://api.example.com\uff0fv1", "hostname is invalid"),
         ):
             with self.assertRaisesRegex(ValueError, family):
@@ -1458,6 +1527,8 @@ class EvaluateClientModelTests(unittest.TestCase):
             ("https://api.example.com/cafe\u0301", "decomposed"),
             ("https://api.example.com/\uff0fv1", "slash impersonator"),
             ("https://api.example.com/\u2044v1", "slash impersonator"),
+            ("https://api.example.com/\u2019v1", "quote impersonator"),
+            ("https://api.example.com/\u2217v1", "asterisk impersonator"),
         ):
             with self.assertRaisesRegex(ValueError, family):
                 OpenAICompatibleClient(

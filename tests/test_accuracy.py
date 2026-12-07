@@ -1932,12 +1932,13 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
-    def test_underscore_and_quote_impostor_intent_names_rejected(self):
-        # A non-ASCII underscore or typographic quote
-        # in an intent name reads as the separator or
-        # quote character in listings yet names an
-        # intent no recomputation can match, so record
-        # labels, baseline names, regression entries,
+    def test_underscore_quote_and_asterisk_impostor_intent_names_rejected(self):
+        # A non-ASCII underscore, typographic quote
+        # or asterisk-shaped symbol in an intent name
+        # reads as the separator, quote or wildcard
+        # character in listings yet names an intent no
+        # recomputation can match, so record labels,
+        # baseline names, regression entries,
         # confusion pairs and quoted summaries all
         # reject it, while clean names score as before.
         # The modifier-letter apostrophes fail with
@@ -1954,8 +1955,17 @@ class AccuracyCliTests(unittest.TestCase):
             ("\u201d", "quote"),
             ("\u02b9", "quote"),
             ("\u02ba", "quote"),
+            ("\u02bb", "quote"),
+            ("\u02bc", "quote"),
+            ("\u201a", "quote"),
+            ("\u201e", "quote"),
+            ("\uff02", "quote"),
+            ("\uff07", "quote"),
             ("\u2032", "quote"),
             ("\u2033", "quote"),
+            ("\u204e", "asterisk"),
+            ("\u2217", "asterisk"),
+            ("\u2731", "asterisk"),
         ):
             bad = "ch" + bad_char + "t"
             with self.assertRaisesRegex(ValueError, family):
@@ -2339,12 +2349,13 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(compact["weakest"], ["chat.support"])
 
-    def test_compact_report_rejects_underscore_and_quote_impostor_intent_and_route_names(self):
+    def test_compact_report_rejects_underscore_quote_and_asterisk_impostor_intent_and_route_names(self):
         # The compact summary is what progress logs
         # quote, so its intent and route identities
-        # reject a non-ASCII underscore or typographic
-        # quote the way record labels and baseline names
-        # do: a quoted name carrying one matches no
+        # reject a non-ASCII underscore, typographic
+        # quote or asterisk-shaped symbol the way
+        # record labels and baseline names do: a
+        # quoted name carrying one matches no
         # recomputation. The modifier-letter apostrophes
         # fail with the quote reason, not the
         # spacing-modifier one. A plain ASCII underscore
@@ -2358,7 +2369,16 @@ class AccuracyCliTests(unittest.TestCase):
             ("\u201c", "quote impersonator"),
             ("\u02b9", "quote impersonator"),
             ("\u02ba", "quote impersonator"),
+            ("\u02bb", "quote impersonator"),
+            ("\u02bc", "quote impersonator"),
+            ("\u201a", "quote impersonator"),
+            ("\u201e", "quote impersonator"),
+            ("\uff02", "quote impersonator"),
+            ("\uff07", "quote impersonator"),
             ("\u2032", "quote impersonator"),
+            ("\u204e", "asterisk impersonator"),
+            ("\u2217", "asterisk impersonator"),
+            ("\u2731", "asterisk impersonator"),
         ):
             with self.assertRaisesRegex(ValueError, pattern):
                 compact_report({"per_intent": {"ch" + bad_char + "at": 0.5}})

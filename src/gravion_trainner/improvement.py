@@ -161,16 +161,32 @@ def _contains_underscore_impostor(value: str) -> bool:
 
 
 def _contains_quote_impostor(value: str) -> bool:
-    # A typographic quote, modifier-letter
-    # apostrophe or prime reads as the quote
+    # A typographic quote, low quote,
+    # modifier-letter apostrophe, prime or
+    # fullwidth quote reads as the quote
     # character in listings yet compares as a
     # different identity, so it impersonates
     # the quoted spelling the same way an
     # underscore impostor does. Only the
-    # typographic forms are listed; the ASCII
+    # typographic, low, modifier-letter and
+    # fullwidth forms are listed; the ASCII
     # quotes stay valid.
     return any(
-        char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+        char in "\u02b9\u02ba\u02bb\u02bc\u2018\u2019\u201a\u201c\u201d\u201e\u2032\u2033\uff02\uff07"
+        for char in value
+    )
+
+
+def _contains_asterisk_impostor(value: str) -> bool:
+    # An asterisk-shaped symbol reads as the glob
+    # wildcard in listings yet compares as a
+    # different identity, so it impersonates the
+    # wildcard spelling the same way a quote
+    # impostor does. Only the asterisk-shaped
+    # forms are listed; the ASCII asterisk stays
+    # valid.
+    return any(
+        char in "\u204e\u2217\u2731"
         for char in value
     )
 
@@ -269,7 +285,7 @@ def _lookalike_letter_family(value: str) -> str | None:
     for char in value:
         if _contains_quote_impostor(char):
             # A modifier-letter apostrophe or prime
-            # (U+02B9/U+02BA) is both a spacing
+            # (U+02B9/U+02BA/U+02BB/U+02BC) is both a spacing
             # modifier and a quote: the quote check
             # below names it as a quote, so this
             # check skips it here instead of claiming
@@ -529,6 +545,15 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain quote impersonator characters"
             )
+        if _contains_asterisk_impostor(route):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain asterisk impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in route):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -729,6 +754,15 @@ def _fold_route_name(value: Any) -> str:
             # underscore impostor does.
             raise ValueError(
                 "mistake route must not contain quote impersonator characters"
+            )
+        if _contains_asterisk_impostor(value):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "mistake route must not contain asterisk impersonator characters"
             )
         if any(char.isspace() and char != " " for char in value):
             # The loader rejects a route carrying a
@@ -1697,6 +1731,15 @@ def dialogue_cross_check(
             # underscore impostor does.
             raise ValueError(
                 "Responder names must not contain quote impersonator characters"
+            )
+        if _contains_asterisk_impostor(responder_name):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "Responder names must not contain asterisk impersonator characters"
             )
         if any(char.isspace() and char != " " for char in responder_name):
             # A non-plain-space whitespace character

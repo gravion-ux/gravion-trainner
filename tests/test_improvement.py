@@ -306,9 +306,10 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("chat-support.npy", _npy_bytes("<f8", (2,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
-    def test_count_parameters_in_npz_rejects_underscore_and_quote_entry_names(self):
-        # A non-ASCII underscore or typographic quote
-        # reads as the separator or quote character in
+    def test_count_parameters_in_npz_rejects_underscore_quote_and_asterisk_entry_names(self):
+        # A non-ASCII underscore, typographic quote
+        # or asterisk-shaped symbol reads as the
+        # separator, quote or wildcard character in
         # listings yet compares as a different entry
         # name, so it impersonates the clean entry and
         # one stored array could be counted twice behind
@@ -326,7 +327,16 @@ class ParameterTests(unittest.TestCase):
             ("chat\u201csupport.npy", "quote impersonator"),
             ("chat\u02b9support.npy", "quote impersonator"),
             ("chat\u02basupport.npy", "quote impersonator"),
+            ("chat\u02bbsupport.npy", "quote impersonator"),
+            ("chat\u02bcsupport.npy", "quote impersonator"),
+            ("chat\u201asupport.npy", "quote impersonator"),
+            ("chat\u201esupport.npy", "quote impersonator"),
+            ("chat\uff02support.npy", "quote impersonator"),
+            ("chat\uff07support.npy", "quote impersonator"),
             ("chat\u2032support.npy", "quote impersonator"),
+            ("chat\u204esupport.npy", "asterisk impersonator"),
+            ("chat\u2217support.npy", "asterisk impersonator"),
+            ("chat\u2731support.npy", "asterisk impersonator"),
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 weights = Path(tmp) / "weights.npz"
@@ -564,9 +574,10 @@ class ParameterTests(unittest.TestCase):
         }
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
 
-    def test_underscore_and_quote_impostor_mistake_routes_rejected(self):
-        # A non-ASCII underscore or typographic quote
-        # reads as the separator or quote character in
+    def test_underscore_quote_and_asterisk_impostor_mistake_routes_rejected(self):
+        # A non-ASCII underscore, typographic quote
+        # or asterisk-shaped symbol reads as the
+        # separator, quote or wildcard character in
         # listings yet compares as a different route, so
         # it splits one route into two groups nobody can
         # tell apart in listings: the loader and the
@@ -584,7 +595,16 @@ class ParameterTests(unittest.TestCase):
             ("\u201c", "quote impersonator"),
             ("\u02b9", "quote impersonator"),
             ("\u02ba", "quote impersonator"),
+            ("\u02bb", "quote impersonator"),
+            ("\u02bc", "quote impersonator"),
+            ("\u201a", "quote impersonator"),
+            ("\u201e", "quote impersonator"),
+            ("\uff02", "quote impersonator"),
+            ("\uff07", "quote impersonator"),
             ("\u2032", "quote impersonator"),
+            ("\u204e", "asterisk impersonator"),
+            ("\u2217", "asterisk impersonator"),
+            ("\u2731", "asterisk impersonator"),
         ):
             record = {
                 "prompt": "hi",
@@ -1483,9 +1503,10 @@ class ParameterTests(unittest.TestCase):
                 count_catalog_parameters(catalog)["catalog_parameters"], 3
             )
 
-    def test_count_catalog_parameters_rejects_underscore_and_quote_ids(self):
-        # A non-ASCII underscore or typographic quote
-        # reads as the separator or quote character in
+    def test_count_catalog_parameters_rejects_underscore_quote_and_asterisk_ids(self):
+        # A non-ASCII underscore, typographic quote
+        # or asterisk-shaped symbol reads as the
+        # separator, quote or wildcard character in
         # listings yet compares as a different id, so it
         # impersonates the clean id and double-counts its
         # parameters, as a dash impostor does. The
@@ -1502,7 +1523,16 @@ class ParameterTests(unittest.TestCase):
             ("gravion\u201cchat", "quote"),
             ("gravion\u02b9chat", "quote"),
             ("gravion\u02bachat", "quote"),
+            ("gravion\u02bbchat", "quote"),
+            ("gravion\u02bcchat", "quote"),
+            ("gravion\u201achat", "quote"),
+            ("gravion\u201echat", "quote"),
+            ("gravion\uff02chat", "quote"),
+            ("gravion\uff07chat", "quote"),
             ("gravion\u2032chat", "quote"),
+            ("gravion\u204echat", "asterisk"),
+            ("gravion\u2217chat", "asterisk"),
+            ("gravion\u2731chat", "asterisk"),
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 catalog = Path(tmp) / "models.json"
@@ -2548,6 +2578,53 @@ class ParameterTests(unittest.TestCase):
             cases, {"Model-A": responder, "Model-B": responder}
         )
         self.assertEqual(report["responders"], ["Model-A", "Model-B"])
+
+    def test_dialogue_cross_check_rejects_underscore_quote_and_asterisk_impostor_responder_names(self):
+        # A non-ASCII underscore, typographic quote
+        # or asterisk-shaped symbol reads as the
+        # separator, quote or wildcard in the report
+        # yet keys scores separately, so it reports
+        # one responder as two: it fails before any
+        # responder is called, as a dash impostor
+        # does, while a plain ASCII asterisk stays a
+        # usable name. The modifier-letter apostrophes
+        # fail with the quote reason, not the
+        # spacing-modifier one.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        for bad_name, family in (
+            ("Model\uff3fA", "underscore impersonator"),
+            ("Model\u2019A", "quote impersonator"),
+            ("Model\u201cA", "quote impersonator"),
+            ("Model\u02b9A", "quote impersonator"),
+            ("Model\u02baA", "quote impersonator"),
+            ("Model\u02bbA", "quote impersonator"),
+            ("Model\u02bcA", "quote impersonator"),
+            ("Model\u201aA", "quote impersonator"),
+            ("Model\u201eA", "quote impersonator"),
+            ("Model\uff02A", "quote impersonator"),
+            ("Model\uff07A", "quote impersonator"),
+            ("Model\u2032A", "quote impersonator"),
+            ("Model\u204eA", "asterisk impersonator"),
+            ("Model\u2217A", "asterisk impersonator"),
+            ("Model\u2731A", "asterisk impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    cases, {"Model-A": responder, bad_name: responder}
+                )
+        self.assertEqual(calls, [])
+        report = dialogue_cross_check(
+            cases, {"Model*A": responder, "Model-B": responder}
+        )
+        self.assertEqual(report["responders"], ["Model*A", "Model-B"])
 
     def test_dialogue_cross_check_orders_responders_on_folded_names(self):
         # Responder names fold the way intent names fold:

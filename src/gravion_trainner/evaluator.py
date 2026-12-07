@@ -153,16 +153,32 @@ def _contains_underscore_impostor(value: str) -> bool:
 
 
 def _contains_quote_impostor(value: str) -> bool:
-    # A typographic quote, modifier-letter
-    # apostrophe or prime reads as the quote
+    # A typographic quote, low quote,
+    # modifier-letter apostrophe, prime or
+    # fullwidth quote reads as the quote
     # character in listings yet compares as a
     # different identity, so it impersonates
     # the quoted spelling the same way an
     # underscore impostor does. Only the
-    # typographic forms are listed; the ASCII
+    # typographic, low, modifier-letter and
+    # fullwidth forms are listed; the ASCII
     # quotes stay valid.
     return any(
-        char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+        char in "\u02b9\u02ba\u02bb\u02bc\u2018\u2019\u201a\u201c\u201d\u201e\u2032\u2033\uff02\uff07"
+        for char in value
+    )
+
+
+def _contains_asterisk_impostor(value: str) -> bool:
+    # An asterisk-shaped symbol reads as the glob
+    # wildcard in listings yet compares as a
+    # different identity, so it impersonates the
+    # wildcard spelling the same way a quote
+    # impostor does. Only the asterisk-shaped
+    # forms are listed; the ASCII asterisk stays
+    # valid.
+    return any(
+        char in "\u204e\u2217\u2731"
         for char in value
     )
 
@@ -261,7 +277,7 @@ def _lookalike_letter_family(value: str) -> str | None:
     for char in value:
         if _contains_quote_impostor(char):
             # A modifier-letter apostrophe or prime
-            # (U+02B9/U+02BA) is both a spacing
+            # (U+02B9/U+02BA/U+02BB/U+02BC) is both a spacing
             # modifier and a quote: the quote check
             # below names it as a quote, so this
             # check skips it here instead of claiming
@@ -467,6 +483,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain quote impersonator characters"
             )
+        if _contains_asterisk_impostor(case_id):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain asterisk impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in case_id):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -629,6 +654,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain quote impersonator characters"
                     )
+                if _contains_asterisk_impostor(value):
+                    # An asterisk-shaped symbol reads as the glob
+                    # wildcard in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # wildcard spelling the same way a quote
+                    # impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain asterisk impersonator characters"
+                    )
                 if any(char.isspace() and char != " " for char in value):
                     # A non-plain-space whitespace character
                     # renders as a plain space in listings yet
@@ -772,6 +806,13 @@ def case_fingerprint(case: EvalCase) -> str:
         # the quoted spelling the same way an
         # underscore impostor does.
         raise ValueError("case intent must not contain quote impersonator characters")
+    if _contains_asterisk_impostor(case.intent):
+        # An asterisk-shaped symbol reads as the glob
+        # wildcard in listings yet compares as a
+        # different identity, so it impersonates the
+        # wildcard spelling the same way a quote
+        # impostor does.
+        raise ValueError("case intent must not contain asterisk impersonator characters")
     if any(char.isspace() and char != " " for char in case.intent):
         # The loader rejects a non-plain-space
         # whitespace character in an intent for the
@@ -1003,6 +1044,15 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain quote impersonator characters"
             )
+        if _contains_asterisk_impostor(case.case_id):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "case id must not contain asterisk impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in case.case_id):
             # The loader rejects a non-plain-space
             # whitespace character in an id for the same
@@ -1119,6 +1169,15 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # underscore impostor does.
             raise ValueError(
                 f"Case {case.case_id} intent must not contain quote impersonator characters"
+            )
+        if _contains_asterisk_impostor(case.intent):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain asterisk impersonator characters"
             )
         if any(char.isspace() and char != " " for char in case.intent):
             # The loader rejects a non-plain-space
@@ -1429,6 +1488,15 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain quote impersonator characters"
             )
+        if _contains_asterisk_impostor(self.model):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "model must not contain asterisk impersonator characters"
+            )
 
         try:
             parsed = urlsplit(self.base_url)
@@ -1574,6 +1642,15 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain quote impersonator characters"
             )
+        if _contains_asterisk_impostor(hostname):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "base_url hostname must not contain asterisk impersonator characters"
+            )
         # The path is the other half of the endpoint
         # identity: the hostname checks above cover
         # only the host, so a lookalike in the path
@@ -1656,6 +1733,15 @@ class OpenAICompatibleClient:
             # underscore impostor does.
             raise ValueError(
                 "base_url path must not contain quote impersonator characters"
+            )
+        if _contains_asterisk_impostor(path):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain asterisk impersonator characters"
             )
         if parsed.scheme == "http":
             hostname = parsed.hostname.lower().rstrip(".")
@@ -1891,6 +1977,13 @@ def evaluate(
         # the quoted spelling the same way an
         # underscore impostor does.
         raise ValueError("Client model name must not contain quote impersonator characters")
+    if isinstance(model_name, str) and _contains_asterisk_impostor(model_name):
+        # An asterisk-shaped symbol reads as the glob
+        # wildcard in listings yet compares as a
+        # different identity, so it impersonates the
+        # wildcard spelling the same way a quote
+        # impostor does.
+        raise ValueError("Client model name must not contain asterisk impersonator characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

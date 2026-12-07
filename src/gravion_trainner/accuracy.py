@@ -107,16 +107,32 @@ def _contains_underscore_impostor(value: str) -> bool:
 
 
 def _contains_quote_impostor(value: str) -> bool:
-    # A typographic quote, modifier-letter
-    # apostrophe or prime reads as the quote
+    # A typographic quote, low quote,
+    # modifier-letter apostrophe, prime or
+    # fullwidth quote reads as the quote
     # character in listings yet compares as a
     # different identity, so it impersonates
     # the quoted spelling the same way an
     # underscore impostor does. Only the
-    # typographic forms are listed; the ASCII
+    # typographic, low, modifier-letter and
+    # fullwidth forms are listed; the ASCII
     # quotes stay valid.
     return any(
-        char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+        char in "\u02b9\u02ba\u02bb\u02bc\u2018\u2019\u201a\u201c\u201d\u201e\u2032\u2033\uff02\uff07"
+        for char in value
+    )
+
+
+def _contains_asterisk_impostor(value: str) -> bool:
+    # An asterisk-shaped symbol reads as the glob
+    # wildcard in listings yet compares as a
+    # different identity, so it impersonates the
+    # wildcard spelling the same way a quote
+    # impostor does. Only the asterisk-shaped
+    # forms are listed; the ASCII asterisk stays
+    # valid.
+    return any(
+        char in "\u204e\u2217\u2731"
         for char in value
     )
 
@@ -215,7 +231,7 @@ def _lookalike_letter_family(value: str) -> str | None:
     for char in value:
         if _contains_quote_impostor(char):
             # A modifier-letter apostrophe or prime
-            # (U+02B9/U+02BA) is both a spacing
+            # (U+02B9/U+02BA/U+02BB/U+02BC) is both a spacing
             # modifier and a quote: the quote check
             # below names it as a quote, so this
             # check skips it here instead of claiming
@@ -393,6 +409,13 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # the quoted spelling the same way an
                 # underscore impostor does.
                 raise ValueError(f"{label} must not contain quote impersonator characters")
+            if _contains_asterisk_impostor(value):
+                # An asterisk-shaped symbol reads as the glob
+                # wildcard in listings yet compares as a
+                # different identity, so it impersonates the
+                # wildcard spelling the same way a quote
+                # impostor does.
+                raise ValueError(f"{label} must not contain asterisk impersonator characters")
             if any(char.isspace() and char != " " for char in value):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -609,6 +632,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain quote impersonator characters"
                 )
+            if _contains_asterisk_impostor(name):
+                # An asterisk-shaped symbol reads as the glob
+                # wildcard in listings yet compares as a
+                # different identity, so it impersonates the
+                # wildcard spelling the same way a quote
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain asterisk impersonator characters"
+                )
             if any(char.isspace() and char != " " for char in name):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -773,6 +805,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             # underscore impostor does.
             raise ValueError(
                 "baseline intent names must not contain quote impersonator characters"
+            )
+        if _contains_asterisk_impostor(name):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain asterisk impersonator characters"
             )
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
@@ -1157,6 +1198,13 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # the quoted spelling the same way an
             # underscore impostor does.
             raise ValueError(f"{prefix} intent must not contain quote impersonator characters")
+        if _contains_asterisk_impostor(name):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain asterisk impersonator characters")
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -1396,6 +1444,15 @@ def _validate_confusion_pairs(
             # underscore impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain quote impersonator characters"
+            )
+        if any(_contains_asterisk_impostor(label) for label in (expected, predicted)):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain asterisk impersonator characters"
             )
         if any(
             char.isspace() and char != " "
@@ -1931,6 +1988,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain quote impersonator characters"
                 )
+            if _contains_asterisk_impostor(name):
+                # An asterisk-shaped symbol reads as the glob
+                # wildcard in listings yet compares as a
+                # different identity, so it impersonates the
+                # wildcard spelling the same way a quote
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain asterisk impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -2203,6 +2269,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "weakest_intents must not contain quote impersonator characters"
                 )
+            if _contains_asterisk_impostor(item):
+                # An asterisk-shaped symbol reads as the glob
+                # wildcard in listings yet compares as a
+                # different identity, so it impersonates the
+                # wildcard spelling the same way a quote
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain asterisk impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -2382,6 +2457,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain quote impersonator characters"
             )
+        if _contains_asterisk_impostor(weakest_route):
+            # An asterisk-shaped symbol reads as the glob
+            # wildcard in listings yet compares as a
+            # different identity, so it impersonates the
+            # wildcard spelling the same way a quote
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain asterisk impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -2509,6 +2593,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # underscore impostor does.
                     raise ValueError(
                         "by_route route names must not contain quote impersonator characters"
+                    )
+                if _contains_asterisk_impostor(route_name):
+                    # An asterisk-shaped symbol reads as the glob
+                    # wildcard in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # wildcard spelling the same way a quote
+                    # impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain asterisk impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")
