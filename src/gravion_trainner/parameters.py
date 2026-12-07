@@ -821,6 +821,69 @@ def _validate_structured_npy_descr(descr: list[Any], name: str) -> int | None:
                         f"Weights archive entry has an invalid .npy header: {name}"
                     )
                 seen_names.add(stated_name)
+                # A pipe-, tilde-, caret-, hash-,
+                # ampersand-, question-, exclamation-,
+                # plus-, cross-, division- or grave-shaped
+                # character in a field name reads as the
+                # ASCII separator or marker in listings
+                # yet names a different field, so it
+                # impersonates the clean field name the
+                # same way one does in an entry name.
+                if _contains_pipe_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"pipe impersonator characters: {name}"
+                    )
+                if _contains_tilde_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"tilde impersonator characters: {name}"
+                    )
+                if _contains_caret_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"caret impersonator characters: {name}"
+                    )
+                if _contains_hash_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"hash impersonator characters: {name}"
+                    )
+                if _contains_ampersand_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"ampersand impersonator characters: {name}"
+                    )
+                if _contains_question_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"question impersonator characters: {name}"
+                    )
+                if _contains_exclamation_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"exclamation impersonator characters: {name}"
+                    )
+                if _contains_plus_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"plus impersonator characters: {name}"
+                    )
+                if _contains_cross_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"cross impersonator characters: {name}"
+                    )
+                if _contains_division_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"division impersonator characters: {name}"
+                    )
+                if _contains_grave_impostor(stated_name):
+                    raise ValueError(
+                        "Weights archive entry field name must not contain "
+                        f"grave impersonator characters: {name}"
+                    )
             shape_multiplier = 1
             if len(field) == 3:
                 field_shape = field[2]

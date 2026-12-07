@@ -2060,9 +2060,10 @@ class EvaluateClientModelTests(unittest.TestCase):
         # and exclamation-question mark already fail
         # the endpoint parse in the host, so they are
         # named only in the path; the combining tilde
-        # is named as a tilde only where it composes
-        # with nothing, and as decomposed where it
-        # does. A plain ASCII colon port and a plain
+        # is named as a tilde even where it composes
+        # with a letter, because the tilde check runs
+        # ahead of the decomposed check in the host
+        # and the path. A plain ASCII colon port and a plain
         # ASCII semicolon path segment stay usable.
         for bad_url, family in (
             ("https://api\uff5cexample.com/v1", "pipe impersonator"),
@@ -2084,6 +2085,8 @@ class EvaluateClientModelTests(unittest.TestCase):
             ("https://api.example.com/v1\u223dx", "tilde impersonator"),
             ("https://api.example.com/v1\ufe4bx", "tilde impersonator"),
             ("https://api.example.com/v1\u0303x", "tilde impersonator"),
+            ("https://n\u0303api.example.com/v1", "tilde impersonator"),
+            ("https://api.example.com/n\u0303v1", "tilde impersonator"),
             ("https://api\uff3eexample.com/v1", "caret impersonator"),
             ("https://api\u2038example.com/v1", "caret impersonator"),
             ("https://api\u2303example.com/v1", "caret impersonator"),

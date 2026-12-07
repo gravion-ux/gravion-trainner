@@ -18,7 +18,7 @@ passes.
 
 | Suite | Discovered | Passed | Failed | Skipped |
 |---|---:|---:|---:|---:|
-| `python -m unittest discover -s tests -v` | 20 | 20 | 0 | 0 |
+| `python3 -m unittest discover -s tests -v` | 20 | 20 | 0 | 0 |
 | **Total** | **20** | **20** | **0** | **0** |
 
 A Windows-only defect in the **test harness** was found and fixed here: the local mock HTTP server did not drain the POST request body, so Windows reset the socket and the client observed `ConnectionAbortedError` instead of the real response. The product code and the redirect-blocking security property are unchanged. 30 consecutive runs now pass; 12 runs previously produced 4 failures.

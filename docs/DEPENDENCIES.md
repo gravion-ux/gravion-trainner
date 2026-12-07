@@ -27,12 +27,12 @@ Python applications:
 
 ```bash
 cd https://github.com/gravion-ux/privacyflow/tree/main
-python -m pip install -e .
+python3 -m pip install -e .
 ```
 
 ```bash
 cd 
-python -m pip install -e .
+python3 -m pip install -e .
 ```
 
 The Python projects have no runtime third-party dependencies. Their build backend requires `setuptools>=68`.

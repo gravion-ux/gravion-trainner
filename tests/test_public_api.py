@@ -2224,6 +2224,28 @@ class GravionTrainnerCliTests(unittest.TestCase):
         self.assertIn("python3 scripts/syntax-checks.py", script)
         self.assertIn("python3 scripts/scan-secrets.py", script)
 
+    def test_docs_call_python3_not_bare_python(self):
+        # The install, test and CLI commands in the
+        # docs must name python3, because a bare
+        # `python` names no interpreter on systems
+        # without that alias and a copied command then
+        # fails before running anything. Check labels
+        # such as `python-compile` stay out of the
+        # verdict: only a bare `python` command counts.
+        import re
+
+        root = Path(__file__).parents[1]
+        files = [root / "README.md", root / "CONTRIBUTING.md"]
+        files.extend(sorted((root / "docs").glob("*.md")))
+        bare = []
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            bare.extend(
+                f"{path.name}:{match}"
+                for match in re.findall(r"(?<![\w])python(?![\w-])", text)
+            )
+        self.assertEqual(bare, [])
+
     def test_the_command_can_be_called_with_an_argument_list(self):
         from gravion_trainner.cli import main
         import inspect

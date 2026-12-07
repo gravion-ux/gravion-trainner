@@ -9,11 +9,11 @@
 ## Run a test
 
 ```bash
-python -m pip install -e .
-python -m unittest discover -s tests -v
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
 GRAVION_BASE_URL=http://localhost:11434/v1 \
 GRAVION_MODEL=your-local-model \
-python -m gravion_trainner.cli evaluate --dataset data/sample.jsonl --output reports/report.json
+python3 -m gravion_trainner.cli evaluate --dataset data/sample.jsonl --output reports/report.json
 ```
 
 For a hosted provider, use its documented base URL and set the API credential in `GRAVION_API_KEY` or `OPENAI_API_KEY`. Do not put keys in source files or commit `.env`.
@@ -113,11 +113,11 @@ The report is a single JSON document with the model name, dedup results, per-int
 Version 0.3.0 adds an accuracy-focused, experiment-gated improvement loop for the Gravion projects — Gravion AI, Rasgulla AI, Gravion Hacker and Gravion Trainner itself:
 
 ```bash
-python -m gravion_trainner.cli projects
-python -m gravion_trainner.cli params --weights path/to/weights.json --output reports/params.json
-python -m gravion_trainner.cli improve --mistakes data/mistakes.jsonl --output reports/improve.json
-python -m gravion_trainner.cli dialogue --dataset data/sample.jsonl --model-a model-a --model-b model-b --output reports/dialogue.json
-python -m gravion_trainner.cli accuracy --records reports/records.jsonl --baseline reports/baseline.json --output reports/accuracy.json
+python3 -m gravion_trainner.cli projects
+python3 -m gravion_trainner.cli params --weights path/to/weights.json --output reports/params.json
+python3 -m gravion_trainner.cli improve --mistakes data/mistakes.jsonl --output reports/improve.json
+python3 -m gravion_trainner.cli dialogue --dataset data/sample.jsonl --model-a model-a --model-b model-b --output reports/dialogue.json
+python3 -m gravion_trainner.cli accuracy --records reports/records.jsonl --baseline reports/baseline.json --output reports/accuracy.json
 ```
 
 - `projects` lists the Gravion projects the trainer can evaluate and improve.

@@ -2632,13 +2632,24 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain blank-rendering characters"
             )
+        if _contains_tilde_impostor(hostname):
+            # A tilde-shaped character in the host reads as the home
+            # directory marker in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a pipe impostor does. The
+            # check runs ahead of the decomposed check below so a
+            # combining tilde on a composable letter is named as a
+            # tilde instead of as a decomposed spelling.
+            raise ValueError(
+                "base_url hostname must not contain tilde impersonator characters"
+            )
         if _contains_decomposed(hostname):
             # A decomposed spelling reads as the
             # composed spelling in listings yet names
             # a different host, so the API key would
             # travel to an endpoint nobody can match
-            # to the one stated, as a blank-rendering
-            # character does. An internationalised
+            # to the one stated, as a tilde impostor
+            # does. An internationalised
             # hostname is NFC by definition, so a
             # decomposed one names no valid host.
             raise ValueError(
@@ -2826,14 +2837,6 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain backtick characters"
             )
-        if _contains_tilde_impostor(hostname):
-            # A tilde-shaped character in the host reads as the home
-            # directory marker in listings yet names a different host,
-            # so the API key would travel to an endpoint nobody can
-            # match to the one stated, as a pipe impostor does.
-            raise ValueError(
-                "base_url hostname must not contain tilde impersonator characters"
-            )
         if _contains_caret_impostor(hostname):
             # A caret-shaped character in the host reads as the
             # pattern anchor in listings yet names a different host,
@@ -2966,6 +2969,17 @@ class OpenAICompatibleClient:
         if any(_is_blank_rendering(char) for char in path):
             raise ValueError(
                 "base_url path must not contain blank-rendering characters"
+            )
+        if _contains_tilde_impostor(path):
+            # A tilde-shaped character in the path reads as the home
+            # directory marker in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a pipe
+            # impostor does. The check runs ahead of the decomposed
+            # check below so a combining tilde on a composable letter
+            # is named as a tilde instead of as a decomposed spelling.
+            raise ValueError(
+                "base_url path must not contain tilde impersonator characters"
             )
         if _contains_decomposed(path):
             raise ValueError(
@@ -3139,15 +3153,6 @@ class OpenAICompatibleClient:
             # grave impostor does.
             raise ValueError(
                 "base_url path must not contain backtick characters"
-            )
-        if _contains_tilde_impostor(path):
-            # A tilde-shaped character in the path reads as the home
-            # directory marker in listings yet routes the request to a
-            # different path, so the API key would travel to an
-            # endpoint nobody can match to the one stated, as a pipe
-            # impostor does.
-            raise ValueError(
-                "base_url path must not contain tilde impersonator characters"
             )
         if _contains_caret_impostor(path):
             # A caret-shaped character in the path reads as the

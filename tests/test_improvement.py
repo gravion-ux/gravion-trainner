@@ -1382,6 +1382,65 @@ class ParameterTests(unittest.TestCase):
                     )
                 self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostor_structured_field_names(self):
+        # A structured descr field name carrying a pipe-,
+        # tilde-, caret-, hash-, ampersand-, question-,
+        # exclamation-, plus-, cross-, division- or
+        # grave-shaped character reads as the ASCII
+        # separator or marker in listings yet names a
+        # different field, so it impersonates the clean
+        # field name the same way one does in an entry
+        # name. A plain field name stays usable. The
+        # header is version 3.0 so its UTF-8 text can
+        # carry the non-latin1 field names at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\uff5c", "pipe impersonator"),
+            ("\uff5e", "tilde impersonator"),
+            ("\uff3e", "caret impersonator"),
+            ("\uff03", "hash impersonator"),
+            ("\uff06", "ampersand impersonator"),
+            ("\uff1f", "question impersonator"),
+            ("\uff01", "exclamation impersonator"),
+            ("\uff0b", "plus impersonator"),
+            ("\u00d7", "cross impersonator"),
+            ("\u00f7", "division impersonator"),
+            ("\uff40", "grave impersonator"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(
+                        "records.npy",
+                        structured_bytes(
+                            f"[('we{char}ight', '<f4'), ('bias', '<f4')]"
+                        ),
+                    )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes("[('weight', '<f4'), ('bias', '<f4')]"),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_zero_size_descrs_and_truncated_records(self):
         # A zero-size text or void descr names no stored
         # array, and a structured payload shorter than

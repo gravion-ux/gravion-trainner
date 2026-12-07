@@ -8,8 +8,8 @@
 ## Install and test
 
 ```bash
-python -m pip install -e .
-python -m unittest discover -s tests -v
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
 ```
 
 ## One-command runner
@@ -23,8 +23,8 @@ This runs the test suite, the CLI smoke checks, the static syntax gate and the c
 ## Static checks only
 
 ```bash
-python scripts/syntax-checks.py .
-python scripts/scan-secrets.py .
+python3 scripts/syntax-checks.py .
+python3 scripts/scan-secrets.py .
 ```
 
 ## Code quality expectations
