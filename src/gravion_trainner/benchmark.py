@@ -7,13 +7,11 @@ next. Every number in the report comes from the run itself.
 
 from __future__ import annotations
 
-import math
 import time
 from collections.abc import Callable
-from decimal import Decimal
-from fractions import Fraction
 from typing import Any, Protocol
 
+from .accuracy import _exact_score
 from .evaluator import EvalCase, score_output
 from .improvement import experiment_gate
 
@@ -192,32 +190,6 @@ def propose_methods_from_results(report: dict[str, Any]) -> list[dict[str, Any]]
     return sorted(methods, key=lambda item: (-float(item["priority_score"]), str(item["method"])))
 
 
-def _exact_score(value: Any) -> Fraction:
-    """Turn a stored score into the exact number it spells.
-
-    The shared gate decides on exact values, and so does this one: a
-    float score states a decimal accuracy, so its exact value is the
-    decimal it spells. Deciding on the rounded difference instead
-    would read a real gain as no gain.
-    """
-    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, Fraction)):
-        raise ValueError("The score must be a finite number")
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            raise ValueError("The score must be a finite number")
-        return Fraction(Decimal(str(value)))
-    if isinstance(value, Decimal):
-        if not value.is_finite():
-            raise ValueError("The score must be a finite number")
-        if value.as_tuple().exponent < -10_000:
-            # Fraction(Decimal) materializes 10**exponent: an
-            # exponent this far out names a value below float
-            # resolution, so its float conversion already decides it.
-            return Fraction(float(value))
-        return Fraction(value)
-    return Fraction(value)
-
-
 def gate_against_baseline(
     baseline: dict[str, Any],
     candidate: dict[str, Any],
@@ -243,8 +215,11 @@ def gate_against_baseline(
     # A benchmark candidate replaces the model that is already in
     # use, so it has to score strictly higher: new weights ship
     # only when the measured accuracy improves, and a hold would
-    # put the same model back under a new name.
-    gain = _exact_score(candidate["average_score"]) - _exact_score(baseline["average_score"])
+    # put the same model back under a new name. The comparison is
+    # exact, so a gain too small to round away is still a gain.
+    gain = _exact_score(
+        candidate["average_score"], "candidate average_score"
+    ) - _exact_score(baseline["average_score"], "baseline average_score")
     if gain <= 0:
         return {
             **gate,
