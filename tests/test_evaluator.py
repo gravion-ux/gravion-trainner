@@ -803,6 +803,61 @@ class EvaluateClientModelTests(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+    def test_client_rejects_fullwidth_and_compatibility_model_name(self):
+        # The evaluate guard already rejects the same
+        # names from a duck-typed client, but the
+        # endpoint client itself accepted them and
+        # would send a fullwidth or compatibility
+        # folding model identifier to the endpoint,
+        # filing results under a model nobody can
+        # match to the endpoint, as a lookalike
+        # letter does. A non-folding letter stays a
+        # usable model name.
+        for bad_model, family in (
+            ("\uff46ullwidth-model", "fullwidth"),
+            ("model-\uff11\uff12\uff13", "fullwidth"),
+            ("\U0001d400ath-model", "mathematical"),
+            ("\u24d6nclosed-model", "enclosed"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="key",
+                )
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1", model="plain-model", api_key="key"
+        )
+        self.assertEqual(client.model, "plain-model")
+
+    def test_client_rejects_homograph_base_url_hostname(self):
+        # A lookalike, fullwidth, dot-variant or
+        # compatibility-folding character in the host
+        # reads as the stated endpoint in listings yet
+        # names a different host, so the API key
+        # would travel to an endpoint nobody can
+        # match to the one stated, as a lookalike
+        # model name does. A plain hostname stays
+        # usable.
+        for bad_url, family in (
+            ("https://\u0430pi.example.com/v1", "Cyrillic lookalike"),
+            ("https://\uff45xample.com/v1", "fullwidth"),
+            ("https://example\u3002com/v1", "dot impersonator"),
+            ("https://example\uff0ecom/v1", "dot impersonator"),
+            ("https://\U0001d400xample.com/v1", "mathematical"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+        client = OpenAICompatibleClient(
+            base_url="https://api.example.com/v1",
+            model="plain-model",
+            api_key="key",
+        )
+        self.assertEqual(client.base_url, "https://api.example.com/v1")
+
+
 class IncorrectIntentNameTests(unittest.TestCase):
     def test_intent_named_incorrect_still_counts_misses(self):
         # Correctness must not ride on a predicted

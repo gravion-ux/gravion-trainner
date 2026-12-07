@@ -87,6 +87,14 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _contains_dot_impostor(value: str) -> bool:
+    # An ideographic, fullwidth or halfwidth full
+    # stop folds to "." yet compares as a different
+    # hostname label, so it impersonates the dotted
+    # spelling the same way a fullwidth letter does.
+    return any(char in "\u3002\uff0e\uff61" for char in value)
+
+
 def _compatibility_impostor_family(value: str) -> str | None:
     # A halfwidth Katakana form, small form variant,
     # CJK radical, Kangxi radical, enclosed letter or
@@ -799,6 +807,30 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain Greek lookalike impersonator characters"
             )
+        if _contains_fullwidth(self.model):
+            # A fullwidth letter or digit reads as the
+            # ASCII spelling in listings yet names a
+            # different model at the endpoint, so it
+            # files results under a model nobody can
+            # match to the endpoint, as a lookalike
+            # letter does. The evaluate guard already
+            # rejects the same name from a duck-typed
+            # client; the endpoint client must reject
+            # it too instead of sending it.
+            raise ValueError(
+                "model must not contain fullwidth impersonator characters"
+            )
+        family = _compatibility_impostor_family(self.model)
+        if family is not None:
+            # A compatibility-folding form reads as the
+            # plain spelling in listings yet names a
+            # different model at the endpoint, so it
+            # files results under a model nobody can
+            # match to the endpoint, as a fullwidth
+            # letter does.
+            raise ValueError(
+                f"model must not contain {family} impersonator characters"
+            )
 
         parsed = urlsplit(self.base_url)
         try:
@@ -809,6 +841,67 @@ class OpenAICompatibleClient:
             raise ValueError("base_url must be an absolute HTTP(S) URL without embedded credentials")
         if parsed.query or parsed.fragment:
             raise ValueError("base_url must not contain a query string or fragment")
+        hostname = parsed.hostname
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in hostname):
+            # A Cyrillic lookalike letter in the host
+            # reads as the Latin letter it resembles
+            # in listings yet names a different host,
+            # so the API key would travel to an
+            # endpoint nobody can match to the one
+            # stated, as a lookalike model name does.
+            raise ValueError(
+                "base_url hostname must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in hostname):
+            # A Greek lookalike letter in the host
+            # reads as the Latin letter it resembles
+            # in listings yet names a different host,
+            # so the API key would travel to an
+            # endpoint nobody can match to the one
+            # stated, as a Cyrillic lookalike does.
+            raise ValueError(
+                "base_url hostname must not contain Greek lookalike impersonator characters"
+            )
+        if _contains_fullwidth(hostname):
+            # A fullwidth letter or digit in the host
+            # reads as the ASCII spelling in listings
+            # yet names a different host, so the API
+            # key would travel to an endpoint nobody
+            # can match to the one stated, as a
+            # lookalike letter does.
+            raise ValueError(
+                "base_url hostname must not contain fullwidth impersonator characters"
+            )
+        if _contains_dot_impostor(hostname):
+            # A full stop variant in the host reads as
+            # the dotted spelling in listings yet
+            # names different labels, so the API key
+            # would travel to an endpoint nobody can
+            # match to the one stated, as a fullwidth
+            # letter does.
+            raise ValueError(
+                "base_url hostname must not contain dot impersonator characters"
+            )
+        family = _compatibility_impostor_family(hostname)
+        if family is not None:
+            # A compatibility-folding form in the host
+            # reads as the plain spelling in listings
+            # yet names a different host, so the API
+            # key would travel to an endpoint nobody
+            # can match to the one stated, as a
+            # fullwidth letter does.
+            raise ValueError(
+                f"base_url hostname must not contain {family} impersonator characters"
+            )
+        if any(_is_blank_rendering(char) for char in hostname):
+            # A blank-rendering character in the host
+            # shows as nothing in listings yet names a
+            # different host, so the API key would
+            # travel to an endpoint nobody can match
+            # to the one stated, as a lookalike does.
+            raise ValueError(
+                "base_url hostname must not contain blank-rendering characters"
+            )
         if parsed.scheme == "http":
             hostname = parsed.hostname.lower().rstrip(".")
             loopback = hostname == "localhost" or hostname.endswith(".localhost")
