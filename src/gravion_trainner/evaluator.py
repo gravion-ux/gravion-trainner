@@ -24,6 +24,32 @@ MAX_DATASET_LINE_BYTES = 1024 * 1024
 MAX_DATASET_CASES = 10_000
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 
+# Cyrillic letters that read as the Latin
+# letter or digit they resemble in listings
+# yet compare as a different identity, so a
+# case id or intent carrying one impersonates
+# the clean spelling instead of naming one
+# case or intent. Only the letters that look
+# like Latin letters or digits are listed;
+# other Cyrillic letters stay valid.
+_CYRILLIC_LOOKALIKE_LETTERS = (
+    "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
+    "\u0430\u0432\u0433\u0435\u0437\u043a\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0445"
+    "\u0455\u0456\u0458\u04bb\u0501"
+)
+
+# Greek letters that read as the Latin
+# letter they resemble in listings yet
+# compare as a different identity, so a
+# case id or intent carrying one impersonates
+# the clean spelling the same way. Only the
+# letters that look like Latin letters are
+# listed; other Greek letters stay valid.
+_GREEK_LOOKALIKE_LETTERS = (
+    "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a7"
+    "\u03b1\u03b3\u03b5\u03b6\u03b7\u03b9\u03ba\u03bc\u03bd\u03bf\u03c0\u03c1\u03c4\u03c5\u03c7\u03c9"
+)
+
 
 @dataclass
 class EvalCase:
@@ -90,6 +116,25 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain invisible characters"
             )
+        # A Cyrillic lookalike letter reads as
+        # the Latin letter or digit it resembles
+        # in listings yet compares as a different
+        # case, so it impersonates the clean id
+        # while comparing as a different case,
+        # as an invisible character does above.
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case_id):
+            raise ValueError(
+                f"Line {line_number}: id must not contain Cyrillic lookalike impersonator characters"
+            )
+        # A Greek lookalike letter reads as the
+        # Latin letter it resembles in listings
+        # yet compares as a different case, so
+        # it impersonates the clean id the same
+        # way.
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in case_id):
+            raise ValueError(
+                f"Line {line_number}: id must not contain Greek lookalike impersonator characters"
+            )
         # Ids compare case-folded, as catalog model ids
         # do: "Case-1" beside "case-1" is one case listed
         # twice, not two cases. Internal whitespace runs
@@ -129,6 +174,26 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     # in a listing, as with case ids.
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain invisible characters"
+                    )
+                if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in value):
+                    # A Cyrillic lookalike letter reads
+                    # as the Latin letter or digit it
+                    # resembles in listings yet compares
+                    # as a different intent, so it splits
+                    # one intent into two groups nobody
+                    # can tell apart, as an invisible
+                    # character does above.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain Cyrillic lookalike impersonator characters"
+                    )
+                if any(char in _GREEK_LOOKALIKE_LETTERS for char in value):
+                    # A Greek lookalike letter reads as
+                    # the Latin letter it resembles in
+                    # listings yet compares as a different
+                    # intent, so it splits one intent
+                    # into two groups the same way.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain Greek lookalike impersonator characters"
                     )
                 stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
@@ -184,6 +249,17 @@ def case_fingerprint(case: EvalCase) -> str:
         # instead of a fingerprint for a group
         # nobody can name.
         raise ValueError("case intent must not contain invisible characters")
+    if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.intent):
+        # The loader rejects a Cyrillic lookalike
+        # in an intent because it splits one intent
+        # into two indistinguishable groups: a
+        # direct caller gets the same verdict.
+        raise ValueError("case intent must not contain Cyrillic lookalike impersonator characters")
+    if any(char in _GREEK_LOOKALIKE_LETTERS for char in case.intent):
+        # The loader rejects a Greek lookalike in
+        # an intent for the same reason: a direct
+        # caller gets the same verdict.
+        raise ValueError("case intent must not contain Greek lookalike impersonator characters")
     if (
         not isinstance(case.expected_contains, list)
         or not case.expected_contains
@@ -306,6 +382,23 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain invisible characters"
             )
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.case_id):
+            # The loader rejects a Cyrillic lookalike
+            # in an id because it can impersonate a
+            # clean id in every listing: a direct
+            # caller bypassing the loader gets the
+            # same verdict.
+            raise ValueError(
+                "case id must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in case.case_id):
+            # The loader rejects a Greek lookalike in
+            # an id for the same reason: a direct
+            # caller bypassing the loader gets the
+            # same verdict.
+            raise ValueError(
+                "case id must not contain Greek lookalike impersonator characters"
+            )
         if not isinstance(case.prompt, str) or not case.prompt.strip():
             raise ValueError(f"Case {case.case_id} prompt must be a non-empty string")
         if (
@@ -333,6 +426,14 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in case.intent):
             raise ValueError(
                 f"Case {case.case_id} intent must not contain invisible characters"
+            )
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.intent):
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in case.intent):
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain Greek lookalike impersonator characters"
             )
         fingerprint = case_fingerprint(case)
         # Case ids name one case, as the loader enforces:

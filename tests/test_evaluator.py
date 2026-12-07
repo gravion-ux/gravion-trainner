@@ -414,6 +414,89 @@ class CaseIdWhitespaceFoldTests(unittest.TestCase):
                 load_dataset(path)
 
 
+class LookalikeIdentityTests(unittest.TestCase):
+    def test_dataset_rejects_cyrillic_lookalike_case_id(self):
+        # A Cyrillic lookalike letter reads as the
+        # Latin letter it resembles in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id while comparing
+        # as a different case, as an invisible
+        # character does.
+        rows = (
+            '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+            '{"id": "c\u0430se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Cyrillic lookalike"):
+                load_dataset(path)
+
+    def test_dataset_rejects_greek_lookalike_case_id(self):
+        # A Greek lookalike letter reads as the
+        # Latin letter it resembles in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id the same way.
+        rows = (
+            '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+            '{"id": "c\u03b1se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Greek lookalike"):
+                load_dataset(path)
+
+    def test_dataset_rejects_cyrillic_and_greek_lookalike_intent(self):
+        # A lookalike letter in an intent splits
+        # one intent into two groups nobody can
+        # tell apart in a listing, as an invisible
+        # character does.
+        for bad_intent in ("ch\u0430t", "ch\u03b1t"):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+                f'"intent": "{bad_intent}"}}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "lookalike"):
+                    load_dataset(path)
+
+    def test_fingerprint_and_dedupe_reject_lookalike_intent_and_id(self):
+        # Direct callers bypassing the loader get
+        # the same verdicts instead of a fingerprint
+        # or dedup report naming cases nobody can
+        # tell apart.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        with self.assertRaisesRegex(ValueError, "Cyrillic lookalike"):
+            case_fingerprint(EvalCase("a", "p", ["x"], "ch\u0430t"))
+        with self.assertRaisesRegex(ValueError, "Greek lookalike"):
+            case_fingerprint(EvalCase("a", "p", ["x"], "ch\u03b1t"))
+        with self.assertRaisesRegex(ValueError, "Cyrillic lookalike"):
+            dedupe_cases([EvalCase("c\u0430se-1", "p", ["x"], "chat")])
+        with self.assertRaisesRegex(ValueError, "Greek lookalike"):
+            dedupe_cases([EvalCase("c\u03b1se-1", "p", ["x"], "chat")])
+        with self.assertRaisesRegex(ValueError, "Cyrillic lookalike"):
+            dedupe_cases([EvalCase("a", "p", ["x"], "ch\u0430t")])
+
+    def test_non_lookalike_cyrillic_and_greek_letters_stay_valid(self):
+        # Only the letters that look like Latin
+        # letters or digits are rejected; other
+        # Cyrillic and Greek letters stay valid
+        # identities.
+        rows = (
+            '{"id": "case-\u0436", "prompt": "p", "expected_contains": ["x"], "intent": "\u044f"}\n'
+            '{"id": "case-\u03b8", "prompt": "q", "expected_contains": ["y"], "intent": "\u03bb"}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            cases = load_dataset(path)
+        self.assertEqual([case.case_id for case in cases], ["case-\u0436", "case-\u03b8"])
+
+
 class TokenlessPromptFingerprintTests(unittest.TestCase):
     def test_distinct_tokenless_prompts_are_not_exact_duplicates(self):
         # Prompts with no word tokens ("???" vs "!!!")

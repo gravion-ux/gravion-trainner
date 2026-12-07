@@ -38,6 +38,34 @@ def _is_blank_rendering(char: str) -> bool:
     )
 
 
+# Cyrillic letters that read as the Latin
+# letter or digit they resemble in listings
+# yet compare as a different identity, so a
+# catalog id or archive entry name carrying
+# one impersonates the clean spelling instead
+# of naming one model. Only the letters that
+# look like Latin letters or digits are
+# listed; other Cyrillic letters stay valid.
+_CYRILLIC_LOOKALIKE_LETTERS = (
+    "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
+    "\u0430\u0432\u0433\u0435\u0437\u043a\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0445"
+    "\u0455\u0456\u0458\u04bb\u0501"
+)
+
+# Greek letters that read as the Latin
+# letter they resemble in listings yet
+# compare as a different identity, so a
+# catalog id or archive entry name carrying
+# one impersonates the clean spelling
+# instead of naming one model. Only the
+# letters that look like Latin letters are
+# listed; other Greek letters stay valid.
+_GREEK_LOOKALIKE_LETTERS = (
+    "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a7"
+    "\u03b1\u03b3\u03b5\u03b6\u03b7\u03b9\u03ba\u03bc\u03bd\u03bf\u03c0\u03c1\u03c4\u03c5\u03c7\u03c9"
+)
+
+
 def count_numeric_leaves(value: Any) -> int:
     """Count numeric leaves in decoded JSON data, excluding booleans.
 
@@ -609,6 +637,26 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain blank-rendering characters: {name}"
                     )
+                # A Cyrillic lookalike letter reads
+                # as the Latin letter or digit it
+                # resembles in listings yet compares
+                # as a different entry name, so it
+                # impersonates the clean entry and
+                # counts one array twice, as an
+                # invisible character does above.
+                if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain Cyrillic lookalike impersonator characters: {name}"
+                    )
+                # A Greek lookalike letter reads as
+                # the Latin letter it resembles in
+                # listings yet compares as a different
+                # entry name, so it impersonates the
+                # clean entry the same way.
+                if any(char in _GREEK_LOOKALIKE_LETTERS for char in name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain Greek lookalike impersonator characters: {name}"
+                    )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
                     continue
@@ -834,6 +882,26 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                 if any(_is_blank_rendering(char) for char in entry_id):
                     raise ValueError(
                         "Catalog model id must not contain blank-rendering characters"
+                    )
+                # A Cyrillic lookalike letter reads
+                # as the Latin letter or digit it
+                # resembles in listings yet compares
+                # as a different id, so it impersonates
+                # the clean id and double-counts its
+                # parameters, as an invisible
+                # character does above.
+                if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in entry_id):
+                    raise ValueError(
+                        "Catalog model id must not contain Cyrillic lookalike impersonator characters"
+                    )
+                # A Greek lookalike letter reads as
+                # the Latin letter it resembles in
+                # listings yet compares as a different
+                # id, so it impersonates the clean id
+                # the same way.
+                if any(char in _GREEK_LOOKALIKE_LETTERS for char in entry_id):
+                    raise ValueError(
+                        "Catalog model id must not contain Greek lookalike impersonator characters"
                     )
                 normalized_entry_id = " ".join(
                     unicodedata.normalize("NFC", entry_id).split()

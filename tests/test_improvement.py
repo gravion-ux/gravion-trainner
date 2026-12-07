@@ -197,6 +197,35 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "blank-rendering"):
                     count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_cyrillic_lookalike_entry_name(self):
+        # A Cyrillic lookalike letter reads as the
+        # Latin letter it resembles in listings yet
+        # compares as a different entry name, so it
+        # impersonates the clean entry and one stored
+        # array could be counted twice behind a
+        # clean-looking listing, as an invisible
+        # character does.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("w\u0430.npy", _npy_bytes("<f8", (2,)))
+            with self.assertRaisesRegex(ValueError, "Cyrillic lookalike"):
+                count_parameters_in_npz_file(weights)
+
+    def test_count_parameters_in_npz_rejects_greek_lookalike_entry_name(self):
+        # A Greek lookalike letter reads as the
+        # Latin letter it resembles in listings yet
+        # compares as a different entry name, so it
+        # impersonates the clean entry the same way.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("w\u03bf.npy", _npy_bytes("<f8", (2,)))
+            with self.assertRaisesRegex(ValueError, "Greek lookalike"):
+                count_parameters_in_npz_file(weights)
+
     def test_invisible_characters_in_mistake_routes_rejected(self):
         # A route is matched across the fingerprint,
         # the dedupe and the summary, so a zero-width
@@ -982,6 +1011,51 @@ class ParameterTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "twice"):
+                count_catalog_parameters(catalog)
+
+    def test_count_catalog_parameters_rejects_cyrillic_lookalike_model_id(self):
+        # A Cyrillic lookalike letter reads as the
+        # Latin letter or digit it resembles in
+        # listings yet compares as a different id,
+        # so it impersonates the clean id and
+        # double-counts its parameters behind a
+        # clean-looking catalog, as an invisible
+        # character does.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-core", "parameter_count": 100},
+                            {"id": "gr\u0430vion-core", "parameter_count": 100},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "Cyrillic lookalike"):
+                count_catalog_parameters(catalog)
+
+    def test_count_catalog_parameters_rejects_greek_lookalike_model_id(self):
+        # A Greek lookalike letter reads as the
+        # Latin letter it resembles in listings yet
+        # compares as a different id, so it
+        # impersonates the clean id the same way.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-core", "parameter_count": 100},
+                            {"id": "gr\u03b1vion-core", "parameter_count": 100},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "Greek lookalike"):
                 count_catalog_parameters(catalog)
 
     def test_count_catalog_parameters_rejects_empty_catalog(self):
