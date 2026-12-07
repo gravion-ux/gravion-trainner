@@ -1441,6 +1441,140 @@ class ParameterTests(unittest.TestCase):
                 )
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_impostor_structured_field_titles(self):
+        # A titled field carries its title beside its
+        # stated name: the title names the field in
+        # listings too, so a title carrying a pipe-,
+        # tilde-, caret-, hash-, ampersand-, question-,
+        # exclamation-, plus-, cross-, division- or
+        # grave-shaped character impersonates the clean
+        # title the same way the stated name does. A
+        # plain titled field stays usable. The header
+        # is version 3.0 so its UTF-8 text can carry
+        # the non-latin1 titles at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\uff5c", "pipe impersonator"),
+            ("\uff5e", "tilde impersonator"),
+            ("\uff3e", "caret impersonator"),
+            ("\uff03", "hash impersonator"),
+            ("\uff06", "ampersand impersonator"),
+            ("\uff1f", "question impersonator"),
+            ("\uff01", "exclamation impersonator"),
+            ("\uff0b", "plus impersonator"),
+            ("\u00d7", "cross impersonator"),
+            ("\u00f7", "division impersonator"),
+            ("\uff40", "grave impersonator"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(
+                        "records.npy",
+                        structured_bytes(
+                            f"[(('we{char}ight', 'weight'), '<f4'), ('bias', '<f4')]"
+                        ),
+                    )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes(
+                        "[(('weight', 'weight'), '<f4'), ('bias', '<f4')]"
+                    ),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_decomposed_structured_field_names(self):
+        # A decomposed spelling (a base letter beside
+        # its combining mark) renders as the composed
+        # spelling in listings yet compares as a
+        # different field, so it impersonates the
+        # composed field name the same way a lookalike
+        # does. The check covers the stated name and
+        # the title of a titled field, in nested records
+        # too. A combining tilde on a composable letter
+        # is named as a tilde, not as decomposed, the
+        # way the endpoint validators already order the
+        # two; a genuinely composed spelling stays
+        # usable. The header is version 3.0 so its
+        # UTF-8 text can carry the combining marks.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for descr_repr in (
+            "[('cafe\u0301', '<f4'), ('bias', '<f4')]",
+            "[(('cafe\u0301', 'weight'), '<f4'), ('bias', '<f4')]",
+            "[('weight', '<f4'), ('bias', [('cafe\u0301', '<f4')])]",
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(
+                        "records.npy", structured_bytes(descr_repr)
+                    )
+                with self.assertRaisesRegex(
+                    ValueError, "decomposed impersonator"
+                ):
+                    count_parameters_in_npz_file(weights)
+        for descr_repr, family in (
+            ("[('n\u0303ame', '<f4'), ('bias', '<f4')]", "tilde impersonator"),
+            (
+                "[(('n\u0303ame', 'weight'), '<f4'), ('bias', '<f4')]",
+                "tilde impersonator",
+            ),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(
+                        "records.npy", structured_bytes(descr_repr)
+                    )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes(
+                        "[('caf\u00e9', '<f4'), (('caf\u00e9', 'weight'), '<f4'), "
+                        "('bias', '<f4')]",
+                        payload_bytes=12,
+                    ),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_zero_size_descrs_and_truncated_records(self):
         # A zero-size text or void descr names no stored
         # array, and a structured payload shorter than
