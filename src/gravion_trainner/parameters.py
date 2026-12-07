@@ -186,6 +186,58 @@ def _contains_asterisk_impostor(value: str) -> bool:
     )
 
 
+def _contains_parenthesis_impostor(value: str) -> bool:
+    # A parenthesis-shaped ornament reads as the grouping
+    # character in listings yet compares as a different
+    # identity, so it impersonates the grouped spelling
+    # the same way an asterisk impostor does. Only the
+    # ornament, fullwidth and fullwidth white forms are
+    # listed; the ASCII parentheses stay valid.
+    return any(
+        char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29\uff08\uff09\uff5f\uff60"
+        for char in value
+    )
+
+
+def _contains_bracket_impostor(value: str) -> bool:
+    # A bracket-shaped ornament reads as the grouping
+    # character in listings yet compares as a different
+    # identity, so it impersonates the grouped spelling
+    # the same way a parenthesis impostor does. Only the
+    # ornament, lenticular, tortoise-shell and fullwidth
+    # forms are listed; the ASCII brackets stay valid.
+    return any(
+        char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b\uff3b\uff3d\u3010\u3011\u3014\u3015\u3016\u3017"
+        for char in value
+    )
+
+
+def _contains_brace_impostor(value: str) -> bool:
+    # A brace-shaped ornament reads as the expansion
+    # character in listings yet compares as a different
+    # identity, so it impersonates the expanded spelling
+    # the same way a bracket impostor does. Only the
+    # ornament and fullwidth forms are listed; the ASCII
+    # braces stay valid.
+    return any(
+        char in "\u2774\u2775\u2983\u2984\uff5b\uff5d"
+        for char in value
+    )
+
+
+def _contains_angle_impostor(value: str) -> bool:
+    # An angle-shaped ornament reads as the redirection
+    # bracket in listings yet compares as a different
+    # identity, so it impersonates the redirected
+    # spelling the same way a brace impostor does. Only
+    # the ornament, CJK and mathematical forms are
+    # listed; the ASCII angle brackets stay valid.
+    return any(
+        char in "\u2039\u203a\u02c2\u02c3\u276e\u276f\u3008\u3009\u300a\u300b\u27e8\u27e9\u29fc\u29fd"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -287,6 +339,13 @@ def _lookalike_letter_family(value: str) -> str | None:
             # it first with the wrong reason, the way
             # the compatibility check already skips
             # the small-form dashes and dots.
+            continue
+        if _contains_angle_impostor(char):
+            # A modifier-letter arrowhead (U+02C2/U+02C3) is both a spacing
+            # modifier and an angle bracket: the angle check below names it
+            # as an angle, so this check skips it here instead of claiming
+            # it first with the wrong reason, the way it already skips the
+            # modifier-letter quotes.
             continue
         if "\u0100" <= char <= "\u017f":
             return "Latin Extended-A"
@@ -1003,6 +1062,42 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain asterisk impersonator characters: {name}"
                     )
+                if _contains_parenthesis_impostor(name):
+                    # A parenthesis-shaped ornament reads as the grouping
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # grouped spelling the same way an asterisk
+                    # impostor does.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain parenthesis impersonator characters: {name}"
+                    )
+                if _contains_bracket_impostor(name):
+                    # A bracket-shaped ornament reads as the grouping
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # grouped spelling the same way a parenthesis
+                    # impostor does.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain bracket impersonator characters: {name}"
+                    )
+                if _contains_brace_impostor(name):
+                    # A brace-shaped ornament reads as the expansion
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # expanded spelling the same way a bracket
+                    # impostor does.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain brace impersonator characters: {name}"
+                    )
+                if _contains_angle_impostor(name):
+                    # An angle-shaped ornament reads as the redirection
+                    # bracket in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # redirected spelling the same way a brace
+                    # impostor does.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain angle impersonator characters: {name}"
+                    )
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
                 # compares as a different entry name, so it
@@ -1353,6 +1448,42 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                     # impostor does.
                     raise ValueError(
                         "Catalog model id must not contain asterisk impersonator characters"
+                    )
+                if _contains_parenthesis_impostor(entry_id):
+                    # A parenthesis-shaped ornament reads as the grouping
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # grouped spelling the same way an asterisk
+                    # impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain parenthesis impersonator characters"
+                    )
+                if _contains_bracket_impostor(entry_id):
+                    # A bracket-shaped ornament reads as the grouping
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # grouped spelling the same way a parenthesis
+                    # impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain bracket impersonator characters"
+                    )
+                if _contains_brace_impostor(entry_id):
+                    # A brace-shaped ornament reads as the expansion
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # expanded spelling the same way a bracket
+                    # impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain brace impersonator characters"
+                    )
+                if _contains_angle_impostor(entry_id):
+                    # An angle-shaped ornament reads as the redirection
+                    # bracket in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # redirected spelling the same way a brace
+                    # impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain angle impersonator characters"
                     )
                 if any(char.isspace() and char != " " for char in entry_id):
                     # A non-plain-space whitespace character

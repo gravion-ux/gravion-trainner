@@ -147,6 +147,58 @@ def _contains_asterisk_impostor(value: str) -> bool:
     )
 
 
+def _contains_parenthesis_impostor(value: str) -> bool:
+    # A parenthesis-shaped ornament reads as the grouping
+    # character in listings yet compares as a different
+    # identity, so it impersonates the grouped spelling
+    # the same way an asterisk impostor does. Only the
+    # ornament, fullwidth and fullwidth white forms are
+    # listed; the ASCII parentheses stay valid.
+    return any(
+        char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29\uff08\uff09\uff5f\uff60"
+        for char in value
+    )
+
+
+def _contains_bracket_impostor(value: str) -> bool:
+    # A bracket-shaped ornament reads as the grouping
+    # character in listings yet compares as a different
+    # identity, so it impersonates the grouped spelling
+    # the same way a parenthesis impostor does. Only the
+    # ornament, lenticular, tortoise-shell and fullwidth
+    # forms are listed; the ASCII brackets stay valid.
+    return any(
+        char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b\uff3b\uff3d\u3010\u3011\u3014\u3015\u3016\u3017"
+        for char in value
+    )
+
+
+def _contains_brace_impostor(value: str) -> bool:
+    # A brace-shaped ornament reads as the expansion
+    # character in listings yet compares as a different
+    # identity, so it impersonates the expanded spelling
+    # the same way a bracket impostor does. Only the
+    # ornament and fullwidth forms are listed; the ASCII
+    # braces stay valid.
+    return any(
+        char in "\u2774\u2775\u2983\u2984\uff5b\uff5d"
+        for char in value
+    )
+
+
+def _contains_angle_impostor(value: str) -> bool:
+    # An angle-shaped ornament reads as the redirection
+    # bracket in listings yet compares as a different
+    # identity, so it impersonates the redirected
+    # spelling the same way a brace impostor does. Only
+    # the ornament, CJK and mathematical forms are
+    # listed; the ASCII angle brackets stay valid.
+    return any(
+        char in "\u2039\u203a\u02c2\u02c3\u276e\u276f\u3008\u3009\u300a\u300b\u27e8\u27e9\u29fc\u29fd"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -248,6 +300,13 @@ def _lookalike_letter_family(value: str) -> str | None:
             # it first with the wrong reason, the way
             # the compatibility check already skips
             # the small-form dashes and dots.
+            continue
+        if _contains_angle_impostor(char):
+            # A modifier-letter arrowhead (U+02C2/U+02C3) is both a spacing
+            # modifier and an angle bracket: the angle check below names it
+            # as an angle, so this check skips it here instead of claiming
+            # it first with the wrong reason, the way it already skips the
+            # modifier-letter quotes.
             continue
         if "\u0100" <= char <= "\u017f":
             return "Latin Extended-A"
@@ -426,6 +485,34 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # wildcard spelling the same way a quote
                 # impostor does.
                 raise ValueError(f"{label} must not contain asterisk impersonator characters")
+            if _contains_parenthesis_impostor(value):
+                # A parenthesis-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way an asterisk
+                # impostor does.
+                raise ValueError(f"{label} must not contain parenthesis impersonator characters")
+            if _contains_bracket_impostor(value):
+                # A bracket-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way a parenthesis
+                # impostor does.
+                raise ValueError(f"{label} must not contain bracket impersonator characters")
+            if _contains_brace_impostor(value):
+                # A brace-shaped ornament reads as the expansion
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # expanded spelling the same way a bracket
+                # impostor does.
+                raise ValueError(f"{label} must not contain brace impersonator characters")
+            if _contains_angle_impostor(value):
+                # An angle-shaped ornament reads as the redirection
+                # bracket in listings yet compares as a
+                # different identity, so it impersonates the
+                # redirected spelling the same way a brace
+                # impostor does.
+                raise ValueError(f"{label} must not contain angle impersonator characters")
             if any(char.isspace() and char != " " for char in value):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -651,6 +738,42 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain asterisk impersonator characters"
                 )
+            if _contains_parenthesis_impostor(name):
+                # A parenthesis-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way an asterisk
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain parenthesis impersonator characters"
+                )
+            if _contains_bracket_impostor(name):
+                # A bracket-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way a parenthesis
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain bracket impersonator characters"
+                )
+            if _contains_brace_impostor(name):
+                # A brace-shaped ornament reads as the expansion
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # expanded spelling the same way a bracket
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain brace impersonator characters"
+                )
+            if _contains_angle_impostor(name):
+                # An angle-shaped ornament reads as the redirection
+                # bracket in listings yet compares as a
+                # different identity, so it impersonates the
+                # redirected spelling the same way a brace
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain angle impersonator characters"
+                )
             if any(char.isspace() and char != " " for char in name):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -824,6 +947,42 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             # impostor does.
             raise ValueError(
                 "baseline intent names must not contain asterisk impersonator characters"
+            )
+        if _contains_parenthesis_impostor(name):
+            # A parenthesis-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way an asterisk
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain parenthesis impersonator characters"
+            )
+        if _contains_bracket_impostor(name):
+            # A bracket-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way a parenthesis
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain bracket impersonator characters"
+            )
+        if _contains_brace_impostor(name):
+            # A brace-shaped ornament reads as the expansion
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # expanded spelling the same way a bracket
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain brace impersonator characters"
+            )
+        if _contains_angle_impostor(name):
+            # An angle-shaped ornament reads as the redirection
+            # bracket in listings yet compares as a
+            # different identity, so it impersonates the
+            # redirected spelling the same way a brace
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain angle impersonator characters"
             )
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
@@ -1215,6 +1374,34 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # wildcard spelling the same way a quote
             # impostor does.
             raise ValueError(f"{prefix} intent must not contain asterisk impersonator characters")
+        if _contains_parenthesis_impostor(name):
+            # A parenthesis-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way an asterisk
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain parenthesis impersonator characters")
+        if _contains_bracket_impostor(name):
+            # A bracket-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way a parenthesis
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain bracket impersonator characters")
+        if _contains_brace_impostor(name):
+            # A brace-shaped ornament reads as the expansion
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # expanded spelling the same way a bracket
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain brace impersonator characters")
+        if _contains_angle_impostor(name):
+            # An angle-shaped ornament reads as the redirection
+            # bracket in listings yet compares as a
+            # different identity, so it impersonates the
+            # redirected spelling the same way a brace
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain angle impersonator characters")
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -1463,6 +1650,42 @@ def _validate_confusion_pairs(
             # impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain asterisk impersonator characters"
+            )
+        if any(_contains_parenthesis_impostor(label) for label in (expected, predicted)):
+            # A parenthesis-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way an asterisk
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain parenthesis impersonator characters"
+            )
+        if any(_contains_bracket_impostor(label) for label in (expected, predicted)):
+            # A bracket-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way a parenthesis
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain bracket impersonator characters"
+            )
+        if any(_contains_brace_impostor(label) for label in (expected, predicted)):
+            # A brace-shaped ornament reads as the expansion
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # expanded spelling the same way a bracket
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain brace impersonator characters"
+            )
+        if any(_contains_angle_impostor(label) for label in (expected, predicted)):
+            # An angle-shaped ornament reads as the redirection
+            # bracket in listings yet compares as a
+            # different identity, so it impersonates the
+            # redirected spelling the same way a brace
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain angle impersonator characters"
             )
         if any(
             char.isspace() and char != " "
@@ -2007,6 +2230,42 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain asterisk impersonator characters"
                 )
+            if _contains_parenthesis_impostor(name):
+                # A parenthesis-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way an asterisk
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain parenthesis impersonator characters"
+                )
+            if _contains_bracket_impostor(name):
+                # A bracket-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way a parenthesis
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain bracket impersonator characters"
+                )
+            if _contains_brace_impostor(name):
+                # A brace-shaped ornament reads as the expansion
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # expanded spelling the same way a bracket
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain brace impersonator characters"
+                )
+            if _contains_angle_impostor(name):
+                # An angle-shaped ornament reads as the redirection
+                # bracket in listings yet compares as a
+                # different identity, so it impersonates the
+                # redirected spelling the same way a brace
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain angle impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -2288,6 +2547,42 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "weakest_intents must not contain asterisk impersonator characters"
                 )
+            if _contains_parenthesis_impostor(item):
+                # A parenthesis-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way an asterisk
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain parenthesis impersonator characters"
+                )
+            if _contains_bracket_impostor(item):
+                # A bracket-shaped ornament reads as the grouping
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # grouped spelling the same way a parenthesis
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain bracket impersonator characters"
+                )
+            if _contains_brace_impostor(item):
+                # A brace-shaped ornament reads as the expansion
+                # character in listings yet compares as a
+                # different identity, so it impersonates the
+                # expanded spelling the same way a bracket
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain brace impersonator characters"
+                )
+            if _contains_angle_impostor(item):
+                # An angle-shaped ornament reads as the redirection
+                # bracket in listings yet compares as a
+                # different identity, so it impersonates the
+                # redirected spelling the same way a brace
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain angle impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -2476,6 +2771,42 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain asterisk impersonator characters"
             )
+        if _contains_parenthesis_impostor(weakest_route):
+            # A parenthesis-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way an asterisk
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain parenthesis impersonator characters"
+            )
+        if _contains_bracket_impostor(weakest_route):
+            # A bracket-shaped ornament reads as the grouping
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # grouped spelling the same way a parenthesis
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain bracket impersonator characters"
+            )
+        if _contains_brace_impostor(weakest_route):
+            # A brace-shaped ornament reads as the expansion
+            # character in listings yet compares as a
+            # different identity, so it impersonates the
+            # expanded spelling the same way a bracket
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain brace impersonator characters"
+            )
+        if _contains_angle_impostor(weakest_route):
+            # An angle-shaped ornament reads as the redirection
+            # bracket in listings yet compares as a
+            # different identity, so it impersonates the
+            # redirected spelling the same way a brace
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain angle impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -2612,6 +2943,42 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # impostor does.
                     raise ValueError(
                         "by_route route names must not contain asterisk impersonator characters"
+                    )
+                if _contains_parenthesis_impostor(route_name):
+                    # A parenthesis-shaped ornament reads as the grouping
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # grouped spelling the same way an asterisk
+                    # impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain parenthesis impersonator characters"
+                    )
+                if _contains_bracket_impostor(route_name):
+                    # A bracket-shaped ornament reads as the grouping
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # grouped spelling the same way a parenthesis
+                    # impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain bracket impersonator characters"
+                    )
+                if _contains_brace_impostor(route_name):
+                    # A brace-shaped ornament reads as the expansion
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # expanded spelling the same way a bracket
+                    # impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain brace impersonator characters"
+                    )
+                if _contains_angle_impostor(route_name):
+                    # An angle-shaped ornament reads as the redirection
+                    # bracket in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # redirected spelling the same way a brace
+                    # impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain angle impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")

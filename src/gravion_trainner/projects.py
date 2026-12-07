@@ -546,13 +546,19 @@ class ProjectSpec:
                 # different identity, so it
                 # impersonates the redirected
                 # spelling instead of naming one
-                # project. These spellings never
+                # project. The CJK angle brackets,
+                # double angle brackets,
+                # mathematical angle brackets and
+                # curved angle brackets are listed
+                # here too, so they are named as
+                # angles instead of passing
+                # through. These spellings never
                 # fold to the ASCII angle
                 # brackets, so the shell and
                 # compatibility checks above
                 # never see them.
                 if any(
-                    char in "\u2039\u203a\u02c2\u02c3\u276e\u276f"
+                    char in "\u2039\u203a\u02c2\u02c3\u276e\u276f\u3008\u3009\u300a\u300b\u27e8\u27e9\u29fc\u29fd"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -669,13 +675,26 @@ class ProjectSpec:
                 # compares as a different
                 # identity, so it impersonates
                 # the grouped spelling instead
-                # of naming one project. These
+                # of naming one project. The
+                # fullwidth parentheses and the
+                # fullwidth white parentheses
+                # are listed here too, so they
+                # are named as parentheses
+                # instead of passing through or
+                # failing under the compatibility
+                # check below. Most of these
                 # spellings never fold to an
                 # ASCII parenthesis, so the
                 # grouping and compatibility
-                # checks above never see them.
+                # checks above never see them;
+                # the fullwidth parentheses do
+                # fold, so they are named here,
+                # ahead of the compatibility
+                # check below, to give them the
+                # parenthesis verdict instead of
+                # the separator one.
                 if any(
-                    char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29"
+                    char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29\uff08\uff09\uff5f\uff60"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -687,12 +706,24 @@ class ProjectSpec:
                 # different identity, so it
                 # impersonates the grouped
                 # spelling instead of naming one
-                # project. These spellings never
-                # fold to an ASCII bracket, so
-                # the grouping and compatibility
-                # checks above never see them.
+                # project. The lenticular,
+                # tortoise-shell and fullwidth
+                # brackets are listed here too,
+                # so they are named as brackets
+                # instead of passing through or
+                # failing under the compatibility
+                # check below. Most of these
+                # spellings never fold to an
+                # ASCII bracket, so the grouping
+                # and compatibility checks above
+                # never see them; the fullwidth
+                # brackets do fold, so they are
+                # named here, ahead of the
+                # compatibility check below, to
+                # give them the bracket verdict
+                # instead of the separator one.
                 if any(
-                    char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b"
+                    char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b\uff3b\uff3d\u3010\u3011\u3014\u3015\u3016\u3017"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -704,13 +735,23 @@ class ProjectSpec:
                 # compares as a different
                 # identity, so it impersonates
                 # the expanded spelling instead
-                # of naming one project. These
-                # spellings never fold to an
-                # ASCII brace, so the expansion
-                # and compatibility checks
-                # above never see them.
+                # of naming one project. The
+                # fullwidth braces are listed
+                # here too, so they are named
+                # as braces instead of failing
+                # under the compatibility check
+                # below. Most of these spellings
+                # never fold to an ASCII brace,
+                # so the expansion and
+                # compatibility checks above
+                # never see them; the fullwidth
+                # braces do fold, so they are
+                # named here, ahead of the
+                # compatibility check below, to
+                # give them the brace verdict
+                # instead of the separator one.
                 if any(
-                    char in "\u2774\u2775\u2983\u2984"
+                    char in "\u2774\u2775\u2983\u2984\uff5b\uff5d"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -2324,7 +2365,7 @@ class ProjectSpec:
         # different capability, as with the
         # identity fields above.
         if any(
-            char in "\u2039\u203a\u02c2\u02c3\u276e\u276f"
+            char in "\u2039\u203a\u02c2\u02c3\u276e\u276f\u3008\u3009\u300a\u300b\u27e8\u27e9\u29fc\u29fd"
             for capability in capabilities
             for char in capability
         ):
@@ -2418,7 +2459,7 @@ class ProjectSpec:
         # capability, as with the identity
         # fields above.
         if any(
-            char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29"
+            char in "\u2768\u2769\u27ee\u27ef\u2985\u2986\u2e28\u2e29\uff08\uff09\uff5f\uff60"
             for capability in capabilities
             for char in capability
         ):
@@ -2432,7 +2473,7 @@ class ProjectSpec:
         # capability, as with the identity
         # fields above.
         if any(
-            char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b"
+            char in "\u2772\u2773\u27e6\u27e7\u298b\u298c\u2e26\u2e27\u301a\u301b\uff3b\uff3d\u3010\u3011\u3014\u3015\u3016\u3017"
             for capability in capabilities
             for char in capability
         ):
@@ -2446,7 +2487,7 @@ class ProjectSpec:
         # capability, as with the identity
         # fields above.
         if any(
-            char in "\u2774\u2775\u2983\u2984"
+            char in "\u2774\u2775\u2983\u2984\uff5b\uff5d"
             for capability in capabilities
             for char in capability
         ):

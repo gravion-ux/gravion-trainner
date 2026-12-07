@@ -668,6 +668,92 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_bracket_brace_angle_parenthesis_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A parenthesis-, bracket-, brace- or angle-shaped
+        # ornament reads as the grouping, expansion or
+        # redirection character in listings yet compares
+        # as a different identity, so it impersonates the
+        # grouped, expanded or redirected spelling
+        # instead of naming one project; plain letters,
+        # single separators and the free-text description
+        # stay valid. The fullwidth parentheses, brackets
+        # and braces fail with their family reason, not
+        # the compatibility-folded separator one, and the
+        # modifier-letter arrowheads fail with the angle
+        # reason, not the spacing-modifier one.
+        for bad_name, pattern in (
+            ("gravion\uff08ai", "parenthesis impersonator"),
+            ("gravion\uff09ai", "parenthesis impersonator"),
+            ("gravion\uff5fai", "parenthesis impersonator"),
+            ("gravion\uff60ai", "parenthesis impersonator"),
+            ("gravion\u2768ai", "parenthesis impersonator"),
+            ("gravion\u2769ai", "parenthesis impersonator"),
+            ("gravion\u27eeai", "parenthesis impersonator"),
+            ("gravion\u27efai", "parenthesis impersonator"),
+            ("gravion\u2985ai", "parenthesis impersonator"),
+            ("gravion\u2986ai", "parenthesis impersonator"),
+            ("gravion\u2e28ai", "parenthesis impersonator"),
+            ("gravion\u2e29ai", "parenthesis impersonator"),
+            ("gravion\uff3bai", "bracket impersonator"),
+            ("gravion\uff3dai", "bracket impersonator"),
+            ("gravion\u3010ai", "bracket impersonator"),
+            ("gravion\u3011ai", "bracket impersonator"),
+            ("gravion\u3014ai", "bracket impersonator"),
+            ("gravion\u3015ai", "bracket impersonator"),
+            ("gravion\u3016ai", "bracket impersonator"),
+            ("gravion\u3017ai", "bracket impersonator"),
+            ("gravion\u301aai", "bracket impersonator"),
+            ("gravion\u301bai", "bracket impersonator"),
+            ("gravion\u27e6ai", "bracket impersonator"),
+            ("gravion\u27e7ai", "bracket impersonator"),
+            ("gravion\u298bai", "bracket impersonator"),
+            ("gravion\u298cai", "bracket impersonator"),
+            ("gravion\u2772ai", "bracket impersonator"),
+            ("gravion\u2773ai", "bracket impersonator"),
+            ("gravion\u2e26ai", "bracket impersonator"),
+            ("gravion\u2e27ai", "bracket impersonator"),
+            ("gravion\uff5bai", "brace impersonator"),
+            ("gravion\uff5dai", "brace impersonator"),
+            ("gravion\u2983ai", "brace impersonator"),
+            ("gravion\u2984ai", "brace impersonator"),
+            ("gravion\u2774ai", "brace impersonator"),
+            ("gravion\u2775ai", "brace impersonator"),
+            ("gravion\u3008ai", "angle impersonator"),
+            ("gravion\u3009ai", "angle impersonator"),
+            ("gravion\u300aai", "angle impersonator"),
+            ("gravion\u300bai", "angle impersonator"),
+            ("gravion\u27e8ai", "angle impersonator"),
+            ("gravion\u27e9ai", "angle impersonator"),
+            ("gravion\u29fcai", "angle impersonator"),
+            ("gravion\u29fdai", "angle impersonator"),
+            ("gravion\u2039ai", "angle impersonator"),
+            ("gravion\u203aai", "angle impersonator"),
+            ("gravion\u02c2ai", "angle impersonator"),
+            ("gravion\u02c3ai", "angle impersonator"),
+            ("gravion\u276eai", "angle impersonator"),
+            ("gravion\u276fai", "angle impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaisesRegex(ValueError, "parenthesis impersonator"):
+            ProjectSpec("gravion", "core\uff08ai", "Platform.", ("chat",))
+        for bad_capability, pattern in (
+            ("web\uff08search", "parenthesis impersonator"),
+            ("web\u3008search", "angle impersonator"),
+            ("web\u3010search", "bracket impersonator"),
+            ("web\uff5bsearch", "brace impersonator"),
+            ("web\u2983search", "brace impersonator"),
+            ("web\u02c2search", "angle impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform (chat) [notes] {v1} notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_equals_and_percent_impersonator_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
