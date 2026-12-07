@@ -284,13 +284,16 @@ def _contains_pipe_impostor(value: str) -> bool:
     # impersonates the stated endpoint the same way
     # a semicolon impostor does. Only the
     # fullwidth, divides, double vertical line,
-    # light vertical bar and left vertical box
-    # line forms are listed; the dental click and
-    # modifier-letter vertical lines are already
-    # named by the lookalike check, and the ASCII
+    # light vertical bar, left vertical box line,
+    # dental click and modifier-letter vertical
+    # line forms are listed, and the dental click
+    # and modifier-letter vertical lines are named
+    # here as pipes instead of by the lookalike
+    # check, which would call them Latin
+    # Extended-B or spacing modifiers; the ASCII
     # pipe stays valid.
     return any(
-        char in "\uff5c\u2223\u2016\u2758\u23b8"
+        char in "\uff5c\u2223\u2016\u2758\u23b8\u01c0\u02c8\u02cc"
         for char in value
     )
 
@@ -347,13 +350,15 @@ def _contains_ampersand_impostor(value: str) -> bool:
     # query separator in listings yet routes the
     # request to a different endpoint, so it
     # impersonates the stated endpoint the same way
-    # a hash impostor does. Only the fullwidth and
-    # Tironian et forms are listed; the turned
-    # ampersand is already named by the
-    # compatibility check, and the ASCII ampersand
-    # stays valid.
+    # a hash impostor does. Only the fullwidth,
+    # Tironian et and turned ampersand forms are
+    # listed, and the turned ampersand is named
+    # here as an ampersand instead of by the
+    # compatibility check, which would call it a
+    # letterlike symbol; the ASCII ampersand stays
+    # valid.
     return any(
-        char in "\uff06\u204a"
+        char in "\uff06\u204a\u214b"
         for char in value
     )
 
@@ -2046,6 +2051,29 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain dot impersonator characters"
             )
+        if _contains_pipe_impostor(hostname):
+            # A pipe-shaped character in the host reads as the shell
+            # pipe separator in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a dot impostor does. The
+            # check runs ahead of the compatibility and lookalike
+            # checks below so the dental click and modifier-letter
+            # vertical lines are named as pipes instead of as Latin
+            # Extended-B or spacing modifiers.
+            raise ValueError(
+                "base_url hostname must not contain pipe impersonator characters"
+            )
+        if _contains_ampersand_impostor(hostname):
+            # An ampersand-shaped character in the host reads as the
+            # query separator in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a pipe impostor does. The
+            # check runs ahead of the compatibility and lookalike
+            # checks below so the turned ampersand is named as an
+            # ampersand instead of as a letterlike symbol.
+            raise ValueError(
+                "base_url hostname must not contain ampersand impersonator characters"
+            )
         family = _compatibility_impostor_family(hostname)
         if family is not None:
             # A compatibility-folding form in the host
@@ -2201,13 +2229,74 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain semicolon characters"
             )
-        if _contains_pipe_impostor(hostname):
-            # A pipe-shaped character in the host reads as the shell
-            # pipe separator in listings yet names a different host,
-            # so the API key would travel to an endpoint nobody can
-            # match to the one stated, as a semicolon does.
+        if "|" in hostname:
+            # An ASCII pipe in the host reads as the shell
+            # pipe separator in listings yet names a different
+            # host, so the API key would travel to an endpoint
+            # nobody can match to the one stated, as a pipe
+            # impostor does.
             raise ValueError(
-                "base_url hostname must not contain pipe impersonator characters"
+                "base_url hostname must not contain pipe characters"
+            )
+        if "~" in hostname:
+            # An ASCII tilde in the host reads as the home
+            # directory marker in listings yet names a different
+            # host, so the API key would travel to an endpoint
+            # nobody can match to the one stated, as a tilde
+            # impostor does.
+            raise ValueError(
+                "base_url hostname must not contain tilde characters"
+            )
+        if "^" in hostname:
+            # An ASCII caret in the host reads as the pattern
+            # anchor in listings yet names a different host, so
+            # the API key would travel to an endpoint nobody can
+            # match to the one stated, as a caret impostor does.
+            raise ValueError(
+                "base_url hostname must not contain caret characters"
+            )
+        if "+" in hostname:
+            # An ASCII plus in the host reads as the joining mark
+            # in listings yet names a different host, so the API
+            # key would travel to an endpoint nobody can match to
+            # the one stated, as a plus impostor does.
+            raise ValueError(
+                "base_url hostname must not contain plus characters"
+            )
+        if "&" in hostname:
+            # An ASCII ampersand in the host reads as the query
+            # separator in listings yet names a different host, so
+            # the API key would travel to an endpoint nobody can
+            # match to the one stated, as an ampersand impostor
+            # does.
+            raise ValueError(
+                "base_url hostname must not contain ampersand characters"
+            )
+        if "!" in hostname:
+            # An ASCII exclamation mark in the host reads as the
+            # history expansion mark in listings yet names a
+            # different host, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as an
+            # exclamation impostor does.
+            raise ValueError(
+                "base_url hostname must not contain exclamation characters"
+            )
+        if "\\" in hostname:
+            # An ASCII backslash in the host reads as the path
+            # separator in listings yet names a different host, so
+            # the API key would travel to an endpoint nobody can
+            # match to the one stated, as a slash impostor does.
+            raise ValueError(
+                "base_url hostname must not contain backslash characters"
+            )
+        if "`" in hostname:
+            # An ASCII backtick in the host reads as the shell
+            # substitution mark in listings yet names a different
+            # host, so the API key would travel to an endpoint
+            # nobody can match to the one stated, as a grave
+            # impostor does.
+            raise ValueError(
+                "base_url hostname must not contain backtick characters"
             )
         if _contains_tilde_impostor(hostname):
             # A tilde-shaped character in the host reads as the home
@@ -2232,14 +2321,6 @@ class OpenAICompatibleClient:
             # match to the one stated, as a caret impostor does.
             raise ValueError(
                 "base_url hostname must not contain hash impersonator characters"
-            )
-        if _contains_ampersand_impostor(hostname):
-            # An ampersand-shaped character in the host reads as the
-            # query separator in listings yet names a different host,
-            # so the API key would travel to an endpoint nobody can
-            # match to the one stated, as a hash impostor does.
-            raise ValueError(
-                "base_url hostname must not contain ampersand impersonator characters"
             )
         if _contains_question_impostor(hostname):
             # A question-shaped character in the host reads as the
@@ -2314,6 +2395,30 @@ class OpenAICompatibleClient:
         if _contains_dot_impostor(path):
             raise ValueError(
                 "base_url path must not contain dot impersonator characters"
+            )
+        if _contains_pipe_impostor(path):
+            # A pipe-shaped character in the path reads as the shell
+            # pipe separator in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a dot
+            # impostor does. The check runs ahead of the
+            # compatibility and lookalike checks below so the dental
+            # click and modifier-letter vertical lines are named as
+            # pipes instead of as Latin Extended-B or spacing
+            # modifiers.
+            raise ValueError(
+                "base_url path must not contain pipe impersonator characters"
+            )
+        if _contains_ampersand_impostor(path):
+            # An ampersand-shaped character in the path reads as the
+            # query separator in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a pipe
+            # impostor does. The check runs ahead of the compatibility
+            # and lookalike checks below so the turned ampersand is
+            # named as an ampersand instead of as a letterlike symbol.
+            raise ValueError(
+                "base_url path must not contain ampersand impersonator characters"
             )
         family = _compatibility_impostor_family(path)
         if family is not None:
@@ -2435,14 +2540,77 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url path must not contain semicolon impersonator characters"
             )
-        if _contains_pipe_impostor(path):
-            # A pipe-shaped character in the path reads as the shell
+        if "|" in path:
+            # An ASCII pipe in the path reads as the shell
             # pipe separator in listings yet routes the request to a
             # different path, so the API key would travel to an
-            # endpoint nobody can match to the one stated, as a
-            # semicolon impostor does.
+            # endpoint nobody can match to the one stated, as a pipe
+            # impostor does.
             raise ValueError(
-                "base_url path must not contain pipe impersonator characters"
+                "base_url path must not contain pipe characters"
+            )
+        if "~" in path:
+            # An ASCII tilde in the path reads as the home
+            # directory marker in listings yet routes the request to
+            # a different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a
+            # tilde impostor does.
+            raise ValueError(
+                "base_url path must not contain tilde characters"
+            )
+        if "^" in path:
+            # An ASCII caret in the path reads as the pattern
+            # anchor in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a
+            # caret impostor does.
+            raise ValueError(
+                "base_url path must not contain caret characters"
+            )
+        if "+" in path:
+            # An ASCII plus in the path reads as the joining mark
+            # in listings yet routes the request to a different
+            # path, so the API key would travel to an endpoint
+            # nobody can match to the one stated, as a plus
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain plus characters"
+            )
+        if "&" in path:
+            # An ASCII ampersand in the path reads as the query
+            # separator in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as an
+            # ampersand impostor does.
+            raise ValueError(
+                "base_url path must not contain ampersand characters"
+            )
+        if "!" in path:
+            # An ASCII exclamation mark in the path reads as the
+            # history expansion mark in listings yet routes the
+            # request to a different path, so the API key would
+            # travel to an endpoint nobody can match to the one
+            # stated, as an exclamation impostor does.
+            raise ValueError(
+                "base_url path must not contain exclamation characters"
+            )
+        if "\\" in path:
+            # An ASCII backslash in the path reads as the path
+            # separator in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a
+            # slash impostor does.
+            raise ValueError(
+                "base_url path must not contain backslash characters"
+            )
+        if "`" in path:
+            # An ASCII backtick in the path reads as the shell
+            # substitution mark in listings yet routes the request
+            # to a different path, so the API key would travel to
+            # an endpoint nobody can match to the one stated, as a
+            # grave impostor does.
+            raise ValueError(
+                "base_url path must not contain backtick characters"
             )
         if _contains_tilde_impostor(path):
             # A tilde-shaped character in the path reads as the home
@@ -2470,15 +2638,6 @@ class OpenAICompatibleClient:
             # impostor does.
             raise ValueError(
                 "base_url path must not contain hash impersonator characters"
-            )
-        if _contains_ampersand_impostor(path):
-            # An ampersand-shaped character in the path reads as the
-            # query separator in listings yet routes the request to a
-            # different path, so the API key would travel to an
-            # endpoint nobody can match to the one stated, as a hash
-            # impostor does.
-            raise ValueError(
-                "base_url path must not contain ampersand impersonator characters"
             )
         if _contains_question_impostor(path):
             # A question-shaped character in the path reads as the

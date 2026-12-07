@@ -199,6 +199,151 @@ def _contains_angle_impostor(value: str) -> bool:
     )
 
 
+def _contains_pipe_impostor(value: str) -> bool:
+    # A pipe-shaped character reads as the shell pipe separator in
+    # listings yet compares as a different identity, so it
+    # impersonates the piped spelling the same way an angle impostor
+    # does. Only the fullwidth, divides, double vertical line, light
+    # vertical bar, left vertical box line, dental click and modifier-
+    # letter vertical line forms are listed; the ASCII pipe stays
+    # valid.
+    return any(
+        char in "\uff5c\u2223\u2016\u2758\u23b8\u01c0\u02c8\u02cc"
+        for char in value
+    )
+
+
+def _contains_tilde_impostor(value: str) -> bool:
+    # A tilde-shaped character reads as the home directory marker in
+    # listings yet compares as a different identity, so it
+    # impersonates the tilded spelling the same way a pipe impostor
+    # does. Only the fullwidth, tilde operator, reversed tilde, wavy
+    # overline and combining tilde forms are listed; the modifier-
+    # letter tilde is already named by the lookalike check, and the
+    # ASCII tilde stays valid.
+    return any(
+        char in "\uff5e\u223c\u223d\ufe4b\u0303"
+        for char in value
+    )
+
+
+def _contains_caret_impostor(value: str) -> bool:
+    # A caret-shaped character reads as the pattern anchor in listings
+    # yet compares as a different identity, so it impersonates the
+    # anchored spelling the same way a tilde impostor does. Only the
+    # fullwidth, caret and up arrowhead forms are listed; the
+    # modifier-letter carets are already named by the lookalike check,
+    # and the ASCII caret stays valid.
+    return any(
+        char in "\uff3e\u2038\u2303"
+        for char in value
+    )
+
+
+def _contains_hash_impostor(value: str) -> bool:
+    # A hash-shaped character reads as the fragment marker in listings
+    # yet compares as a different identity, so it impersonates the
+    # hashed spelling the same way a caret impostor does. Only the
+    # fullwidth, music sharp and viewdata square forms are listed; the
+    # ASCII hash stays valid.
+    return any(
+        char in "\uff03\u266f\u2317"
+        for char in value
+    )
+
+
+def _contains_ampersand_impostor(value: str) -> bool:
+    # An ampersand-shaped character reads as the query separator in
+    # listings yet compares as a different identity, so it
+    # impersonates the joined spelling the same way a hash impostor
+    # does. Only the fullwidth, Tironian et and turned ampersand forms
+    # are listed; the ASCII ampersand stays valid.
+    return any(
+        char in "\uff06\u204a\u214b"
+        for char in value
+    )
+
+
+def _contains_question_impostor(value: str) -> bool:
+    # A question-shaped character reads as the query marker in
+    # listings yet compares as a different identity, so it
+    # impersonates the questioned spelling the same way an ampersand
+    # impostor does. Only the fullwidth, inverted, double, question-
+    # exclamation and interrobang forms are listed; the small form is
+    # already named by the compatibility check, and the ASCII question
+    # mark stays valid.
+    return any(
+        char in "\uff1f\u00bf\u2047\u2048\u203d"
+        for char in value
+    )
+
+
+def _contains_exclamation_impostor(value: str) -> bool:
+    # An exclamation-shaped character reads as the history expansion
+    # mark in listings yet compares as a different identity, so it
+    # impersonates the exclaimed spelling the same way a question
+    # impostor does. Only the fullwidth, inverted, double and
+    # exclamation-question forms are listed; the small form is already
+    # named by the compatibility check, and the ASCII exclamation mark
+    # stays valid.
+    return any(
+        char in "\uff01\u00a1\u203c\u2049"
+        for char in value
+    )
+
+
+def _contains_plus_impostor(value: str) -> bool:
+    # A plus-shaped character reads as the joining mark in listings
+    # yet compares as a different identity, so it impersonates the
+    # joined spelling the same way an exclamation impostor does. Only
+    # the fullwidth, squared, heavy, heavy Greek cross and open centre
+    # cross forms are listed; the superscript plus is already named by
+    # the compatibility check, and the ASCII plus stays valid.
+    return any(
+        char in "\uff0b\u229e\u2795\u271a\u271b"
+        for char in value
+    )
+
+
+def _contains_cross_impostor(value: str) -> bool:
+    # A cross-shaped character reads as the letter x joining mark in
+    # listings yet compares as a different identity, so it
+    # impersonates the crossed spelling the same way a plus impostor
+    # does. Only the multiplication sign, multiplication x, heavy
+    # multiplication x, ballot x, heavy ballot x, vector or cross
+    # product, heavy open centre cross and cross of Jerusalem forms
+    # are listed; the heavy Greek cross and open centre cross are
+    # already named as pluses, and the ASCII letter x stays valid.
+    return any(
+        char in "\u00d7\u2715\u2716\u2717\u2718\u2a2f\u271c\u2629"
+        for char in value
+    )
+
+
+def _contains_division_impostor(value: str) -> bool:
+    # A division-shaped character reads as the slash separator in
+    # listings yet compares as a different identity, so it
+    # impersonates the divided spelling the same way a cross impostor
+    # does. Only the division sign and long division forms are listed;
+    # the fullwidth solidus and division slash are already named by
+    # the slash check, and the ASCII slash stays valid.
+    return any(
+        char in "\u00f7\u27cc"
+        for char in value
+    )
+
+
+def _contains_grave_impostor(value: str) -> bool:
+    # A grave-shaped character reads as the shell substitution
+    # backtick in listings yet compares as a different identity, so it
+    # impersonates the quoted spelling the same way a division
+    # impostor does. Only the fullwidth and reversed prime forms are
+    # listed; the modifier-letter grave accents are already named by
+    # the lookalike check, and the ASCII backtick stays valid.
+    return any(
+        char in "\uff40\u2035"
+        for char in value
+    )
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -241,6 +386,15 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # check skips it here instead of claiming
             # it first with the wrong reason, the way
             # it already skips the small-form dashes.
+            continue
+        if _contains_ampersand_impostor(char):
+            # A turned ampersand (U+214B) is both
+            # a letterlike symbol and an ampersand:
+            # the ampersand check below names it as
+            # an ampersand, so this check skips it
+            # here instead of claiming it first with
+            # the wrong reason, the way it already
+            # skips the small-form dashes and dots.
             continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
@@ -307,6 +461,18 @@ def _lookalike_letter_family(value: str) -> str | None:
             # as an angle, so this check skips it here instead of claiming
             # it first with the wrong reason, the way it already skips the
             # modifier-letter quotes.
+            continue
+        if _contains_pipe_impostor(char):
+            # A dental click (U+01C0) or a
+            # modifier-letter vertical line
+            # (U+02C8/U+02CC) is both a spacing
+            # modifier or Latin Extended letter
+            # and a pipe: the pipe check below
+            # names it as a pipe, so this check
+            # skips it here instead of claiming
+            # it first with the wrong reason, the
+            # way it already skips the
+            # modifier-letter quotes and angles.
             continue
         if "\u0100" <= char <= "\u017f":
             return "Latin Extended-A"
@@ -513,6 +679,72 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # redirected spelling the same way a brace
                 # impostor does.
                 raise ValueError(f"{label} must not contain angle impersonator characters")
+            if _contains_pipe_impostor(value):
+                # A pipe-shaped character reads as the shell pipe
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the piped spelling the
+                # same way an angle impostor does.
+                raise ValueError(f"{label} must not contain pipe impersonator characters")
+            if _contains_tilde_impostor(value):
+                # A tilde-shaped character reads as the home directory
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the tilded spelling the
+                # same way a pipe impostor does.
+                raise ValueError(f"{label} must not contain tilde impersonator characters")
+            if _contains_caret_impostor(value):
+                # A caret-shaped character reads as the pattern anchor
+                # in listings yet compares as a different identity, so
+                # it impersonates the anchored spelling the same way a
+                # tilde impostor does.
+                raise ValueError(f"{label} must not contain caret impersonator characters")
+            if _contains_hash_impostor(value):
+                # A hash-shaped character reads as the fragment marker
+                # in listings yet compares as a different identity, so
+                # it impersonates the hashed spelling the same way a
+                # caret impostor does.
+                raise ValueError(f"{label} must not contain hash impersonator characters")
+            if _contains_ampersand_impostor(value):
+                # An ampersand-shaped character reads as the query
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the joined spelling the
+                # same way a hash impostor does.
+                raise ValueError(f"{label} must not contain ampersand impersonator characters")
+            if _contains_question_impostor(value):
+                # A question-shaped character reads as the query
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the questioned spelling
+                # the same way an ampersand impostor does.
+                raise ValueError(f"{label} must not contain question impersonator characters")
+            if _contains_exclamation_impostor(value):
+                # An exclamation-shaped character reads as the history
+                # expansion mark in listings yet compares as a
+                # different identity, so it impersonates the exclaimed
+                # spelling the same way a question impostor does.
+                raise ValueError(f"{label} must not contain exclamation impersonator characters")
+            if _contains_plus_impostor(value):
+                # A plus-shaped character reads as the joining mark in
+                # listings yet compares as a different identity, so it
+                # impersonates the joined spelling the same way an
+                # exclamation impostor does.
+                raise ValueError(f"{label} must not contain plus impersonator characters")
+            if _contains_cross_impostor(value):
+                # A cross-shaped character reads as the letter x
+                # joining mark in listings yet compares as a different
+                # identity, so it impersonates the crossed spelling
+                # the same way a plus impostor does.
+                raise ValueError(f"{label} must not contain cross impersonator characters")
+            if _contains_division_impostor(value):
+                # A division-shaped character reads as the slash
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the divided spelling
+                # the same way a cross impostor does.
+                raise ValueError(f"{label} must not contain division impersonator characters")
+            if _contains_grave_impostor(value):
+                # A grave-shaped character reads as the shell
+                # substitution backtick in listings yet compares as a
+                # different identity, so it impersonates the quoted
+                # spelling the same way a division impostor does.
+                raise ValueError(f"{label} must not contain grave impersonator characters")
             if any(char.isspace() and char != " " for char in value):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -774,6 +1006,94 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain angle impersonator characters"
                 )
+            if _contains_pipe_impostor(name):
+                # A pipe-shaped character reads as the shell pipe
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the piped spelling the
+                # same way an angle impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain pipe impersonator characters"
+                )
+            if _contains_tilde_impostor(name):
+                # A tilde-shaped character reads as the home directory
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the tilded spelling the
+                # same way a pipe impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain tilde impersonator characters"
+                )
+            if _contains_caret_impostor(name):
+                # A caret-shaped character reads as the pattern anchor
+                # in listings yet compares as a different identity, so
+                # it impersonates the anchored spelling the same way a
+                # tilde impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain caret impersonator characters"
+                )
+            if _contains_hash_impostor(name):
+                # A hash-shaped character reads as the fragment marker
+                # in listings yet compares as a different identity, so
+                # it impersonates the hashed spelling the same way a
+                # caret impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain hash impersonator characters"
+                )
+            if _contains_ampersand_impostor(name):
+                # An ampersand-shaped character reads as the query
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the joined spelling the
+                # same way a hash impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain ampersand impersonator characters"
+                )
+            if _contains_question_impostor(name):
+                # A question-shaped character reads as the query
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the questioned spelling
+                # the same way an ampersand impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain question impersonator characters"
+                )
+            if _contains_exclamation_impostor(name):
+                # An exclamation-shaped character reads as the history
+                # expansion mark in listings yet compares as a
+                # different identity, so it impersonates the exclaimed
+                # spelling the same way a question impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain exclamation impersonator characters"
+                )
+            if _contains_plus_impostor(name):
+                # A plus-shaped character reads as the joining mark in
+                # listings yet compares as a different identity, so it
+                # impersonates the joined spelling the same way an
+                # exclamation impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain plus impersonator characters"
+                )
+            if _contains_cross_impostor(name):
+                # A cross-shaped character reads as the letter x
+                # joining mark in listings yet compares as a different
+                # identity, so it impersonates the crossed spelling
+                # the same way a plus impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain cross impersonator characters"
+                )
+            if _contains_division_impostor(name):
+                # A division-shaped character reads as the slash
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the divided spelling
+                # the same way a cross impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain division impersonator characters"
+                )
+            if _contains_grave_impostor(name):
+                # A grave-shaped character reads as the shell
+                # substitution backtick in listings yet compares as a
+                # different identity, so it impersonates the quoted
+                # spelling the same way a division impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain grave impersonator characters"
+                )
             if any(char.isspace() and char != " " for char in name):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -983,6 +1303,94 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             # impostor does.
             raise ValueError(
                 "baseline intent names must not contain angle impersonator characters"
+            )
+        if _contains_pipe_impostor(name):
+            # A pipe-shaped character reads as the shell pipe
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the piped spelling the same
+            # way an angle impostor does.
+            raise ValueError(
+                "baseline intent names must not contain pipe impersonator characters"
+            )
+        if _contains_tilde_impostor(name):
+            # A tilde-shaped character reads as the home directory
+            # marker in listings yet compares as a different identity,
+            # so it impersonates the tilded spelling the same way a
+            # pipe impostor does.
+            raise ValueError(
+                "baseline intent names must not contain tilde impersonator characters"
+            )
+        if _contains_caret_impostor(name):
+            # A caret-shaped character reads as the pattern anchor in
+            # listings yet compares as a different identity, so it
+            # impersonates the anchored spelling the same way a tilde
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain caret impersonator characters"
+            )
+        if _contains_hash_impostor(name):
+            # A hash-shaped character reads as the fragment marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the hashed spelling the same way a caret
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain hash impersonator characters"
+            )
+        if _contains_ampersand_impostor(name):
+            # An ampersand-shaped character reads as the query
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the joined spelling the
+            # same way a hash impostor does.
+            raise ValueError(
+                "baseline intent names must not contain ampersand impersonator characters"
+            )
+        if _contains_question_impostor(name):
+            # A question-shaped character reads as the query marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the questioned spelling the same way an
+            # ampersand impostor does.
+            raise ValueError(
+                "baseline intent names must not contain question impersonator characters"
+            )
+        if _contains_exclamation_impostor(name):
+            # An exclamation-shaped character reads as the history
+            # expansion mark in listings yet compares as a different
+            # identity, so it impersonates the exclaimed spelling the
+            # same way a question impostor does.
+            raise ValueError(
+                "baseline intent names must not contain exclamation impersonator characters"
+            )
+        if _contains_plus_impostor(name):
+            # A plus-shaped character reads as the joining mark in
+            # listings yet compares as a different identity, so it
+            # impersonates the joined spelling the same way an
+            # exclamation impostor does.
+            raise ValueError(
+                "baseline intent names must not contain plus impersonator characters"
+            )
+        if _contains_cross_impostor(name):
+            # A cross-shaped character reads as the letter x joining
+            # mark in listings yet compares as a different identity,
+            # so it impersonates the crossed spelling the same way a
+            # plus impostor does.
+            raise ValueError(
+                "baseline intent names must not contain cross impersonator characters"
+            )
+        if _contains_division_impostor(name):
+            # A division-shaped character reads as the slash separator
+            # in listings yet compares as a different identity, so it
+            # impersonates the divided spelling the same way a cross
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain division impersonator characters"
+            )
+        if _contains_grave_impostor(name):
+            # A grave-shaped character reads as the shell substitution
+            # backtick in listings yet compares as a different
+            # identity, so it impersonates the quoted spelling the
+            # same way a division impostor does.
+            raise ValueError(
+                "baseline intent names must not contain grave impersonator characters"
             )
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
@@ -1402,6 +1810,72 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # redirected spelling the same way a brace
             # impostor does.
             raise ValueError(f"{prefix} intent must not contain angle impersonator characters")
+        if _contains_pipe_impostor(name):
+            # A pipe-shaped character reads as the shell pipe
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the piped spelling the same
+            # way an angle impostor does.
+            raise ValueError(f"{prefix} intent must not contain pipe impersonator characters")
+        if _contains_tilde_impostor(name):
+            # A tilde-shaped character reads as the home directory
+            # marker in listings yet compares as a different identity,
+            # so it impersonates the tilded spelling the same way a
+            # pipe impostor does.
+            raise ValueError(f"{prefix} intent must not contain tilde impersonator characters")
+        if _contains_caret_impostor(name):
+            # A caret-shaped character reads as the pattern anchor in
+            # listings yet compares as a different identity, so it
+            # impersonates the anchored spelling the same way a tilde
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain caret impersonator characters")
+        if _contains_hash_impostor(name):
+            # A hash-shaped character reads as the fragment marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the hashed spelling the same way a caret
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain hash impersonator characters")
+        if _contains_ampersand_impostor(name):
+            # An ampersand-shaped character reads as the query
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the joined spelling the
+            # same way a hash impostor does.
+            raise ValueError(f"{prefix} intent must not contain ampersand impersonator characters")
+        if _contains_question_impostor(name):
+            # A question-shaped character reads as the query marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the questioned spelling the same way an
+            # ampersand impostor does.
+            raise ValueError(f"{prefix} intent must not contain question impersonator characters")
+        if _contains_exclamation_impostor(name):
+            # An exclamation-shaped character reads as the history
+            # expansion mark in listings yet compares as a different
+            # identity, so it impersonates the exclaimed spelling the
+            # same way a question impostor does.
+            raise ValueError(f"{prefix} intent must not contain exclamation impersonator characters")
+        if _contains_plus_impostor(name):
+            # A plus-shaped character reads as the joining mark in
+            # listings yet compares as a different identity, so it
+            # impersonates the joined spelling the same way an
+            # exclamation impostor does.
+            raise ValueError(f"{prefix} intent must not contain plus impersonator characters")
+        if _contains_cross_impostor(name):
+            # A cross-shaped character reads as the letter x joining
+            # mark in listings yet compares as a different identity,
+            # so it impersonates the crossed spelling the same way a
+            # plus impostor does.
+            raise ValueError(f"{prefix} intent must not contain cross impersonator characters")
+        if _contains_division_impostor(name):
+            # A division-shaped character reads as the slash separator
+            # in listings yet compares as a different identity, so it
+            # impersonates the divided spelling the same way a cross
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain division impersonator characters")
+        if _contains_grave_impostor(name):
+            # A grave-shaped character reads as the shell substitution
+            # backtick in listings yet compares as a different
+            # identity, so it impersonates the quoted spelling the
+            # same way a division impostor does.
+            raise ValueError(f"{prefix} intent must not contain grave impersonator characters")
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -1686,6 +2160,94 @@ def _validate_confusion_pairs(
             # impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain angle impersonator characters"
+            )
+        if any(_contains_pipe_impostor(label) for label in (expected, predicted)):
+            # A pipe-shaped character reads as the shell pipe
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the piped spelling the same
+            # way an angle impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain pipe impersonator characters"
+            )
+        if any(_contains_tilde_impostor(label) for label in (expected, predicted)):
+            # A tilde-shaped character reads as the home directory
+            # marker in listings yet compares as a different identity,
+            # so it impersonates the tilded spelling the same way a
+            # pipe impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain tilde impersonator characters"
+            )
+        if any(_contains_caret_impostor(label) for label in (expected, predicted)):
+            # A caret-shaped character reads as the pattern anchor in
+            # listings yet compares as a different identity, so it
+            # impersonates the anchored spelling the same way a tilde
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain caret impersonator characters"
+            )
+        if any(_contains_hash_impostor(label) for label in (expected, predicted)):
+            # A hash-shaped character reads as the fragment marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the hashed spelling the same way a caret
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain hash impersonator characters"
+            )
+        if any(_contains_ampersand_impostor(label) for label in (expected, predicted)):
+            # An ampersand-shaped character reads as the query
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the joined spelling the
+            # same way a hash impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain ampersand impersonator characters"
+            )
+        if any(_contains_question_impostor(label) for label in (expected, predicted)):
+            # A question-shaped character reads as the query marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the questioned spelling the same way an
+            # ampersand impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain question impersonator characters"
+            )
+        if any(_contains_exclamation_impostor(label) for label in (expected, predicted)):
+            # An exclamation-shaped character reads as the history
+            # expansion mark in listings yet compares as a different
+            # identity, so it impersonates the exclaimed spelling the
+            # same way a question impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain exclamation impersonator characters"
+            )
+        if any(_contains_plus_impostor(label) for label in (expected, predicted)):
+            # A plus-shaped character reads as the joining mark in
+            # listings yet compares as a different identity, so it
+            # impersonates the joined spelling the same way an
+            # exclamation impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain plus impersonator characters"
+            )
+        if any(_contains_cross_impostor(label) for label in (expected, predicted)):
+            # A cross-shaped character reads as the letter x joining
+            # mark in listings yet compares as a different identity,
+            # so it impersonates the crossed spelling the same way a
+            # plus impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain cross impersonator characters"
+            )
+        if any(_contains_division_impostor(label) for label in (expected, predicted)):
+            # A division-shaped character reads as the slash separator
+            # in listings yet compares as a different identity, so it
+            # impersonates the divided spelling the same way a cross
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain division impersonator characters"
+            )
+        if any(_contains_grave_impostor(label) for label in (expected, predicted)):
+            # A grave-shaped character reads as the shell substitution
+            # backtick in listings yet compares as a different
+            # identity, so it impersonates the quoted spelling the
+            # same way a division impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain grave impersonator characters"
             )
         if any(
             char.isspace() and char != " "
@@ -2266,6 +2828,94 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain angle impersonator characters"
                 )
+            if _contains_pipe_impostor(name):
+                # A pipe-shaped character reads as the shell pipe
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the piped spelling the
+                # same way an angle impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain pipe impersonator characters"
+                )
+            if _contains_tilde_impostor(name):
+                # A tilde-shaped character reads as the home directory
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the tilded spelling the
+                # same way a pipe impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain tilde impersonator characters"
+                )
+            if _contains_caret_impostor(name):
+                # A caret-shaped character reads as the pattern anchor
+                # in listings yet compares as a different identity, so
+                # it impersonates the anchored spelling the same way a
+                # tilde impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain caret impersonator characters"
+                )
+            if _contains_hash_impostor(name):
+                # A hash-shaped character reads as the fragment marker
+                # in listings yet compares as a different identity, so
+                # it impersonates the hashed spelling the same way a
+                # caret impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain hash impersonator characters"
+                )
+            if _contains_ampersand_impostor(name):
+                # An ampersand-shaped character reads as the query
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the joined spelling the
+                # same way a hash impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain ampersand impersonator characters"
+                )
+            if _contains_question_impostor(name):
+                # A question-shaped character reads as the query
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the questioned spelling
+                # the same way an ampersand impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain question impersonator characters"
+                )
+            if _contains_exclamation_impostor(name):
+                # An exclamation-shaped character reads as the history
+                # expansion mark in listings yet compares as a
+                # different identity, so it impersonates the exclaimed
+                # spelling the same way a question impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain exclamation impersonator characters"
+                )
+            if _contains_plus_impostor(name):
+                # A plus-shaped character reads as the joining mark in
+                # listings yet compares as a different identity, so it
+                # impersonates the joined spelling the same way an
+                # exclamation impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain plus impersonator characters"
+                )
+            if _contains_cross_impostor(name):
+                # A cross-shaped character reads as the letter x
+                # joining mark in listings yet compares as a different
+                # identity, so it impersonates the crossed spelling
+                # the same way a plus impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain cross impersonator characters"
+                )
+            if _contains_division_impostor(name):
+                # A division-shaped character reads as the slash
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the divided spelling
+                # the same way a cross impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain division impersonator characters"
+                )
+            if _contains_grave_impostor(name):
+                # A grave-shaped character reads as the shell
+                # substitution backtick in listings yet compares as a
+                # different identity, so it impersonates the quoted
+                # spelling the same way a division impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain grave impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -2583,6 +3233,94 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "weakest_intents must not contain angle impersonator characters"
                 )
+            if _contains_pipe_impostor(item):
+                # A pipe-shaped character reads as the shell pipe
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the piped spelling the
+                # same way an angle impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain pipe impersonator characters"
+                )
+            if _contains_tilde_impostor(item):
+                # A tilde-shaped character reads as the home directory
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the tilded spelling the
+                # same way a pipe impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain tilde impersonator characters"
+                )
+            if _contains_caret_impostor(item):
+                # A caret-shaped character reads as the pattern anchor
+                # in listings yet compares as a different identity, so
+                # it impersonates the anchored spelling the same way a
+                # tilde impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain caret impersonator characters"
+                )
+            if _contains_hash_impostor(item):
+                # A hash-shaped character reads as the fragment marker
+                # in listings yet compares as a different identity, so
+                # it impersonates the hashed spelling the same way a
+                # caret impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain hash impersonator characters"
+                )
+            if _contains_ampersand_impostor(item):
+                # An ampersand-shaped character reads as the query
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the joined spelling the
+                # same way a hash impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain ampersand impersonator characters"
+                )
+            if _contains_question_impostor(item):
+                # A question-shaped character reads as the query
+                # marker in listings yet compares as a different
+                # identity, so it impersonates the questioned spelling
+                # the same way an ampersand impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain question impersonator characters"
+                )
+            if _contains_exclamation_impostor(item):
+                # An exclamation-shaped character reads as the history
+                # expansion mark in listings yet compares as a
+                # different identity, so it impersonates the exclaimed
+                # spelling the same way a question impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain exclamation impersonator characters"
+                )
+            if _contains_plus_impostor(item):
+                # A plus-shaped character reads as the joining mark in
+                # listings yet compares as a different identity, so it
+                # impersonates the joined spelling the same way an
+                # exclamation impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain plus impersonator characters"
+                )
+            if _contains_cross_impostor(item):
+                # A cross-shaped character reads as the letter x
+                # joining mark in listings yet compares as a different
+                # identity, so it impersonates the crossed spelling
+                # the same way a plus impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain cross impersonator characters"
+                )
+            if _contains_division_impostor(item):
+                # A division-shaped character reads as the slash
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the divided spelling
+                # the same way a cross impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain division impersonator characters"
+                )
+            if _contains_grave_impostor(item):
+                # A grave-shaped character reads as the shell
+                # substitution backtick in listings yet compares as a
+                # different identity, so it impersonates the quoted
+                # spelling the same way a division impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain grave impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -2807,6 +3545,94 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain angle impersonator characters"
             )
+        if _contains_pipe_impostor(weakest_route):
+            # A pipe-shaped character reads as the shell pipe
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the piped spelling the same
+            # way an angle impostor does.
+            raise ValueError(
+                "weakest_route must not contain pipe impersonator characters"
+            )
+        if _contains_tilde_impostor(weakest_route):
+            # A tilde-shaped character reads as the home directory
+            # marker in listings yet compares as a different identity,
+            # so it impersonates the tilded spelling the same way a
+            # pipe impostor does.
+            raise ValueError(
+                "weakest_route must not contain tilde impersonator characters"
+            )
+        if _contains_caret_impostor(weakest_route):
+            # A caret-shaped character reads as the pattern anchor in
+            # listings yet compares as a different identity, so it
+            # impersonates the anchored spelling the same way a tilde
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain caret impersonator characters"
+            )
+        if _contains_hash_impostor(weakest_route):
+            # A hash-shaped character reads as the fragment marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the hashed spelling the same way a caret
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain hash impersonator characters"
+            )
+        if _contains_ampersand_impostor(weakest_route):
+            # An ampersand-shaped character reads as the query
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the joined spelling the
+            # same way a hash impostor does.
+            raise ValueError(
+                "weakest_route must not contain ampersand impersonator characters"
+            )
+        if _contains_question_impostor(weakest_route):
+            # A question-shaped character reads as the query marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the questioned spelling the same way an
+            # ampersand impostor does.
+            raise ValueError(
+                "weakest_route must not contain question impersonator characters"
+            )
+        if _contains_exclamation_impostor(weakest_route):
+            # An exclamation-shaped character reads as the history
+            # expansion mark in listings yet compares as a different
+            # identity, so it impersonates the exclaimed spelling the
+            # same way a question impostor does.
+            raise ValueError(
+                "weakest_route must not contain exclamation impersonator characters"
+            )
+        if _contains_plus_impostor(weakest_route):
+            # A plus-shaped character reads as the joining mark in
+            # listings yet compares as a different identity, so it
+            # impersonates the joined spelling the same way an
+            # exclamation impostor does.
+            raise ValueError(
+                "weakest_route must not contain plus impersonator characters"
+            )
+        if _contains_cross_impostor(weakest_route):
+            # A cross-shaped character reads as the letter x joining
+            # mark in listings yet compares as a different identity,
+            # so it impersonates the crossed spelling the same way a
+            # plus impostor does.
+            raise ValueError(
+                "weakest_route must not contain cross impersonator characters"
+            )
+        if _contains_division_impostor(weakest_route):
+            # A division-shaped character reads as the slash separator
+            # in listings yet compares as a different identity, so it
+            # impersonates the divided spelling the same way a cross
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain division impersonator characters"
+            )
+        if _contains_grave_impostor(weakest_route):
+            # A grave-shaped character reads as the shell substitution
+            # backtick in listings yet compares as a different
+            # identity, so it impersonates the quoted spelling the
+            # same way a division impostor does.
+            raise ValueError(
+                "weakest_route must not contain grave impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -2979,6 +3805,101 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # impostor does.
                     raise ValueError(
                         "by_route route names must not contain angle impersonator characters"
+                    )
+                if _contains_pipe_impostor(route_name):
+                    # A pipe-shaped character reads as the shell pipe
+                    # separator in listings yet compares as a
+                    # different identity, so it impersonates the piped
+                    # spelling the same way an angle impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain pipe impersonator characters"
+                    )
+                if _contains_tilde_impostor(route_name):
+                    # A tilde-shaped character reads as the home
+                    # directory marker in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # tilded spelling the same way a pipe impostor
+                    # does.
+                    raise ValueError(
+                        "by_route route names must not contain tilde impersonator characters"
+                    )
+                if _contains_caret_impostor(route_name):
+                    # A caret-shaped character reads as the pattern
+                    # anchor in listings yet compares as a different
+                    # identity, so it impersonates the anchored
+                    # spelling the same way a tilde impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain caret impersonator characters"
+                    )
+                if _contains_hash_impostor(route_name):
+                    # A hash-shaped character reads as the fragment
+                    # marker in listings yet compares as a different
+                    # identity, so it impersonates the hashed spelling
+                    # the same way a caret impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain hash impersonator characters"
+                    )
+                if _contains_ampersand_impostor(route_name):
+                    # An ampersand-shaped character reads as the query
+                    # separator in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # joined spelling the same way a hash impostor
+                    # does.
+                    raise ValueError(
+                        "by_route route names must not contain ampersand impersonator characters"
+                    )
+                if _contains_question_impostor(route_name):
+                    # A question-shaped character reads as the query
+                    # marker in listings yet compares as a different
+                    # identity, so it impersonates the questioned
+                    # spelling the same way an ampersand impostor
+                    # does.
+                    raise ValueError(
+                        "by_route route names must not contain question impersonator characters"
+                    )
+                if _contains_exclamation_impostor(route_name):
+                    # An exclamation-shaped character reads as the
+                    # history expansion mark in listings yet compares
+                    # as a different identity, so it impersonates the
+                    # exclaimed spelling the same way a question
+                    # impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain exclamation impersonator characters"
+                    )
+                if _contains_plus_impostor(route_name):
+                    # A plus-shaped character reads as the joining
+                    # mark in listings yet compares as a different
+                    # identity, so it impersonates the joined spelling
+                    # the same way an exclamation impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain plus impersonator characters"
+                    )
+                if _contains_cross_impostor(route_name):
+                    # A cross-shaped character reads as the letter x
+                    # joining mark in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # crossed spelling the same way a plus impostor
+                    # does.
+                    raise ValueError(
+                        "by_route route names must not contain cross impersonator characters"
+                    )
+                if _contains_division_impostor(route_name):
+                    # A division-shaped character reads as the slash
+                    # separator in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # divided spelling the same way a cross impostor
+                    # does.
+                    raise ValueError(
+                        "by_route route names must not contain division impersonator characters"
+                    )
+                if _contains_grave_impostor(route_name):
+                    # A grave-shaped character reads as the shell
+                    # substitution backtick in listings yet compares
+                    # as a different identity, so it impersonates the
+                    # quoted spelling the same way a division impostor
+                    # does.
+                    raise ValueError(
+                        "by_route route names must not contain grave impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")

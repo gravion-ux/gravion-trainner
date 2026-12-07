@@ -2074,6 +2074,121 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostor_intent_names_rejected(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character in an intent
+        # name reads as the separator or marker in listings
+        # yet names an intent no recomputation can match, so
+        # record labels, baseline names, regression entries,
+        # confusion pairs and quoted summaries all reject it,
+        # while clean names score as before. The dental click
+        # and modifier-letter vertical lines fail with the pipe
+        # reason, not the Latin Extended-B or spacing-modifier
+        # one, and the turned ampersand with the ampersand
+        # reason, not the letterlike-symbol one. A plain ASCII
+        # pipe or ampersand stays valid in a label.
+        for bad_char, family in (
+            ("\uff5c", "pipe"),
+            ("\u2223", "pipe"),
+            ("\u2016", "pipe"),
+            ("\u2758", "pipe"),
+            ("\u23b8", "pipe"),
+            ("\u01c0", "pipe"),
+            ("\u02c8", "pipe"),
+            ("\u02cc", "pipe"),
+            ("\uff5e", "tilde"),
+            ("\u223c", "tilde"),
+            ("\u223d", "tilde"),
+            ("\ufe4b", "tilde"),
+            ("\u0303", "tilde"),
+            ("\uff3e", "caret"),
+            ("\u2038", "caret"),
+            ("\u2303", "caret"),
+            ("\uff03", "hash"),
+            ("\u266f", "hash"),
+            ("\u2317", "hash"),
+            ("\uff06", "ampersand"),
+            ("\u204a", "ampersand"),
+            ("\u214b", "ampersand"),
+            ("\uff1f", "question"),
+            ("\u00bf", "question"),
+            ("\u2047", "question"),
+            ("\u2048", "question"),
+            ("\u203d", "question"),
+            ("\uff01", "exclamation"),
+            ("\u00a1", "exclamation"),
+            ("\u203c", "exclamation"),
+            ("\u2049", "exclamation"),
+            ("\uff0b", "plus"),
+            ("\u229e", "plus"),
+            ("\u2795", "plus"),
+            ("\u271a", "plus"),
+            ("\u271b", "plus"),
+            ("\u00d7", "cross"),
+            ("\u2715", "cross"),
+            ("\u2716", "cross"),
+            ("\u2717", "cross"),
+            ("\u2718", "cross"),
+            ("\u2a2f", "cross"),
+            ("\u271c", "cross"),
+            ("\u2629", "cross"),
+            ("\u00f7", "division"),
+            ("\u27cc", "division"),
+            ("\uff40", "grave"),
+            ("\u2035", "grave"),
+        ):
+            bad = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                promotion_gate(
+                    {"accuracy": 0.9},
+                    {
+                        "accuracy": 0.95,
+                        "regressions": [{"intent": bad, "drop": 0.1}],
+                    },
+                    tests_passed=True,
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {"expected": bad, "predicted": "chat", "count": 1}
+                        ],
+                        "total": 1,
+                        "correct": 0,
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad: 0.5}})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"weakest_intents": [bad]})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"weakest_route": bad})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report(
+                    {
+                        "weakest_route": "chat",
+                        "by_route": {"chat": 1, bad: 1},
+                        "total": 2,
+                    }
+                )
+        report = accuracy_report(
+            [
+                {"expected_intent": "chat|support", "predicted_intent": "chat|support"},
+                {"expected_intent": "hacker&help", "predicted_intent": "hacker&help"},
+            ]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compatibility_folding_characters_in_intent_names_rejected(self):
         # An intent name is matched across records and
         # reports, so a compatibility-folding form

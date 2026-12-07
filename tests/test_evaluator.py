@@ -1977,6 +1977,73 @@ class EvaluateClientModelTests(unittest.TestCase):
         )
         self.assertEqual(client.base_url, "https://api.example.com/v1;x")
 
+    def test_client_rejects_ascii_pipe_tilde_caret_plus_ampersand_exclamation_backslash_backtick_in_base_url_host_and_path(self):
+        # An ASCII pipe, tilde, caret, plus, ampersand,
+        # exclamation mark, backslash or backtick in the
+        # host or path reads as the separator or marker
+        # in listings yet names a different host or
+        # routes the request to a different path, so the
+        # API key would travel to an endpoint nobody can
+        # match to the one stated, as the matching
+        # impostor does. A plain ASCII colon port and a
+        # plain ASCII semicolon path segment stay usable.
+        for bad_url, family in (
+            ("https://api|example.com/v1", "pipe"),
+            ("https://api.example.com/v1|x", "pipe"),
+            ("https://api~example.com/v1", "tilde"),
+            ("https://api.example.com/v1~x", "tilde"),
+            ("https://api^example.com/v1", "caret"),
+            ("https://api.example.com/v1^x", "caret"),
+            ("https://api+example.com/v1", "plus"),
+            ("https://api.example.com/v1+x", "plus"),
+            ("https://api&example.com/v1", "ampersand"),
+            ("https://api.example.com/v1&x", "ampersand"),
+            ("https://api!example.com/v1", "exclamation"),
+            ("https://api.example.com/v1!x", "exclamation"),
+            ("https://api\\example.com/v1", "backslash"),
+            ("https://api.example.com/v1\\x", "backslash"),
+            ("https://api`example.com/v1", "backtick"),
+            ("https://api.example.com/v1`x", "backtick"),
+        ):
+            with self.assertRaisesRegex(
+                ValueError, f"base_url (hostname|path) must not contain {family}"
+            ):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+        client = OpenAICompatibleClient(
+            base_url="https://api.example.com:8080/v1;x",
+            model="plain-model",
+            api_key="key",
+        )
+        self.assertEqual(client.base_url, "https://api.example.com:8080/v1;x")
+
+    def test_client_names_dental_click_vertical_lines_as_pipe_and_turned_ampersand_as_ampersand(self):
+        # The dental click and modifier-letter vertical
+        # lines read as the shell pipe separator and the
+        # turned ampersand reads as the query separator
+        # in listings, yet their Unicode names say
+        # nothing about pipes or ampersands, so the
+        # generic range checks would name them Latin
+        # Extended-B, spacing modifier or letterlike
+        # symbol instead: the endpoint checks name them
+        # by family, as pipe and ampersand impostors,
+        # in the host and in the path.
+        for bad_url, family in (
+            ("https://api\u01c0example.com/v1", "pipe impersonator"),
+            ("https://api\u02c8example.com/v1", "pipe impersonator"),
+            ("https://api\u02ccexample.com/v1", "pipe impersonator"),
+            ("https://api.example.com/v1\u01c0x", "pipe impersonator"),
+            ("https://api.example.com/v1\u02c8x", "pipe impersonator"),
+            ("https://api.example.com/v1\u02ccx", "pipe impersonator"),
+            ("https://api\u214bexample.com/v1", "ampersand impersonator"),
+            ("https://api.example.com/v1\u214bx", "ampersand impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+
     def test_client_rejects_dash_impostor_base_url_hostname_and_path(self):
         # A dash-shaped character in the host reads as
         # the hyphen in listings yet names a different

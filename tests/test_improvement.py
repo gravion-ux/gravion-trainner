@@ -420,6 +420,84 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("don't.npy", _npy_bytes("<f8", (2,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 4)
 
+    def test_count_parameters_in_npz_rejects_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_entry_names(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character reads as
+        # the separator or marker in listings yet
+        # compares as a different entry name, so it
+        # impersonates the clean entry and one stored
+        # array could be counted twice behind a
+        # clean-looking listing, as a dash impostor
+        # does. The dental click and modifier-letter
+        # vertical lines fail with the pipe reason, not
+        # the Latin Extended-B or spacing-modifier one,
+        # and the turned ampersand with the ampersand
+        # reason, not the letterlike-symbol one. A plain
+        # ASCII pipe in an entry name stays valid.
+        for bad_name, pattern in (
+            ("chat\uff5csupport.npy", "pipe impersonator"),
+            ("chat\u2223support.npy", "pipe impersonator"),
+            ("chat\u2016support.npy", "pipe impersonator"),
+            ("chat\u2758support.npy", "pipe impersonator"),
+            ("chat\u23b8support.npy", "pipe impersonator"),
+            ("chat\u01c0support.npy", "pipe impersonator"),
+            ("chat\u02c8support.npy", "pipe impersonator"),
+            ("chat\u02ccsupport.npy", "pipe impersonator"),
+            ("chat\uff5esupport.npy", "tilde impersonator"),
+            ("chat\u223csupport.npy", "tilde impersonator"),
+            ("chat\u223dsupport.npy", "tilde impersonator"),
+            ("chat\ufe4bsupport.npy", "tilde impersonator"),
+            ("chat\u0303support.npy", "tilde impersonator"),
+            ("chat\uff3esupport.npy", "caret impersonator"),
+            ("chat\u2038support.npy", "caret impersonator"),
+            ("chat\u2303support.npy", "caret impersonator"),
+            ("chat\uff03support.npy", "hash impersonator"),
+            ("chat\u266fsupport.npy", "hash impersonator"),
+            ("chat\u2317support.npy", "hash impersonator"),
+            ("chat\uff06support.npy", "ampersand impersonator"),
+            ("chat\u204asupport.npy", "ampersand impersonator"),
+            ("chat\u214bsupport.npy", "ampersand impersonator"),
+            ("chat\uff1fsupport.npy", "question impersonator"),
+            ("chat\u00bfsupport.npy", "question impersonator"),
+            ("chat\u2047support.npy", "question impersonator"),
+            ("chat\u2048support.npy", "question impersonator"),
+            ("chat\u203dsupport.npy", "question impersonator"),
+            ("chat\uff01support.npy", "exclamation impersonator"),
+            ("chat\u00a1support.npy", "exclamation impersonator"),
+            ("chat\u203csupport.npy", "exclamation impersonator"),
+            ("chat\u2049support.npy", "exclamation impersonator"),
+            ("chat\uff0bsupport.npy", "plus impersonator"),
+            ("chat\u229esupport.npy", "plus impersonator"),
+            ("chat\u2795support.npy", "plus impersonator"),
+            ("chat\u271asupport.npy", "plus impersonator"),
+            ("chat\u271bsupport.npy", "plus impersonator"),
+            ("chat\u00d7support.npy", "cross impersonator"),
+            ("chat\u2715support.npy", "cross impersonator"),
+            ("chat\u2716support.npy", "cross impersonator"),
+            ("chat\u2717support.npy", "cross impersonator"),
+            ("chat\u2718support.npy", "cross impersonator"),
+            ("chat\u2a2fsupport.npy", "cross impersonator"),
+            ("chat\u271csupport.npy", "cross impersonator"),
+            ("chat\u2629support.npy", "cross impersonator"),
+            ("chat\u00f7support.npy", "division impersonator"),
+            ("chat\u27ccsupport.npy", "division impersonator"),
+            ("chat\uff40support.npy", "grave impersonator"),
+            ("chat\u2035support.npy", "grave impersonator"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("chat|support.npy", _npy_bytes("<f8", (2,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_compatibility_folding_entry_name(self):
         # A halfwidth Katakana form, small form
         # variant, CJK radical, Kangxi radical,
@@ -741,6 +819,94 @@ class ParameterTests(unittest.TestCase):
             ("\u02c3", "angle impersonator"),
             ("\u276e", "angle impersonator"),
             ("\u276f", "angle impersonator"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "chat" + bad_char + "support",
+            }
+            with self.assertRaisesRegex(ValueError, pattern):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, pattern):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_mistakes(log)
+        clean = {
+            "prompt": "hi",
+            "rejected": "bad",
+            "corrected": "good",
+            "route": "chat_support",
+        }
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostor_mistake_routes_rejected(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character reads as
+        # the separator or marker in listings yet
+        # compares as a different route, so it splits
+        # one route into two groups nobody can tell
+        # apart in listings: the loader and the
+        # direct-caller paths all reject it, while a
+        # clean route fingerprints as before. The dental
+        # click and modifier-letter vertical lines fail
+        # with the pipe reason, not the Latin Extended-B
+        # or spacing-modifier one, and the turned
+        # ampersand with the ampersand reason, not the
+        # letterlike-symbol one.
+        for bad_char, pattern in (
+            ("\uff5c", "pipe impersonator"),
+            ("\u2223", "pipe impersonator"),
+            ("\u2016", "pipe impersonator"),
+            ("\u2758", "pipe impersonator"),
+            ("\u23b8", "pipe impersonator"),
+            ("\u01c0", "pipe impersonator"),
+            ("\u02c8", "pipe impersonator"),
+            ("\u02cc", "pipe impersonator"),
+            ("\uff5e", "tilde impersonator"),
+            ("\u223c", "tilde impersonator"),
+            ("\u223d", "tilde impersonator"),
+            ("\ufe4b", "tilde impersonator"),
+            ("\u0303", "tilde impersonator"),
+            ("\uff3e", "caret impersonator"),
+            ("\u2038", "caret impersonator"),
+            ("\u2303", "caret impersonator"),
+            ("\uff03", "hash impersonator"),
+            ("\u266f", "hash impersonator"),
+            ("\u2317", "hash impersonator"),
+            ("\uff06", "ampersand impersonator"),
+            ("\u204a", "ampersand impersonator"),
+            ("\u214b", "ampersand impersonator"),
+            ("\uff1f", "question impersonator"),
+            ("\u00bf", "question impersonator"),
+            ("\u2047", "question impersonator"),
+            ("\u2048", "question impersonator"),
+            ("\u203d", "question impersonator"),
+            ("\uff01", "exclamation impersonator"),
+            ("\u00a1", "exclamation impersonator"),
+            ("\u203c", "exclamation impersonator"),
+            ("\u2049", "exclamation impersonator"),
+            ("\uff0b", "plus impersonator"),
+            ("\u229e", "plus impersonator"),
+            ("\u2795", "plus impersonator"),
+            ("\u271a", "plus impersonator"),
+            ("\u271b", "plus impersonator"),
+            ("\u00d7", "cross impersonator"),
+            ("\u2715", "cross impersonator"),
+            ("\u2716", "cross impersonator"),
+            ("\u2717", "cross impersonator"),
+            ("\u2718", "cross impersonator"),
+            ("\u2a2f", "cross impersonator"),
+            ("\u271c", "cross impersonator"),
+            ("\u2629", "cross impersonator"),
+            ("\u00f7", "division impersonator"),
+            ("\u27cc", "division impersonator"),
+            ("\uff40", "grave impersonator"),
+            ("\u2035", "grave impersonator"),
         ):
             record = {
                 "prompt": "hi",
@@ -1753,6 +1919,92 @@ class ParameterTests(unittest.TestCase):
             catalog.write_text(
                 json.dumps(
                     {"models": [{"id": "gravion_chat", "parameter_count": 3}]}
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                count_catalog_parameters(catalog)["catalog_parameters"], 3
+            )
+
+    def test_count_catalog_parameters_rejects_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_ids(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character reads as
+        # the separator or marker in listings yet
+        # compares as a different id, so it impersonates
+        # the clean id and double-counts its parameters,
+        # as a dash impostor does. The dental click and
+        # modifier-letter vertical lines fail with the
+        # pipe reason, not the Latin Extended-B or
+        # spacing-modifier one, and the turned ampersand
+        # with the ampersand reason, not the
+        # letterlike-symbol one. A plain ASCII pipe stays
+        # valid: piped ids use it.
+        for bad_id, family in (
+            ("gravion\uff5cchat", "pipe"),
+            ("gravion\u2223chat", "pipe"),
+            ("gravion\u2016chat", "pipe"),
+            ("gravion\u2758chat", "pipe"),
+            ("gravion\u23b8chat", "pipe"),
+            ("gravion\u01c0chat", "pipe"),
+            ("gravion\u02c8chat", "pipe"),
+            ("gravion\u02ccchat", "pipe"),
+            ("gravion\uff5echat", "tilde"),
+            ("gravion\u223cchat", "tilde"),
+            ("gravion\u223dchat", "tilde"),
+            ("gravion\ufe4bchat", "tilde"),
+            ("gravion\u0303chat", "tilde"),
+            ("gravion\uff3echat", "caret"),
+            ("gravion\u2038chat", "caret"),
+            ("gravion\u2303chat", "caret"),
+            ("gravion\uff03chat", "hash"),
+            ("gravion\u266fchat", "hash"),
+            ("gravion\u2317chat", "hash"),
+            ("gravion\uff06chat", "ampersand"),
+            ("gravion\u204achat", "ampersand"),
+            ("gravion\u214bchat", "ampersand"),
+            ("gravion\uff1fchat", "question"),
+            ("gravion\u00bfchat", "question"),
+            ("gravion\u2047chat", "question"),
+            ("gravion\u2048chat", "question"),
+            ("gravion\u203dchat", "question"),
+            ("gravion\uff01chat", "exclamation"),
+            ("gravion\u00a1chat", "exclamation"),
+            ("gravion\u203cchat", "exclamation"),
+            ("gravion\u2049chat", "exclamation"),
+            ("gravion\uff0bchat", "plus"),
+            ("gravion\u229echat", "plus"),
+            ("gravion\u2795chat", "plus"),
+            ("gravion\u271achat", "plus"),
+            ("gravion\u271bchat", "plus"),
+            ("gravion\u00d7chat", "cross"),
+            ("gravion\u2715chat", "cross"),
+            ("gravion\u2716chat", "cross"),
+            ("gravion\u2717chat", "cross"),
+            ("gravion\u2718chat", "cross"),
+            ("gravion\u2a2fchat", "cross"),
+            ("gravion\u271cchat", "cross"),
+            ("gravion\u2629chat", "cross"),
+            ("gravion\u00f7chat", "division"),
+            ("gravion\u27ccchat", "division"),
+            ("gravion\uff40chat", "grave"),
+            ("gravion\u2035chat", "grave"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": bad_id, "parameter_count": 3}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {"models": [{"id": "gravion|chat", "parameter_count": 3}]}
                 ),
                 encoding="utf-8",
             )
@@ -2897,6 +3149,89 @@ class ParameterTests(unittest.TestCase):
             cases, {"Model*A": responder, "Model-B": responder}
         )
         self.assertEqual(report["responders"], ["Model*A", "Model-B"])
+
+    def test_dialogue_cross_check_rejects_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostor_responder_names(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character reads as
+        # the separator or marker in the report yet keys
+        # scores separately, so it reports one responder
+        # as two: it fails before any responder is called,
+        # as a dash impostor does, while a plain ASCII
+        # pipe stays a usable name. The dental click and
+        # modifier-letter vertical lines fail with the pipe
+        # reason, not the Latin Extended-B or
+        # spacing-modifier one, and the turned ampersand
+        # with the ampersand reason, not the
+        # letterlike-symbol one.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        for bad_name, family in (
+            ("Model\uff5cA", "pipe impersonator"),
+            ("Model\u2223A", "pipe impersonator"),
+            ("Model\u2016A", "pipe impersonator"),
+            ("Model\u2758A", "pipe impersonator"),
+            ("Model\u23b8A", "pipe impersonator"),
+            ("Model\u01c0A", "pipe impersonator"),
+            ("Model\u02c8A", "pipe impersonator"),
+            ("Model\u02ccA", "pipe impersonator"),
+            ("Model\uff5eA", "tilde impersonator"),
+            ("Model\u223cA", "tilde impersonator"),
+            ("Model\u223dA", "tilde impersonator"),
+            ("Model\ufe4bA", "tilde impersonator"),
+            ("Model\u0303A", "tilde impersonator"),
+            ("Model\uff3eA", "caret impersonator"),
+            ("Model\u2038A", "caret impersonator"),
+            ("Model\u2303A", "caret impersonator"),
+            ("Model\uff03A", "hash impersonator"),
+            ("Model\u266fA", "hash impersonator"),
+            ("Model\u2317A", "hash impersonator"),
+            ("Model\uff06A", "ampersand impersonator"),
+            ("Model\u204aA", "ampersand impersonator"),
+            ("Model\u214bA", "ampersand impersonator"),
+            ("Model\uff1fA", "question impersonator"),
+            ("Model\u00bfA", "question impersonator"),
+            ("Model\u2047A", "question impersonator"),
+            ("Model\u2048A", "question impersonator"),
+            ("Model\u203dA", "question impersonator"),
+            ("Model\uff01A", "exclamation impersonator"),
+            ("Model\u00a1A", "exclamation impersonator"),
+            ("Model\u203cA", "exclamation impersonator"),
+            ("Model\u2049A", "exclamation impersonator"),
+            ("Model\uff0bA", "plus impersonator"),
+            ("Model\u229eA", "plus impersonator"),
+            ("Model\u2795A", "plus impersonator"),
+            ("Model\u271aA", "plus impersonator"),
+            ("Model\u271bA", "plus impersonator"),
+            ("Model\u00d7A", "cross impersonator"),
+            ("Model\u2715A", "cross impersonator"),
+            ("Model\u2716A", "cross impersonator"),
+            ("Model\u2717A", "cross impersonator"),
+            ("Model\u2718A", "cross impersonator"),
+            ("Model\u2a2fA", "cross impersonator"),
+            ("Model\u271cA", "cross impersonator"),
+            ("Model\u2629A", "cross impersonator"),
+            ("Model\u00f7A", "division impersonator"),
+            ("Model\u27ccA", "division impersonator"),
+            ("Model\uff40A", "grave impersonator"),
+            ("Model\u2035A", "grave impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    cases, {"Model-A": responder, bad_name: responder}
+                )
+        self.assertEqual(calls, [])
+        report = dialogue_cross_check(
+            cases, {"Model|A": responder, "Model-B": responder}
+        )
+        self.assertEqual(report["responders"], ["Model-B", "Model|A"])
 
     def test_dialogue_cross_check_orders_responders_on_folded_names(self):
         # Responder names fold the way intent names fold:
