@@ -6377,7 +6377,15 @@ class ParameterNamingTests(unittest.TestCase):
             real_dir = Path(tmp) / "real"
             real_dir.mkdir()
             link_dir = Path(tmp) / "link"
-            os.symlink(real_dir, link_dir, target_is_directory=True)
+            try:
+                os.symlink(real_dir, link_dir, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                # Windows only lets an unelevated process create a symlink
+                # when Developer Mode is on, and some containers refuse it
+                # outright.  The code under test is not at fault: the platform
+                # cannot build the fixture, so the check is skipped rather
+                # than failed.
+                self.skipTest("directory symlink creation is unavailable")
             result = count_parameters_in_paths(
                 [link_dir / "weights.json", real_dir / "weights.json"]
             )
