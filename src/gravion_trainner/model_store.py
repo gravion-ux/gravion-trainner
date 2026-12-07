@@ -20,6 +20,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -38,6 +39,8 @@ SUPPORTED_FORMATS = ("gguf", "safetensors")
 SLOT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 IGNORED_STORE_FILES = frozenset({MANIFEST_NAME, "server.log"})
 VRAM_CACHE_SECONDS = 30.0
+VRAM_TOTAL_ENV = "GRAVION_VRAM_TOTAL_BYTES"
+VRAM_FREE_ENV = "GRAVION_VRAM_FREE_BYTES"
 _VRAM_CACHE: dict[str, Any] = {}
 
 __all__ = [
@@ -45,11 +48,14 @@ __all__ = [
     "MANIFEST_NAME",
     "SLOT_NAME_PATTERN",
     "STORE_ENV",
+    "VRAM_FREE_ENV",
+    "VRAM_TOTAL_ENV",
     "ModelServer",
     "ModelSlot",
     "WeightFile",
     "capacity_report",
     "discover_slots",
+    "graphics_memory",
     "host_resources",
     "load_manifest",
     "register_slot",
@@ -417,10 +423,132 @@ def required_bytes(slot: ModelSlot) -> int:
 # --------------------------------------------------------------------------
 
 
+def _read_int_file(path: Path) -> int:
+    """Read a whole-number file, and report zero when it cannot be read."""
+    try:
+        return int(path.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def _stated_graphics_memory() -> tuple[int, int] | None:
+    """The graphics-memory reading the operator stated, if any.
+
+    Some machines publish their graphics memory through a device tool that
+    this module deliberately does not name. An operator who knows the real
+    number can state it, and the stated number is used as it is given.
+    """
+    raw_total = os.environ.get(VRAM_TOTAL_ENV, "").strip()
+    if not raw_total:
+        return None
+    try:
+        total = int(raw_total)
+    except ValueError:
+        return None
+    raw_free = os.environ.get(VRAM_FREE_ENV, "").strip()
+    try:
+        free = int(raw_free) if raw_free else 0
+    except ValueError:
+        free = 0
+    return max(total, 0), max(free, 0)
+
+
+def _linux_graphics_memory() -> tuple[int, int]:
+    """The graphics memory the kernel reports for the display devices.
+
+    The kernel exposes it per device under the display tree of the system
+    interface, whatever the device is, so no device tool is needed and none
+    is named. The largest device is the one a model would be loaded into.
+    """
+    total = 0
+    free = 0
+    try:
+        devices = sorted(Path("/sys/class/drm").glob("card[0-9]*"))
+    except OSError:
+        return 0, 0
+    for card in devices:
+        device = card / "device"
+        device_total = _read_int_file(device / "mem_info_vram_total")
+        if device_total > total:
+            total = device_total
+            free = _read_int_file(device / "mem_info_vram_free")
+    return total, free
+
+
+def _windows_graphics_memory() -> tuple[int, int]:
+    """The graphics memory the operating system reports for the adapters.
+
+    The reading comes from the system's own adapter inventory, so it does
+    not depend on a device tool being installed. The field it reads counts
+    in 32 bits, so an adapter with more than 4 GB of memory is reported at
+    that ceiling: the answer errs low, and an operator who knows the real
+    number can state it in the environment.
+    """
+    command = (
+        "Get-CimInstance -ClassName Win32_VideoController | "
+        "Select-Object -ExpandProperty AdapterRAM"
+    )
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0, 0
+    total = 0
+    for line in (result.stdout or "").splitlines():
+        text = line.strip()
+        if text.isdigit():
+            total = max(total, int(text))
+    return total, 0
+
+
+def _macos_graphics_memory() -> tuple[int, int]:
+    """The graphics memory the system profiler reports."""
+    try:
+        result = subprocess.run(
+            ["system_profiler", "SPDisplaysDataType"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0, 0
+    total = 0
+    for match in re.finditer(
+        r"VRAM[^0-9]*([0-9]+)\s*GB", result.stdout or "", re.IGNORECASE
+    ):
+        total = max(total, int(match.group(1)) * 1024**3)
+    return total, 0
+
+
+def graphics_memory() -> tuple[int, int]:
+    """Total and free graphics memory, as the system reports it.
+
+    The reading never depends on a device tool: it comes from the system's
+    own inventory, and an operator who knows a more exact number can state
+    it in the environment. A machine that reports nothing reports zero
+    rather than a guess.
+    """
+    stated = _stated_graphics_memory()
+    if stated is not None:
+        return stated
+    if os.name == "nt":
+        return _windows_graphics_memory()
+    if sys.platform == "darwin":
+        return _macos_graphics_memory()
+    return _linux_graphics_memory()
+
+
 def host_resources(*, refresh: bool = False) -> dict[str, Any]:
     """What this machine has: memory, graphics memory and processors.
 
-    The graphics-memory probe shells out to a vendor tool, which can take
+    The graphics-memory probe asks the operating system, which can take
     seconds to answer, so its reading is cached for a short while. Pass
     ``refresh=True`` to measure again.
     """
@@ -466,28 +594,7 @@ def host_resources(*, refresh: bool = False) -> dict[str, Any]:
     if cached is not None and not refresh and time.time() - cached[0] < VRAM_CACHE_SECONDS:
         vram_total, vram_free = cached[1], cached[2]
     else:
-        tool = shutil.which("nvidia-smi")
-        if tool:
-            try:
-                result = subprocess.run(
-                    [
-                        tool,
-                        "--query-gpu=memory.total,memory.free",
-                        "--format=csv,noheader,nounits",
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=15,
-                    check=False,
-                )
-                first = (result.stdout or "").strip().splitlines()
-                if first:
-                    total_mb, free_mb = (int(part.strip()) for part in first[0].split(",")[:2])
-                    vram_total = total_mb * 1024 * 1024
-                    vram_free = free_mb * 1024 * 1024
-            except (OSError, ValueError, subprocess.SubprocessError):
-                vram_total = 0
-                vram_free = 0
+        vram_total, vram_free = graphics_memory()
         _VRAM_CACHE["reading"] = (time.time(), vram_total, vram_free)
 
     return {
