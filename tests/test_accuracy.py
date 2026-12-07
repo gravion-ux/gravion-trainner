@@ -1932,6 +1932,70 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_underscore_and_quote_impostor_intent_names_rejected(self):
+        # A non-ASCII underscore or typographic quote
+        # in an intent name reads as the separator or
+        # quote character in listings yet names an
+        # intent no recomputation can match, so record
+        # labels, baseline names, regression entries,
+        # confusion pairs and quoted summaries all
+        # reject it, while clean names score as before.
+        # The modifier-letter apostrophes fail with
+        # the quote reason, not the spacing-modifier
+        # one. A plain ASCII underscore or apostrophe
+        # stays valid.
+        for bad_char, family in (
+            ("\uff3f", "underscore"),
+            ("\u203f", "underscore"),
+            ("\u2040", "underscore"),
+            ("\ufe4f", "underscore"),
+            ("\u2019", "quote"),
+            ("\u201c", "quote"),
+            ("\u201d", "quote"),
+            ("\u02b9", "quote"),
+            ("\u02ba", "quote"),
+            ("\u2032", "quote"),
+            ("\u2033", "quote"),
+        ):
+            bad = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                promotion_gate(
+                    {"accuracy": 0.9},
+                    {
+                        "accuracy": 0.95,
+                        "regressions": [{"intent": bad, "drop": 0.1}],
+                    },
+                    tests_passed=True,
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {"expected": bad, "predicted": "chat", "count": 1}
+                        ],
+                        "total": 1,
+                        "correct": 0,
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"weakest_intents": [bad]})
+        report = accuracy_report(
+            [
+                {"expected_intent": "hacker_help", "predicted_intent": "hacker_help"},
+                {"expected_intent": "don't", "predicted_intent": "don't"},
+            ]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compatibility_folding_characters_in_intent_names_rejected(self):
         # An intent name is matched across records and
         # reports, so a compatibility-folding form
@@ -2274,6 +2338,52 @@ class AccuracyCliTests(unittest.TestCase):
             }
         )
         self.assertEqual(compact["weakest"], ["chat.support"])
+
+    def test_compact_report_rejects_underscore_and_quote_impostor_intent_and_route_names(self):
+        # The compact summary is what progress logs
+        # quote, so its intent and route identities
+        # reject a non-ASCII underscore or typographic
+        # quote the way record labels and baseline names
+        # do: a quoted name carrying one matches no
+        # recomputation. The modifier-letter apostrophes
+        # fail with the quote reason, not the
+        # spacing-modifier one. A plain ASCII underscore
+        # or apostrophe stays valid in every name.
+        for bad_char, pattern in (
+            ("\uff3f", "underscore impersonator"),
+            ("\u203f", "underscore impersonator"),
+            ("\u2040", "underscore impersonator"),
+            ("\ufe4f", "underscore impersonator"),
+            ("\u2019", "quote impersonator"),
+            ("\u201c", "quote impersonator"),
+            ("\u02b9", "quote impersonator"),
+            ("\u02ba", "quote impersonator"),
+            ("\u2032", "quote impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"per_intent": {"ch" + bad_char + "at": 0.5}})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"weakest_intents": ["ch" + bad_char + "at"]})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"weakest_route": "ch" + bad_char + "at"})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "weakest_route": "chat",
+                        "by_route": {"chat": 1, "ch" + bad_char + "at": 1},
+                        "total": 2,
+                    }
+                )
+        compact = compact_report(
+            {
+                "per_intent": {"hacker_help": 0.5},
+                "weakest_intents": ["hacker_help"],
+                "weakest_route": "don't",
+                "by_route": {"don't": 2},
+                "total": 2,
+            }
+        )
+        self.assertEqual(compact["weakest"], ["hacker_help"])
 
     def test_promotion_gate_rejects_malformed_regression_numbers(self):
         # A supplied regression entry blocks promotion,

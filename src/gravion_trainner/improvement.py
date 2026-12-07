@@ -145,6 +145,36 @@ def _contains_dash_impostor(value: str) -> bool:
     )
 
 
+def _contains_underscore_impostor(value: str) -> bool:
+    # A non-ASCII underscore reads as the
+    # separator underscore in listings yet
+    # compares as a different identity, so it
+    # impersonates the underscored spelling the
+    # same way a dash impostor does: any
+    # connector punctuation other than the
+    # ASCII underscore itself. The ASCII
+    # underscore stays valid.
+    return any(
+        unicodedata.category(char) == "Pc" and char != "_"
+        for char in value
+    )
+
+
+def _contains_quote_impostor(value: str) -> bool:
+    # A typographic quote, modifier-letter
+    # apostrophe or prime reads as the quote
+    # character in listings yet compares as a
+    # different identity, so it impersonates
+    # the quoted spelling the same way an
+    # underscore impostor does. Only the
+    # typographic forms are listed; the ASCII
+    # quotes stay valid.
+    return any(
+        char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -237,6 +267,16 @@ def _lookalike_letter_family(value: str) -> str | None:
     # them. The family name is returned so the verdict
     # names which form was found, as project identities do.
     for char in value:
+        if _contains_quote_impostor(char):
+            # A modifier-letter apostrophe or prime
+            # (U+02B9/U+02BA) is both a spacing
+            # modifier and a quote: the quote check
+            # below names it as a quote, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # the compatibility check already skips
+            # the small-form dashes and dots.
+            continue
         if "\u0100" <= char <= "\u017f":
             return "Latin Extended-A"
         if "\u0180" <= char <= "\u024f":
@@ -471,6 +511,24 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain dash impersonator characters"
             )
+        if _contains_underscore_impostor(route):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(route):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain quote impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in route):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -653,6 +711,24 @@ def _fold_route_name(value: Any) -> str:
             # can name.
             raise ValueError(
                 "mistake route must not contain dash impersonator characters"
+            )
+        if _contains_underscore_impostor(value):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "mistake route must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(value):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "mistake route must not contain quote impersonator characters"
             )
         if any(char.isspace() and char != " " for char in value):
             # The loader rejects a route carrying a
@@ -1603,6 +1679,24 @@ def dialogue_cross_check(
             # impostor does.
             raise ValueError(
                 "Responder names must not contain dash impersonator characters"
+            )
+        if _contains_underscore_impostor(responder_name):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "Responder names must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(responder_name):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "Responder names must not contain quote impersonator characters"
             )
         if any(char.isspace() and char != " " for char in responder_name):
             # A non-plain-space whitespace character

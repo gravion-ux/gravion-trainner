@@ -91,6 +91,36 @@ def _contains_dash_impostor(value: str) -> bool:
     )
 
 
+def _contains_underscore_impostor(value: str) -> bool:
+    # A non-ASCII underscore reads as the
+    # separator underscore in listings yet
+    # compares as a different identity, so it
+    # impersonates the underscored spelling the
+    # same way a dash impostor does: any
+    # connector punctuation other than the
+    # ASCII underscore itself. The ASCII
+    # underscore stays valid.
+    return any(
+        unicodedata.category(char) == "Pc" and char != "_"
+        for char in value
+    )
+
+
+def _contains_quote_impostor(value: str) -> bool:
+    # A typographic quote, modifier-letter
+    # apostrophe or prime reads as the quote
+    # character in listings yet compares as a
+    # different identity, so it impersonates
+    # the quoted spelling the same way an
+    # underscore impostor does. Only the
+    # typographic forms are listed; the ASCII
+    # quotes stay valid.
+    return any(
+        char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -183,6 +213,16 @@ def _lookalike_letter_family(value: str) -> str | None:
     # them. The family name is returned so the verdict
     # names which form was found, as project identities do.
     for char in value:
+        if _contains_quote_impostor(char):
+            # A modifier-letter apostrophe or prime
+            # (U+02B9/U+02BA) is both a spacing
+            # modifier and a quote: the quote check
+            # below names it as a quote, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # the compatibility check already skips
+            # the small-form dashes and dots.
+            continue
         if "\u0100" <= char <= "\u017f":
             return "Latin Extended-A"
         if "\u0180" <= char <= "\u024f":
@@ -339,6 +379,20 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # intent into two groups the same way a
                 # slash impostor does.
                 raise ValueError(f"{label} must not contain dash impersonator characters")
+            if _contains_underscore_impostor(value):
+                # A non-ASCII underscore reads as the
+                # separator underscore in listings yet
+                # compares as a different identity, so it
+                # impersonates the underscored spelling
+                # the same way a dash impostor does.
+                raise ValueError(f"{label} must not contain underscore impersonator characters")
+            if _contains_quote_impostor(value):
+                # A typographic quote reads as the quote
+                # character in listings yet compares as a
+                # different identity, so it impersonates
+                # the quoted spelling the same way an
+                # underscore impostor does.
+                raise ValueError(f"{label} must not contain quote impersonator characters")
             if any(char.isspace() and char != " " for char in value):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -537,6 +591,24 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain dash impersonator characters"
                 )
+            if _contains_underscore_impostor(name):
+                # A non-ASCII underscore reads as the
+                # separator underscore in listings yet
+                # compares as a different identity, so it
+                # impersonates the underscored spelling
+                # the same way a dash impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain underscore impersonator characters"
+                )
+            if _contains_quote_impostor(name):
+                # A typographic quote reads as the quote
+                # character in listings yet compares as a
+                # different identity, so it impersonates
+                # the quoted spelling the same way an
+                # underscore impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain quote impersonator characters"
+                )
             if any(char.isspace() and char != " " for char in name):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -683,6 +755,24 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             # same way a slash impostor does.
             raise ValueError(
                 "baseline intent names must not contain dash impersonator characters"
+            )
+        if _contains_underscore_impostor(name):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "baseline intent names must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(name):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "baseline intent names must not contain quote impersonator characters"
             )
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
@@ -1053,6 +1143,20 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # entry blocks promotion under a name nobody
             # can see the same way a slash impostor does.
             raise ValueError(f"{prefix} intent must not contain dash impersonator characters")
+        if _contains_underscore_impostor(name):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(f"{prefix} intent must not contain underscore impersonator characters")
+        if _contains_quote_impostor(name):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(f"{prefix} intent must not contain quote impersonator characters")
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -1274,6 +1378,24 @@ def _validate_confusion_pairs(
             # same way a slash impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain dash impersonator characters"
+            )
+        if any(_contains_underscore_impostor(label) for label in (expected, predicted)):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain underscore impersonator characters"
+            )
+        if any(_contains_quote_impostor(label) for label in (expected, predicted)):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain quote impersonator characters"
             )
         if any(
             char.isspace() and char != " "
@@ -1791,6 +1913,24 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain dash impersonator characters"
                 )
+            if _contains_underscore_impostor(name):
+                # A non-ASCII underscore reads as the
+                # separator underscore in listings yet
+                # compares as a different identity, so it
+                # impersonates the underscored spelling
+                # the same way a dash impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain underscore impersonator characters"
+                )
+            if _contains_quote_impostor(name):
+                # A typographic quote reads as the quote
+                # character in listings yet compares as a
+                # different identity, so it impersonates
+                # the quoted spelling the same way an
+                # underscore impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain quote impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -2045,6 +2185,24 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "weakest_intents must not contain dash impersonator characters"
                 )
+            if _contains_underscore_impostor(item):
+                # A non-ASCII underscore reads as the
+                # separator underscore in listings yet
+                # compares as a different identity, so it
+                # impersonates the underscored spelling
+                # the same way a dash impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain underscore impersonator characters"
+                )
+            if _contains_quote_impostor(item):
+                # A typographic quote reads as the quote
+                # character in listings yet compares as a
+                # different identity, so it impersonates
+                # the quoted spelling the same way an
+                # underscore impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain quote impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -2206,6 +2364,24 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain dash impersonator characters"
             )
+        if _contains_underscore_impostor(weakest_route):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "weakest_route must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(weakest_route):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "weakest_route must not contain quote impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -2315,6 +2491,24 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # route names use it.
                     raise ValueError(
                         "by_route route names must not contain dash impersonator characters"
+                    )
+                if _contains_underscore_impostor(route_name):
+                    # A non-ASCII underscore reads as the
+                    # separator underscore in listings yet
+                    # compares as a different identity, so it
+                    # impersonates the underscored spelling
+                    # the same way a dash impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain underscore impersonator characters"
+                    )
+                if _contains_quote_impostor(route_name):
+                    # A typographic quote reads as the quote
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates
+                    # the quoted spelling the same way an
+                    # underscore impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain quote impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")

@@ -137,6 +137,36 @@ def _contains_dash_impostor(value: str) -> bool:
     )
 
 
+def _contains_underscore_impostor(value: str) -> bool:
+    # A non-ASCII underscore reads as the
+    # separator underscore in listings yet
+    # compares as a different identity, so it
+    # impersonates the underscored spelling the
+    # same way a dash impostor does: any
+    # connector punctuation other than the
+    # ASCII underscore itself. The ASCII
+    # underscore stays valid.
+    return any(
+        unicodedata.category(char) == "Pc" and char != "_"
+        for char in value
+    )
+
+
+def _contains_quote_impostor(value: str) -> bool:
+    # A typographic quote, modifier-letter
+    # apostrophe or prime reads as the quote
+    # character in listings yet compares as a
+    # different identity, so it impersonates
+    # the quoted spelling the same way an
+    # underscore impostor does. Only the
+    # typographic forms are listed; the ASCII
+    # quotes stay valid.
+    return any(
+        char in "\u02b9\u02ba\u2018\u2019\u201c\u201d\u2032\u2033"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -229,6 +259,16 @@ def _lookalike_letter_family(value: str) -> str | None:
     # them. The family name is returned so the verdict
     # names which form was found, as project identities do.
     for char in value:
+        if _contains_quote_impostor(char):
+            # A modifier-letter apostrophe or prime
+            # (U+02B9/U+02BA) is both a spacing
+            # modifier and a quote: the quote check
+            # below names it as a quote, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # the compatibility check already skips
+            # the small-form dashes and dots.
+            continue
         if "\u0100" <= char <= "\u017f":
             return "Latin Extended-A"
         if "\u0180" <= char <= "\u024f":
@@ -409,6 +449,24 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain dash impersonator characters"
             )
+        if _contains_underscore_impostor(case_id):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(case_id):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain quote impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in case_id):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -553,6 +611,24 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain dash impersonator characters"
                     )
+                if _contains_underscore_impostor(value):
+                    # A non-ASCII underscore reads as the
+                    # separator underscore in listings yet
+                    # compares as a different identity, so it
+                    # impersonates the underscored spelling
+                    # the same way a dash impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain underscore impersonator characters"
+                    )
+                if _contains_quote_impostor(value):
+                    # A typographic quote reads as the quote
+                    # character in listings yet compares as a
+                    # different identity, so it impersonates
+                    # the quoted spelling the same way an
+                    # underscore impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain quote impersonator characters"
+                    )
                 if any(char.isspace() and char != " " for char in value):
                     # A non-plain-space whitespace character
                     # renders as a plain space in listings yet
@@ -682,6 +758,20 @@ def case_fingerprint(case: EvalCase) -> str:
         # in an intent for the same reason: a direct
         # caller gets the same verdict.
         raise ValueError("case intent must not contain dash impersonator characters")
+    if _contains_underscore_impostor(case.intent):
+        # A non-ASCII underscore reads as the
+        # separator underscore in listings yet
+        # compares as a different identity, so it
+        # impersonates the underscored spelling
+        # the same way a dash impostor does.
+        raise ValueError("case intent must not contain underscore impersonator characters")
+    if _contains_quote_impostor(case.intent):
+        # A typographic quote reads as the quote
+        # character in listings yet compares as a
+        # different identity, so it impersonates
+        # the quoted spelling the same way an
+        # underscore impostor does.
+        raise ValueError("case intent must not contain quote impersonator characters")
     if any(char.isspace() and char != " " for char in case.intent):
         # The loader rejects a non-plain-space
         # whitespace character in an intent for the
@@ -895,6 +985,24 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain dash impersonator characters"
             )
+        if _contains_underscore_impostor(case.case_id):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "case id must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(case.case_id):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "case id must not contain quote impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in case.case_id):
             # The loader rejects a non-plain-space
             # whitespace character in an id for the same
@@ -993,6 +1101,24 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # verdict.
             raise ValueError(
                 f"Case {case.case_id} intent must not contain dash impersonator characters"
+            )
+        if _contains_underscore_impostor(case.intent):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(case.intent):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain quote impersonator characters"
             )
         if any(char.isspace() and char != " " for char in case.intent):
             # The loader rejects a non-plain-space
@@ -1285,6 +1411,24 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain dash impersonator characters"
             )
+        if _contains_underscore_impostor(self.model):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "model must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(self.model):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "model must not contain quote impersonator characters"
+            )
 
         try:
             parsed = urlsplit(self.base_url)
@@ -1412,6 +1556,24 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain dash impersonator characters"
             )
+        if _contains_underscore_impostor(hostname):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "base_url hostname must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(hostname):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "base_url hostname must not contain quote impersonator characters"
+            )
         # The path is the other half of the endpoint
         # identity: the hostname checks above cover
         # only the host, so a lookalike in the path
@@ -1476,6 +1638,24 @@ class OpenAICompatibleClient:
             # hyphenated path segments use it.
             raise ValueError(
                 "base_url path must not contain dash impersonator characters"
+            )
+        if _contains_underscore_impostor(path):
+            # A non-ASCII underscore reads as the
+            # separator underscore in listings yet
+            # compares as a different identity, so it
+            # impersonates the underscored spelling
+            # the same way a dash impostor does.
+            raise ValueError(
+                "base_url path must not contain underscore impersonator characters"
+            )
+        if _contains_quote_impostor(path):
+            # A typographic quote reads as the quote
+            # character in listings yet compares as a
+            # different identity, so it impersonates
+            # the quoted spelling the same way an
+            # underscore impostor does.
+            raise ValueError(
+                "base_url path must not contain quote impersonator characters"
             )
         if parsed.scheme == "http":
             hostname = parsed.hostname.lower().rstrip(".")
@@ -1697,6 +1877,20 @@ def evaluate(
         # model, so it fails here the same way as a
         # slash impostor does.
         raise ValueError("Client model name must not contain dash impersonator characters")
+    if isinstance(model_name, str) and _contains_underscore_impostor(model_name):
+        # A non-ASCII underscore reads as the
+        # separator underscore in listings yet
+        # compares as a different identity, so it
+        # impersonates the underscored spelling
+        # the same way a dash impostor does.
+        raise ValueError("Client model name must not contain underscore impersonator characters")
+    if isinstance(model_name, str) and _contains_quote_impostor(model_name):
+        # A typographic quote reads as the quote
+        # character in listings yet compares as a
+        # different identity, so it impersonates
+        # the quoted spelling the same way an
+        # underscore impostor does.
+        raise ValueError("Client model name must not contain quote impersonator characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

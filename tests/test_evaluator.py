@@ -867,6 +867,65 @@ class LookalikeIdentityTests(unittest.TestCase):
             path.write_text(rows, encoding="utf-8")
             self.assertEqual(len(load_dataset(path)), 1)
 
+    def test_dataset_fingerprint_and_dedupe_reject_underscore_and_quote_impostors(self):
+        # A non-ASCII underscore or typographic quote
+        # reads as the separator or quote character in
+        # listings yet compares as a different case, so
+        # it impersonates the clean id or intent the
+        # same way a dash impostor does: the loader,
+        # the fingerprint and the dedupe all reject it,
+        # while a plain ASCII underscore or apostrophe
+        # stays a usable id and intent. The
+        # modifier-letter apostrophes fail with the
+        # quote reason, not the spacing-modifier one.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, pattern in (
+            ("\uff3f", "underscore impersonator"),
+            ("\u203f", "underscore impersonator"),
+            ("\u2040", "underscore impersonator"),
+            ("\ufe4f", "underscore impersonator"),
+            ("\u2019", "quote impersonator"),
+            ("\u201c", "quote impersonator"),
+            ("\u02b9", "quote impersonator"),
+            ("\u02ba", "quote impersonator"),
+            ("\u2032", "quote impersonator"),
+        ):
+            bad_id = "case" + bad_char + "2"
+            bad_intent = "chat" + bad_char + "support"
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "' + bad_id + '", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_dataset(path)
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+                '"intent": "' + bad_intent + '"}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, pattern):
+                case_fingerprint(EvalCase("a", "p", ["x"], bad_intent))
+            with self.assertRaisesRegex(ValueError, pattern):
+                dedupe_cases([EvalCase(bad_id, "p", ["x"], "chat")])
+            with self.assertRaisesRegex(ValueError, pattern):
+                dedupe_cases([EvalCase("a", "p", ["x"], bad_intent)])
+        rows = (
+            '{"id": "case_1", "prompt": "p", "expected_contains": ["x"], '
+            '"intent": "don\'t"}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            self.assertEqual(len(load_dataset(path)), 1)
+
     def test_client_and_evaluate_reject_new_compatibility_and_lookalike_model_names(self):
         # A model name carrying a Roman numeral,
         # superscript, ordinal indicator, ligature,

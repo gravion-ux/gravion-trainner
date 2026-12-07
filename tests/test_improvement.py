@@ -306,6 +306,42 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("chat-support.npy", _npy_bytes("<f8", (2,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_underscore_and_quote_entry_names(self):
+        # A non-ASCII underscore or typographic quote
+        # reads as the separator or quote character in
+        # listings yet compares as a different entry
+        # name, so it impersonates the clean entry and
+        # one stored array could be counted twice behind
+        # a clean-looking listing, as a dash impostor
+        # does. The modifier-letter apostrophes fail
+        # with the quote reason, not the spacing-modifier
+        # one. A plain ASCII underscore or apostrophe
+        # in an entry name stays valid.
+        for bad_name, pattern in (
+            ("chat\uff3fsupport.npy", "underscore impersonator"),
+            ("chat\u203fsupport.npy", "underscore impersonator"),
+            ("chat\u2040support.npy", "underscore impersonator"),
+            ("chat\ufe4fsupport.npy", "underscore impersonator"),
+            ("chat\u2019support.npy", "quote impersonator"),
+            ("chat\u201csupport.npy", "quote impersonator"),
+            ("chat\u02b9support.npy", "quote impersonator"),
+            ("chat\u02basupport.npy", "quote impersonator"),
+            ("chat\u2032support.npy", "quote impersonator"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("chat_support.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("don't.npy", _npy_bytes("<f8", (2,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 4)
+
     def test_count_parameters_in_npz_rejects_compatibility_folding_entry_name(self):
         # A halfwidth Katakana form, small form
         # variant, CJK radical, Kangxi radical,
@@ -525,6 +561,51 @@ class ParameterTests(unittest.TestCase):
             "rejected": "bad",
             "corrected": "good",
             "route": "chat-support",
+        }
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_underscore_and_quote_impostor_mistake_routes_rejected(self):
+        # A non-ASCII underscore or typographic quote
+        # reads as the separator or quote character in
+        # listings yet compares as a different route, so
+        # it splits one route into two groups nobody can
+        # tell apart in listings: the loader and the
+        # direct-caller paths all reject it, while a
+        # clean route with a plain ASCII underscore or
+        # apostrophe fingerprints as before. The
+        # modifier-letter apostrophes fail with the
+        # quote reason, not the spacing-modifier one.
+        for bad_char, pattern in (
+            ("\uff3f", "underscore impersonator"),
+            ("\u203f", "underscore impersonator"),
+            ("\u2040", "underscore impersonator"),
+            ("\ufe4f", "underscore impersonator"),
+            ("\u2019", "quote impersonator"),
+            ("\u201c", "quote impersonator"),
+            ("\u02b9", "quote impersonator"),
+            ("\u02ba", "quote impersonator"),
+            ("\u2032", "quote impersonator"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "chat" + bad_char + "support",
+            }
+            with self.assertRaisesRegex(ValueError, pattern):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, pattern):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_mistakes(log)
+        clean = {
+            "prompt": "hi",
+            "rejected": "bad",
+            "corrected": "good",
+            "route": "chat_support",
         }
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
 
@@ -1395,6 +1476,49 @@ class ParameterTests(unittest.TestCase):
             catalog.write_text(
                 json.dumps(
                     {"models": [{"id": "gravion-chat", "parameter_count": 3}]}
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                count_catalog_parameters(catalog)["catalog_parameters"], 3
+            )
+
+    def test_count_catalog_parameters_rejects_underscore_and_quote_ids(self):
+        # A non-ASCII underscore or typographic quote
+        # reads as the separator or quote character in
+        # listings yet compares as a different id, so it
+        # impersonates the clean id and double-counts its
+        # parameters, as a dash impostor does. The
+        # modifier-letter apostrophes fail with the quote
+        # reason, not the spacing-modifier one. A plain
+        # ASCII underscore or apostrophe stays valid:
+        # underscored ids use them.
+        for bad_id, family in (
+            ("gravion\uff3fchat", "underscore"),
+            ("gravion\u203fchat", "underscore"),
+            ("gravion\u2040chat", "underscore"),
+            ("gravion\ufe4fchat", "underscore"),
+            ("gravion\u2019chat", "quote"),
+            ("gravion\u201cchat", "quote"),
+            ("gravion\u02b9chat", "quote"),
+            ("gravion\u02bachat", "quote"),
+            ("gravion\u2032chat", "quote"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": bad_id, "parameter_count": 3}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {"models": [{"id": "gravion_chat", "parameter_count": 3}]}
                 ),
                 encoding="utf-8",
             )
