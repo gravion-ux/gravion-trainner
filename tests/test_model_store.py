@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import threading
@@ -244,6 +245,23 @@ class CapacityTests(unittest.TestCase):
 
         self.assertGreaterEqual(host["processor_count"], 1)
         self.assertGreaterEqual(host["ram_total_bytes"], 0)
+
+    def test_the_graphics_probe_is_cached_between_calls(self):
+        host_resources(refresh=True)
+        calls = []
+
+        def fake_which(name):
+            calls.append(name)
+
+        original = shutil.which
+        shutil.which = fake_which
+        try:
+            host_resources()
+            self.assertEqual(calls, [])
+            host_resources(refresh=True)
+            self.assertEqual(calls, ["nvidia-smi"])
+        finally:
+            shutil.which = original
 
 
 class ServerCommandTests(unittest.TestCase):
