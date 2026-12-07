@@ -1611,6 +1611,112 @@ class ParameterTests(unittest.TestCase):
                 )
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_invisible_and_blank_rendering_structured_field_names_and_titles(self):
+        # A structured descr field name or title
+        # carrying an invisible character or a
+        # blank-rendering character shows as the
+        # clean field name in listings yet names a
+        # different field, so it impersonates the
+        # clean field name the same way one does in
+        # an entry name. A plain field name and a
+        # plain titled field stay usable. The header
+        # is version 3.0 so its UTF-8 text can carry
+        # the non-latin1 field names at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\u200b", "invisible characters"),
+            ("\u2060", "invisible characters"),
+            ("\u2800", "blank-rendering characters"),
+            ("\ufe00", "blank-rendering characters"),
+        ):
+            for descr_repr in (
+                f"[('we{char}ight', '<f4'), ('bias', '<f4')]",
+                f"[(('we{char}ight', 'weight'), '<f4'), ('bias', '<f4')]",
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    weights = Path(tmp) / "weights.npz"
+                    with zipfile.ZipFile(weights, "w") as archive:
+                        archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                        archive.writestr(
+                            "records.npy", structured_bytes(descr_repr)
+                        )
+                    with self.assertRaisesRegex(ValueError, family):
+                        count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes("[('weight', '<f4'), ('bias', '<f4')]"),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_cyrillic_and_greek_lookalike_structured_field_names_and_titles(self):
+        # A structured descr field name or title
+        # carrying a Cyrillic or Greek lookalike
+        # letter reads as the Latin letter it
+        # resembles in listings yet names a
+        # different field, so it impersonates the
+        # clean field name the same way one does in
+        # an entry name. A plain field name and a
+        # plain titled field stay usable. The header
+        # is version 3.0 so its UTF-8 text can carry
+        # the non-latin1 field names at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\u0430", "Cyrillic lookalike impersonator"),
+            ("\u0435", "Cyrillic lookalike impersonator"),
+            ("\u03b1", "Greek lookalike impersonator"),
+            ("\u03bf", "Greek lookalike impersonator"),
+        ):
+            for descr_repr in (
+                f"[('bi{char}s', '<f4'), ('weight', '<f4')]",
+                f"[(('bi{char}s', 'bias'), '<f4'), ('weight', '<f4')]",
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    weights = Path(tmp) / "weights.npz"
+                    with zipfile.ZipFile(weights, "w") as archive:
+                        archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                        archive.writestr(
+                            "records.npy", structured_bytes(descr_repr)
+                        )
+                    with self.assertRaisesRegex(ValueError, family):
+                        count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes("[('weight', '<f4'), ('bias', '<f4')]"),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_decomposed_structured_field_names(self):
         # A decomposed spelling (a base letter beside
         # its combining mark) renders as the composed

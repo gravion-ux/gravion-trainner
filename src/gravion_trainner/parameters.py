@@ -769,21 +769,48 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
     # A structured descr field name — stated name or
     # title — carries the same impostor checks the
     # archive entry names already use, in the same
-    # order: a dot-, slash-, dash-, underscore-,
-    # quote-, asterisk-, parenthesis-, bracket-,
-    # brace-, angle-, pipe-, tilde-, caret-, hash-,
-    # ampersand-, question-, exclamation-, plus-,
-    # cross-, division- or grave-shaped character in
-    # a field name reads as the ASCII separator or
-    # marker in listings yet names a different field,
-    # so it impersonates the clean field name the
-    # same way one does in an entry name. The
-    # decomposed check runs last, after the tilde
-    # check: a combining tilde on a composable letter
-    # is a tilde impostor, while a genuine decomposed
-    # spelling such as e with U+0301 is named as
-    # decomposed, the way the endpoint validators
-    # already order the two.
+    # order: an invisible character, a
+    # blank-rendering character, a Cyrillic or Greek
+    # lookalike letter, a dot-, slash-, dash-,
+    # underscore-, quote-, asterisk-, parenthesis-,
+    # bracket-, brace-, angle-, pipe-, tilde-,
+    # caret-, hash-, ampersand-, question-,
+    # exclamation-, plus-, cross-, division- or
+    # grave-shaped character in a field name reads
+    # as nothing, as the plain letter, or as the
+    # ASCII separator or marker in listings yet
+    # names a different field, so it impersonates
+    # the clean field name the same way one does
+    # in an entry name. The decomposed check runs
+    # last, after the tilde check: a combining
+    # tilde on a composable letter is a tilde
+    # impostor, while a genuine decomposed spelling
+    # such as e with U+0301 is named as decomposed,
+    # the way the endpoint validators already order
+    # the two.
+    if any(
+        unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+        for char in field_value
+    ):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"invisible characters: {name}"
+        )
+    if any(_is_blank_rendering(char) for char in field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"blank-rendering characters: {name}"
+        )
+    if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"Cyrillic lookalike impersonator characters: {name}"
+        )
+    if any(char in _GREEK_LOOKALIKE_LETTERS for char in field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"Greek lookalike impersonator characters: {name}"
+        )
     if _contains_dot_impostor(field_value):
         raise ValueError(
             "Weights archive entry field name must not contain "
