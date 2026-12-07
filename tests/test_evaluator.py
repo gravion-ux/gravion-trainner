@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 from decimal import Decimal
@@ -191,6 +193,80 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.assertEqual(report["case_count"], 3)
             self.assertEqual(report["average_score"], 1.0)
             self.assertEqual(report["model"], "mock-model")
+
+    def test_cli_evaluate_names_failed_case_in_printed_output(self):
+        # The command used to print only the compact
+        # accuracy numbers, so a client failure on one
+        # case stayed hidden behind the accuracy and
+        # only the JSON report named it: the printed
+        # output must name each failed case with its
+        # failure type, in case order.
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length) or b"{}")
+                if "TLS" in body["messages"][0]["content"]:
+                    self.send_response(500)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                payload = json.dumps({"choices": [{"message": {"content": "TLS provides encryption and names resolve."}}]})
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                dataset = root / "dataset.jsonl"
+                dataset.write_text(
+                    "\n".join(
+                        json.dumps(
+                            {
+                                "id": case_id,
+                                "prompt": prompt,
+                                "expected_contains": [phrase],
+                            }
+                        )
+                        for case_id, prompt, phrase in (
+                            ("c1", "Explain TLS", "encryption"),
+                            ("c2", "Explain DNS", "names"),
+                        )
+                    ),
+                    encoding="utf-8",
+                )
+                output = root / "report.json"
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout):
+                    code = trainner_main(
+                        [
+                            "evaluate",
+                            "--dataset",
+                            str(dataset),
+                            "--output",
+                            str(output),
+                            "--base-url",
+                            f"http://127.0.0.1:{server.server_port}/v1",
+                            "--model",
+                            "model-a",
+                        ]
+                    )
+                self.assertEqual(code, 0)
+                self.assertIn("Failures: c1 (RuntimeError)", stdout.getvalue())
+                report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertEqual(report["results"][0]["failure"], "RuntimeError")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
 class TrainnerValidationTests(unittest.TestCase):
     def test_rejects_empty_expected_phrase_list(self):

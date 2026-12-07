@@ -122,6 +122,26 @@ def main(argv: list[str] | None = None) -> int:
             report = evaluate(cases, client)
             output = _write_json(args.output, report)
             print(json.dumps(report["compact"], sort_keys=True))
+            # The printed compact carries only counts
+            # and scores, so a client failure on one
+            # case stayed hidden behind the accuracy
+            # number and only the JSON report named it:
+            # name each failed case with its failure
+            # type here, in case order, as the dialogue
+            # summary names its per-case failures.
+            failed = [
+                (result["id"], result["failure"])
+                for result in report["results"]
+                if "failure" in result
+            ]
+            if failed:
+                print(
+                    "Failures: "
+                    + "; ".join(
+                        f"{case_id} ({failure})"
+                        for case_id, failure in failed
+                    )
+                )
             print(f"Report: {output}")
             return 0
 
@@ -305,18 +325,22 @@ def main(argv: list[str] | None = None) -> int:
             # must be named there with its failed count,
             # not hidden behind the consensus number and
             # the JSON report alone, as evaluate names
-            # its per-case failures in the report.
-            failure_counts: dict[str, int] = {}
+            # its per-case failures in the report. A
+            # count alone still hides which cases failed:
+            # a responder failing one of two cases reads
+            # the same as one failing the other, so the
+            # line names each failed case id per responder.
+            failure_cases: dict[str, list[str]] = {}
             for entry in report["results"]:
                 for name in entry.get("failures", {}):
-                    failure_counts[name] = failure_counts.get(name, 0) + 1
-            if failure_counts:
+                    failure_cases.setdefault(name, []).append(entry["id"])
+            if failure_cases:
                 print(
                     "Failures: "
                     + "; ".join(
-                        f"{name} {count} case(s)"
-                        for name, count in sorted(
-                            failure_counts.items(),
+                        f"{name} {len(case_ids)} case(s): {', '.join(case_ids)}"
+                        for name, case_ids in sorted(
+                            failure_cases.items(),
                             key=lambda item: " ".join(
                                 unicodedata.normalize("NFC", item[0]).split()
                             ).casefold(),

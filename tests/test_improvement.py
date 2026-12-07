@@ -3720,6 +3720,89 @@ class CliTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
+    def test_cli_dialogue_names_failed_case_ids_per_responder(self):
+        # The summary used to name only the failed
+        # count per responder ("Failures: model-a 1
+        # case(s)"), so a responder failing one of two
+        # cases read the same as one failing the other
+        # and only the JSON report said which case it
+        # was: the summary must name each failed case
+        # id per responder, in case order.
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length) or b"{}")
+                prompt = body["messages"][0]["content"]
+                if (body.get("model") == "model-a" and "TLS" in prompt) or (
+                    body.get("model") == "model-b" and "DNS" in prompt
+                ):
+                    self.send_response(500)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                payload = json.dumps(
+                    {"choices": [{"message": {"content": "TLS provides encryption and names resolve."}}]}
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                dataset = root / "dataset.jsonl"
+                dataset.write_text(
+                    "\n".join(
+                        json.dumps(
+                            {
+                                "id": case_id,
+                                "prompt": prompt,
+                                "expected_contains": [phrase],
+                            }
+                        )
+                        for case_id, prompt, phrase in (
+                            ("c1", "Explain TLS", "encryption"),
+                            ("c2", "Explain DNS", "names"),
+                        )
+                    ),
+                    encoding="utf-8",
+                )
+                output = root / "dialogue.json"
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout):
+                    code = cli.main(
+                        [
+                            "dialogue",
+                            "--dataset",
+                            str(dataset),
+                            "--output",
+                            str(output),
+                            "--base-url",
+                            f"http://127.0.0.1:{server.server_port}/v1",
+                            "--model-a",
+                            "model-a",
+                            "--model-b",
+                            "model-b",
+                        ]
+                    )
+                self.assertEqual(code, 0)
+                self.assertIn(
+                    "Failures: model-a 1 case(s): c1; model-b 1 case(s): c2",
+                    stdout.getvalue(),
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
     def test_cli_accuracy_rejects_oversized_record_line(self):
         # Records files carry the dataset per-line
         # limit: an oversized line must fail with
