@@ -37,6 +37,8 @@ MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 SUPPORTED_FORMATS = ("gguf", "safetensors")
 SLOT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 IGNORED_STORE_FILES = frozenset({MANIFEST_NAME, "server.log"})
+VRAM_CACHE_SECONDS = 30.0
+_VRAM_CACHE: dict[str, Any] = {}
 
 __all__ = [
     "DEFAULT_STORE_NAME",
@@ -415,8 +417,13 @@ def required_bytes(slot: ModelSlot) -> int:
 # --------------------------------------------------------------------------
 
 
-def host_resources() -> dict[str, Any]:
-    """What this machine has: memory, graphics memory and processors."""
+def host_resources(*, refresh: bool = False) -> dict[str, Any]:
+    """What this machine has: memory, graphics memory and processors.
+
+    The graphics-memory probe shells out to a vendor tool, which can take
+    seconds to answer, so its reading is cached for a short while. Pass
+    ``refresh=True`` to measure again.
+    """
     total_bytes = 0
     available_bytes = 0
     if os.name == "nt":
@@ -455,28 +462,33 @@ def host_resources() -> dict[str, Any]:
 
     vram_total = 0
     vram_free = 0
-    tool = shutil.which("nvidia-smi")
-    if tool:
-        try:
-            result = subprocess.run(
-                [
-                    tool,
-                    "--query-gpu=memory.total,memory.free",
-                    "--format=csv,noheader,nounits",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=15,
-                check=False,
-            )
-            first = (result.stdout or "").strip().splitlines()
-            if first:
-                total_mb, free_mb = (int(part.strip()) for part in first[0].split(",")[:2])
-                vram_total = total_mb * 1024 * 1024
-                vram_free = free_mb * 1024 * 1024
-        except (OSError, ValueError, subprocess.SubprocessError):
-            vram_total = 0
-            vram_free = 0
+    cached = _VRAM_CACHE.get("reading")
+    if cached is not None and not refresh and time.time() - cached[0] < VRAM_CACHE_SECONDS:
+        vram_total, vram_free = cached[1], cached[2]
+    else:
+        tool = shutil.which("nvidia-smi")
+        if tool:
+            try:
+                result = subprocess.run(
+                    [
+                        tool,
+                        "--query-gpu=memory.total,memory.free",
+                        "--format=csv,noheader,nounits",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                first = (result.stdout or "").strip().splitlines()
+                if first:
+                    total_mb, free_mb = (int(part.strip()) for part in first[0].split(",")[:2])
+                    vram_total = total_mb * 1024 * 1024
+                    vram_free = free_mb * 1024 * 1024
+            except (OSError, ValueError, subprocess.SubprocessError):
+                vram_total = 0
+                vram_free = 0
+        _VRAM_CACHE["reading"] = (time.time(), vram_total, vram_free)
 
     return {
         "ram_total_bytes": total_bytes,
