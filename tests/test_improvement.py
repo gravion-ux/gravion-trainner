@@ -267,6 +267,37 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, family):
                     count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_new_compatibility_and_lookalike_entry_names(self):
+        # A Roman numeral, superscript or subscript,
+        # ordinal indicator, ligature, letterlike symbol,
+        # squared letter, small capital, IPA extension,
+        # spacing modifier or Latin Extended letter reads
+        # as the plain spelling in listings yet compares
+        # as a different entry name, so each impersonates
+        # the clean entry and one stored array could be
+        # counted twice behind a clean-looking listing,
+        # as a fullwidth letter does.
+        for bad_char, family in (
+            ("\u2163", "Roman numeral"),
+            ("\u00b2", "superscript or subscript"),
+            ("\u00aa", "ordinal indicator"),
+            ("\ufb01", "ligature"),
+            ("\u2116", "letterlike symbol"),
+            ("\U0001f130", "squared"),
+            ("\u1d00", "small capital"),
+            ("\u0259", "IPA extension"),
+            ("\u02b0", "spacing modifier"),
+            ("\u0101", "Latin Extended-A"),
+            ("\u1e01", "Latin Extended Additional"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(f"w{bad_char}.npy", _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, family):
+                    count_parameters_in_npz_file(weights)
+
     def test_invisible_characters_in_mistake_routes_rejected(self):
         # A route is matched across the fingerprint,
         # the dedupe and the summary, so a zero-width
@@ -332,6 +363,48 @@ class ParameterTests(unittest.TestCase):
             ("\u2f00", "Kangxi radical"),
             ("\u2460", "enclosed"),
             ("\U0001d400", "mathematical"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "ch" + bad_char + "t",
+            }
+            with self.assertRaisesRegex(ValueError, family):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, family):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_mistakes(log)
+        clean = {"prompt": "hi", "rejected": "bad", "corrected": "good", "route": "chat"}
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_new_compatibility_and_lookalike_characters_in_mistake_routes_rejected(self):
+        # A Roman numeral, superscript or subscript,
+        # ordinal indicator, ligature, letterlike symbol,
+        # squared letter, small capital, IPA extension,
+        # spacing modifier or Latin Extended letter in a
+        # route reads as the plain spelling in listings
+        # yet compares as a different route, so each
+        # splits one route into two groups nobody can
+        # tell apart: the loader and the direct-caller
+        # paths all reject it, while a clean route
+        # fingerprints as before.
+        for bad_char, family in (
+            ("\u2163", "Roman numeral"),
+            ("\u00b2", "superscript or subscript"),
+            ("\u00aa", "ordinal indicator"),
+            ("\ufb01", "ligature"),
+            ("\u2116", "letterlike symbol"),
+            ("\U0001f130", "squared"),
+            ("\u1d00", "small capital"),
+            ("\u0259", "IPA extension"),
+            ("\u02b0", "spacing modifier"),
+            ("\u0101", "Latin Extended-A"),
+            ("\u1e01", "Latin Extended Additional"),
         ):
             record = {
                 "prompt": "hi",
@@ -1084,6 +1157,40 @@ class ParameterTests(unittest.TestCase):
             result = count_catalog_parameters(catalog)
         self.assertEqual(result["models_missing_count"], ["web search", "caf\u00e9"])
 
+    def test_count_catalog_parameters_rejects_new_compatibility_and_lookalike_ids(self):
+        # A catalog model id carrying a Roman numeral,
+        # superscript or subscript, ordinal indicator,
+        # ligature, letterlike symbol, squared letter,
+        # small capital, IPA extension, spacing modifier
+        # or Latin Extended letter reads as the plain
+        # spelling in listings yet compares as a different
+        # id, so each impersonates the clean id and
+        # double-counts its parameters, as a fullwidth
+        # letter does.
+        for bad_char, family in (
+            ("\u2163", "Roman numeral"),
+            ("\u00b2", "superscript or subscript"),
+            ("\u00aa", "ordinal indicator"),
+            ("\ufb01", "ligature"),
+            ("\u2116", "letterlike symbol"),
+            ("\U0001f130", "squared"),
+            ("\u1d00", "small capital"),
+            ("\u0259", "IPA extension"),
+            ("\u02b0", "spacing modifier"),
+            ("\u0101", "Latin Extended-A"),
+            ("\u1e01", "Latin Extended Additional"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": "m" + bad_char, "parameter_count": 3}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
     def test_preference_pairs_skip_identical_outputs_and_gate_rejects_nan(self):
         # A pair whose rejected and corrected outputs match
         # teaches nothing, and a NaN score must fail loudly
@@ -1510,6 +1617,40 @@ class ParameterTests(unittest.TestCase):
             cases, {"a": lambda _p: full, "b": lambda _p: half}
         )
         self.assertEqual(report["disagreements"], ["c1"])
+
+    def test_dialogue_cross_check_rejects_new_compatibility_and_lookalike_responder_names(self):
+        # A responder name carrying a Roman numeral,
+        # superscript or subscript, ordinal indicator,
+        # ligature, letterlike symbol, squared letter,
+        # small capital, IPA extension, spacing modifier
+        # or Latin Extended letter reads as the plain
+        # spelling in the report yet keys scores
+        # separately, so it reports one responder as two
+        # the same way a fullwidth letter does.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["hi"])]
+        for bad_char, family in (
+            ("\u2163", "Roman numeral"),
+            ("\u00b2", "superscript or subscript"),
+            ("\u00aa", "ordinal indicator"),
+            ("\ufb01", "ligature"),
+            ("\u2116", "letterlike symbol"),
+            ("\U0001f130", "squared"),
+            ("\u1d00", "small capital"),
+            ("\u0259", "IPA extension"),
+            ("\u02b0", "spacing modifier"),
+            ("\u0101", "Latin Extended-A"),
+            ("\u1e01", "Latin Extended Additional"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    cases,
+                    {
+                        "a": lambda _p: "hi",
+                        "r" + bad_char + "s": lambda _p: "hi",
+                    },
+                )
 
     def test_dialogue_cross_check_uses_raw_coverage_not_rounded_score(self):
         # 19,999 of 20,000 phrases reports score 1.0

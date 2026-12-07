@@ -582,6 +582,115 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
 
+    def test_dataset_fingerprint_and_dedupe_reject_new_compatibility_families(self):
+        # A Roman numeral, superscript or subscript,
+        # ordinal indicator, ligature, letterlike symbol
+        # or squared letter reads as the plain spelling
+        # in listings yet compares as a different case,
+        # so each impersonates the clean id the same way
+        # a fullwidth letter does.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\u2163", "Roman numeral"),
+            ("\u00b2", "superscript or subscript"),
+            ("\u00aa", "ordinal indicator"),
+            ("\ufb01", "ligature"),
+            ("\u2116", "letterlike symbol"),
+            ("\U0001f130", "squared"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
+    def test_dataset_fingerprint_and_dedupe_reject_lookalike_letters(self):
+        # A small capital, IPA extension, spacing
+        # modifier or Latin Extended letter reads as the
+        # plain Latin letter it resembles in listings yet
+        # compares as a different case, so each
+        # impersonates the clean id the same way a
+        # lookalike letter does.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\u1d00", "small capital"),
+            ("\u0259", "IPA extension"),
+            ("\u02b0", "spacing modifier"),
+            ("\u0101", "Latin Extended-A"),
+            ("\u1e01", "Latin Extended Additional"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
+    def test_client_and_evaluate_reject_new_compatibility_and_lookalike_model_names(self):
+        # A model name carrying a Roman numeral,
+        # superscript, ordinal indicator, ligature,
+        # letterlike symbol, squared letter, small
+        # capital, IPA extension, spacing modifier or
+        # Latin Extended letter reads as the plain
+        # spelling in listings yet names a different
+        # model at the endpoint, so the endpoint client
+        # and the evaluate guard both reject it before
+        # any case runs, while a clean model name works.
+        calls = []
+
+        for bad_model, family in (
+            ("gpt-\u2163", "Roman numeral"),
+            ("model\u00b2", "superscript or subscript"),
+            ("model\u00aa", "ordinal indicator"),
+            ("\ufb01nal-model", "ligature"),
+            ("model-\u2116", "letterlike symbol"),
+            ("model-\U0001f130", "squared"),
+            ("gr\u1d00vion-model", "small capital"),
+            ("model-\u0259", "IPA extension"),
+            ("model-\u0101", "Latin Extended-A"),
+            ("model-\u02b0", "spacing modifier"),
+            ("model-\u1e01", "Latin Extended Additional"),
+        ):
+
+            class LookalikeModelClient:
+                model = bad_model
+
+                def complete(self, prompt):
+                    calls.append(prompt)
+                    return "the expectedphrase appears here"
+
+            case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+            with self.assertRaisesRegex(ValueError, family):
+                evaluate([case], LookalikeModelClient())
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="<redacted>",
+                )
+        self.assertEqual(calls, [])
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1", model="gravion-1", api_key="<redacted>"
+        )
+        self.assertEqual(client.model, "gravion-1")
+
     def test_non_lookalike_cyrillic_and_greek_letters_stay_valid(self):
         # Only the letters that look like Latin
         # letters or digits are rejected; other

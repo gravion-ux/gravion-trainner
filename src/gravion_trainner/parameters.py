@@ -85,10 +85,13 @@ def _contains_fullwidth(value: str) -> bool:
 def _compatibility_impostor_family(value: str) -> str | None:
     # A halfwidth Katakana form, small form variant,
     # CJK radical, Kangxi radical, enclosed letter or
-    # digit, or mathematical alphanumeric reads as the
-    # plain spelling in listings yet compares as a
-    # different identity, so it impersonates the plain
-    # spelling the same way a fullwidth letter does.
+    # digit, mathematical alphanumeric, Roman numeral,
+    # superscript or subscript, ordinal indicator,
+    # ligature, letterlike symbol or squared letter
+    # reads as the plain spelling in listings yet
+    # compares as a different identity, so it
+    # impersonates the plain spelling the same way a
+    # fullwidth letter does.
     # The family name is returned so the verdict names
     # which form was found, as project identities do.
     for char in value:
@@ -104,6 +107,73 @@ def _compatibility_impostor_family(value: str) -> str | None:
             return "enclosed"
         if "\U0001d400" <= char <= "\U0001d7ff":
             return "mathematical"
+        if "\u2160" <= char <= "\u2188":
+            return "Roman numeral"
+        if (
+            char in "\u00b2\u00b3\u00b9"
+            or "\u2070" <= char <= "\u209f"
+            or "\u1d2c" <= char <= "\u1d6a"
+        ):
+            return "superscript or subscript"
+        if char in "\u00aa\u00ba":
+            return "ordinal indicator"
+        if "\ufb00" <= char <= "\ufb06":
+            return "ligature"
+        if "\u2100" <= char <= "\u214f":
+            return "letterlike symbol"
+        if (
+            "\U0001f12b" <= char <= "\U0001f12e"
+            or "\U0001f130" <= char <= "\U0001f14f"
+            or "\U0001f16a" <= char <= "\U0001f16c"
+            or char == "\U0001f190"
+        ):
+            return "squared"
+    return None
+
+
+def _lookalike_letter_family(value: str) -> str | None:
+    # A small capital, phonetic extension, IPA
+    # extension, spacing modifier, modifier tone or
+    # Latin Extended letter reads as the plain Latin
+    # letter it resembles in listings yet compares as
+    # a different identity, so it impersonates the
+    # plain spelling the same way a lookalike letter
+    # does. These spellings never fold to plain
+    # letters, so the compatibility check above never
+    # sees them, as project identities already reject
+    # them. The family name is returned so the verdict
+    # names which form was found, as project identities do.
+    for char in value:
+        if "\u0100" <= char <= "\u017f":
+            return "Latin Extended-A"
+        if "\u0180" <= char <= "\u024f":
+            return "Latin Extended-B"
+        if "\u0250" <= char <= "\u02af":
+            return "IPA extension"
+        if "\u02b0" <= char <= "\u02ff":
+            return "spacing modifier"
+        if "\u1d00" <= char <= "\u1d2b":
+            return "small capital"
+        if "\u1d6b" <= char <= "\u1d7f":
+            return "phonetic extension"
+        if "\u1d80" <= char <= "\u1d9f":
+            return "phonetic extension supplement"
+        if "\u1da0" <= char <= "\u1dbf":
+            return "modifier letter supplement"
+        if "\u1e00" <= char <= "\u1eff":
+            return "Latin Extended Additional"
+        if "\u2c60" <= char <= "\u2c7f":
+            return "Latin Extended-C"
+        if "\ua700" <= char <= "\ua71f":
+            return "modifier tone"
+        if "\ua720" <= char <= "\ua7ff":
+            return "Latin Extended-D"
+        if "\uab30" <= char <= "\uab6f":
+            return "Latin Extended-E"
+        if "\U00010780" <= char <= "\U000107ba":
+            return "Latin Extended-F"
+        if "\U0001df00" <= char <= "\U0001dfff":
+            return "Latin Extended-G"
     return None
 
 
@@ -717,6 +787,16 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain {family} impersonator characters: {name}"
                     )
+                family = _lookalike_letter_family(name)
+                if family is not None:
+                    # A lookalike letter reads as the plain
+                    # Latin letter it resembles in listings yet
+                    # compares as a different identity, so it
+                    # impersonates the plain spelling the same
+                    # way a compatibility-folding form does.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain {family} impersonator characters: {name}"
+                    )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
                     continue
@@ -981,6 +1061,16 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                 # invisible character does above.
                 family = _compatibility_impostor_family(entry_id)
                 if family is not None:
+                    raise ValueError(
+                        f"Catalog model id must not contain {family} impersonator characters"
+                    )
+                family = _lookalike_letter_family(entry_id)
+                if family is not None:
+                    # A lookalike letter reads as the plain
+                    # Latin letter it resembles in listings yet
+                    # compares as a different identity, so it
+                    # impersonates the plain spelling the same
+                    # way a compatibility-folding form does.
                     raise ValueError(
                         f"Catalog model id must not contain {family} impersonator characters"
                     )

@@ -50,10 +50,13 @@ def _contains_fullwidth(value: str) -> bool:
 def _compatibility_impostor_family(value: str) -> str | None:
     # A halfwidth Katakana form, small form variant,
     # CJK radical, Kangxi radical, enclosed letter or
-    # digit, or mathematical alphanumeric reads as the
-    # plain spelling in listings yet compares as a
-    # different identity, so it impersonates the plain
-    # spelling the same way a fullwidth letter does.
+    # digit, mathematical alphanumeric, Roman numeral,
+    # superscript or subscript, ordinal indicator,
+    # ligature, letterlike symbol or squared letter
+    # reads as the plain spelling in listings yet
+    # compares as a different identity, so it
+    # impersonates the plain spelling the same way a
+    # fullwidth letter does.
     # The family name is returned so the verdict names
     # which form was found, as project identities do.
     for char in value:
@@ -69,6 +72,73 @@ def _compatibility_impostor_family(value: str) -> str | None:
             return "enclosed"
         if "\U0001d400" <= char <= "\U0001d7ff":
             return "mathematical"
+        if "\u2160" <= char <= "\u2188":
+            return "Roman numeral"
+        if (
+            char in "\u00b2\u00b3\u00b9"
+            or "\u2070" <= char <= "\u209f"
+            or "\u1d2c" <= char <= "\u1d6a"
+        ):
+            return "superscript or subscript"
+        if char in "\u00aa\u00ba":
+            return "ordinal indicator"
+        if "\ufb00" <= char <= "\ufb06":
+            return "ligature"
+        if "\u2100" <= char <= "\u214f":
+            return "letterlike symbol"
+        if (
+            "\U0001f12b" <= char <= "\U0001f12e"
+            or "\U0001f130" <= char <= "\U0001f14f"
+            or "\U0001f16a" <= char <= "\U0001f16c"
+            or char == "\U0001f190"
+        ):
+            return "squared"
+    return None
+
+
+def _lookalike_letter_family(value: str) -> str | None:
+    # A small capital, phonetic extension, IPA
+    # extension, spacing modifier, modifier tone or
+    # Latin Extended letter reads as the plain Latin
+    # letter it resembles in listings yet compares as
+    # a different identity, so it impersonates the
+    # plain spelling the same way a lookalike letter
+    # does. These spellings never fold to plain
+    # letters, so the compatibility check above never
+    # sees them, as project identities already reject
+    # them. The family name is returned so the verdict
+    # names which form was found, as project identities do.
+    for char in value:
+        if "\u0100" <= char <= "\u017f":
+            return "Latin Extended-A"
+        if "\u0180" <= char <= "\u024f":
+            return "Latin Extended-B"
+        if "\u0250" <= char <= "\u02af":
+            return "IPA extension"
+        if "\u02b0" <= char <= "\u02ff":
+            return "spacing modifier"
+        if "\u1d00" <= char <= "\u1d2b":
+            return "small capital"
+        if "\u1d6b" <= char <= "\u1d7f":
+            return "phonetic extension"
+        if "\u1d80" <= char <= "\u1d9f":
+            return "phonetic extension supplement"
+        if "\u1da0" <= char <= "\u1dbf":
+            return "modifier letter supplement"
+        if "\u1e00" <= char <= "\u1eff":
+            return "Latin Extended Additional"
+        if "\u2c60" <= char <= "\u2c7f":
+            return "Latin Extended-C"
+        if "\ua700" <= char <= "\ua71f":
+            return "modifier tone"
+        if "\ua720" <= char <= "\ua7ff":
+            return "Latin Extended-D"
+        if "\uab30" <= char <= "\uab6f":
+            return "Latin Extended-E"
+        if "\U00010780" <= char <= "\U000107ba":
+            return "Latin Extended-F"
+        if "\U0001df00" <= char <= "\U0001dfff":
+            return "Latin Extended-G"
     return None
 
 
@@ -164,6 +234,16 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # splits one intent into two groups the
                 # same way.
                 raise ValueError(f"{label} must not contain {family} impersonator characters")
+            family = _lookalike_letter_family(value)
+            if family is not None:
+                # A lookalike letter reads as the plain
+                # Latin letter it resembles in listings yet
+                # compares as a different identity, so it
+                # impersonates the plain spelling the same
+                # way a compatibility-folding form does.
+                raise ValueError(
+                    f"{label} must not contain {family} impersonator characters"
+                )
             stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
             if chosen is None:
                 chosen = value.strip()
@@ -309,6 +389,16 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     f"baseline intent names must not contain {family} impersonator characters"
                 )
+            family = _lookalike_letter_family(name)
+            if family is not None:
+                # A lookalike letter reads as the plain
+                # Latin letter it resembles in listings yet
+                # compares as a different identity, so it
+                # impersonates the plain spelling the same
+                # way a compatibility-folding form does.
+                raise ValueError(
+                    f"baseline intent names must not contain {family} impersonator characters"
+                )
             if _fold_intent_name(name) in seen_folded:
                 raise ValueError(f"baseline intent {name} is duplicated")
             seen_folded.add(_fold_intent_name(name))
@@ -396,6 +486,16 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             )
         family = _compatibility_impostor_family(name)
         if family is not None:
+            raise ValueError(
+                f"baseline intent names must not contain {family} impersonator characters"
+            )
+        family = _lookalike_letter_family(name)
+        if family is not None:
+            # A lookalike letter reads as the plain
+            # Latin letter it resembles in listings yet
+            # compares as a different identity, so it
+            # impersonates the plain spelling the same
+            # way a compatibility-folding form does.
             raise ValueError(
                 f"baseline intent names must not contain {family} impersonator characters"
             )
@@ -717,6 +817,16 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # the entry blocks promotion under a name
             # nobody can see the same way.
             raise ValueError(f"{prefix} intent must not contain {family} impersonator characters")
+        family = _lookalike_letter_family(name)
+        if family is not None:
+            # A lookalike letter reads as the plain
+            # Latin letter it resembles in listings yet
+            # compares as a different identity, so it
+            # impersonates the plain spelling the same
+            # way a compatibility-folding form does.
+            raise ValueError(
+                f"{prefix} intent must not contain {family} impersonator characters"
+            )
         if _fold_intent_name(name) in seen:
             raise ValueError(f"{prefix} intent {name} is duplicated")
         seen.add(_fold_intent_name(name))
@@ -879,6 +989,16 @@ def _validate_confusion_pairs(
                 # so the pair would travel into the log
                 # as a confusion nobody can verify the
                 # same way.
+                raise ValueError(
+                    f"confusion_pairs labels must not contain {family} impersonator characters"
+                )
+            family = _lookalike_letter_family(label)
+            if family is not None:
+                # A lookalike letter reads as the plain
+                # Latin letter it resembles in listings yet
+                # compares as a different identity, so it
+                # impersonates the plain spelling the same
+                # way a compatibility-folding form does.
                 raise ValueError(
                     f"confusion_pairs labels must not contain {family} impersonator characters"
                 )
@@ -1329,6 +1449,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     f"per_intent intent names must not contain {family} impersonator characters"
                 )
+            family = _lookalike_letter_family(name)
+            if family is not None:
+                # A lookalike letter reads as the plain
+                # Latin letter it resembles in listings yet
+                # compares as a different identity, so it
+                # impersonates the plain spelling the same
+                # way a compatibility-folding form does.
+                raise ValueError(
+                    f"per_intent intent names must not contain {family} impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -1541,6 +1671,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     f"weakest_intents must not contain {family} impersonator characters"
                 )
+            family = _lookalike_letter_family(item)
+            if family is not None:
+                # A lookalike letter reads as the plain
+                # Latin letter it resembles in listings yet
+                # compares as a different identity, so it
+                # impersonates the plain spelling the same
+                # way a compatibility-folding form does.
+                raise ValueError(
+                    f"weakest_intents must not contain {family} impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -1662,6 +1802,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 f"weakest_route must not contain {family} impersonator characters"
             )
+        family = _lookalike_letter_family(weakest_route)
+        if family is not None:
+            # A lookalike letter reads as the plain
+            # Latin letter it resembles in listings yet
+            # compares as a different identity, so it
+            # impersonates the plain spelling the same
+            # way a compatibility-folding form does.
+            raise ValueError(
+                f"weakest_route must not contain {family} impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -1730,6 +1880,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # yet splits one route's counts into
                     # two groups nobody can tell apart
                     # the same way.
+                    raise ValueError(
+                        f"by_route route names must not contain {family} impersonator characters"
+                    )
+                family = _lookalike_letter_family(route_name)
+                if family is not None:
+                    # A lookalike letter reads as the plain
+                    # Latin letter it resembles in listings yet
+                    # compares as a different identity, so it
+                    # impersonates the plain spelling the same
+                    # way a compatibility-folding form does.
                     raise ValueError(
                         f"by_route route names must not contain {family} impersonator characters"
                     )

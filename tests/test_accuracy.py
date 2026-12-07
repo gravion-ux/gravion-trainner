@@ -1726,6 +1726,66 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_new_compatibility_and_lookalike_intent_names_rejected(self):
+        # A Roman numeral, superscript or subscript,
+        # ordinal indicator, ligature, letterlike symbol,
+        # squared letter, small capital, IPA extension,
+        # spacing modifier or Latin Extended letter in an
+        # intent name reads as the plain spelling in
+        # listings yet names an intent no recomputation
+        # can match, so record labels, baseline names,
+        # regression entries, confusion pairs and quoted
+        # summaries all reject it, while clean names
+        # score as before.
+        for bad_char, family in (
+            ("\u2163", "Roman numeral"),
+            ("\u00b2", "superscript or subscript"),
+            ("\u00aa", "ordinal indicator"),
+            ("\ufb01", "ligature"),
+            ("\u2116", "letterlike symbol"),
+            ("\U0001f130", "squared"),
+            ("\u1d00", "small capital"),
+            ("\u0259", "IPA extension"),
+            ("\u02b0", "spacing modifier"),
+            ("\u0101", "Latin Extended-A"),
+            ("\u1e01", "Latin Extended Additional"),
+        ):
+            bad = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                promotion_gate(
+                    {"accuracy": 0.9},
+                    {
+                        "accuracy": 0.95,
+                        "regressions": [{"intent": bad, "drop": 0.1}],
+                    },
+                    tests_passed=True,
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {"expected": bad, "predicted": "chat", "count": 1}
+                        ],
+                        "total": 1,
+                        "correct": 0,
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"weakest_intents": [bad]})
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compatibility_folding_characters_in_intent_names_rejected(self):
         # An intent name is matched across records and
         # reports, so a compatibility-folding form
