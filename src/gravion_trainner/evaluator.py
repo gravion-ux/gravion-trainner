@@ -89,10 +89,41 @@ def _contains_fullwidth(value: str) -> bool:
 
 def _contains_dot_impostor(value: str) -> bool:
     # An ideographic, fullwidth or halfwidth full
+    # stop, a one dot leader or a small form full
     # stop folds to "." yet compares as a different
     # hostname label, so it impersonates the dotted
     # spelling the same way a fullwidth letter does.
-    return any(char in "\u3002\uff0e\uff61" for char in value)
+    return any(char in "\u2024\u3002\ufe52\uff0e\uff61" for char in value)
+
+
+def _contains_slash_impostor(value: str) -> bool:
+    # A fullwidth solidus, fraction or division
+    # slash, box-drawing diagonal or slash operator
+    # reads as "/" yet compares as a different
+    # character, so it impersonates the slashed
+    # spelling the same way a dot impostor does.
+    # The fullwidth, fraction and division forms
+    # already fail the endpoint parse below, but
+    # the box-drawing and operator forms pass it,
+    # so the check names them here instead of
+    # letting one split an endpoint identity.
+    return any(
+        char in "\uff0f\u2044\u2215\u2571\u2572\u29f5\u29f6\u29f7\u29f8"
+        for char in value
+    )
+
+
+def _contains_decomposed(value: str) -> bool:
+    # A decomposed spelling (a base letter beside
+    # its combining mark) renders as the composed
+    # spelling in listings yet compares as a
+    # different identity, so it impersonates the
+    # composed spelling the same way a lookalike
+    # letter does. Every other trainer identity
+    # folds to NFC before comparing; a spelling
+    # with no composed form is already NFC, so
+    # only spellings that have one are rejected.
+    return unicodedata.normalize("NFC", value) != value
 
 
 def _compatibility_impostor_family(value: str) -> str | None:
@@ -831,17 +862,41 @@ class OpenAICompatibleClient:
             raise ValueError(
                 f"model must not contain {family} impersonator characters"
             )
+        if _contains_decomposed(self.model):
+            # A decomposed spelling reads as the
+            # composed spelling in listings yet names
+            # a different model at the endpoint, so it
+            # files results under a model nobody can
+            # match to the endpoint, as a
+            # compatibility-folding form does. The
+            # evaluate guard already rejects the same
+            # name from a duck-typed client; the
+            # endpoint client must reject it too
+            # instead of sending it.
+            raise ValueError(
+                "model must not contain decomposed impersonator characters"
+            )
 
-        parsed = urlsplit(self.base_url)
+        try:
+            parsed = urlsplit(self.base_url)
+        except ValueError as exc:
+            # urlsplit rejects a netloc whose
+            # characters fold to separators under
+            # NFKC (such as a fullwidth slash) or
+            # whose bracketed host is invalid: name
+            # it as the hostname verdict instead of
+            # leaking the stdlib message, as the port
+            # check below names its own.
+            raise ValueError("base_url hostname is invalid") from exc
         try:
             _ = parsed.port
         except ValueError as exc:
             raise ValueError("base_url contains an invalid port") from exc
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        hostname = parsed.hostname
+        if parsed.scheme not in {"http", "https"} or not hostname or parsed.username or parsed.password:
             raise ValueError("base_url must be an absolute HTTP(S) URL without embedded credentials")
         if parsed.query or parsed.fragment:
             raise ValueError("base_url must not contain a query string or fragment")
-        hostname = parsed.hostname
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in hostname):
             # A Cyrillic lookalike letter in the host
             # reads as the Latin letter it resembles
@@ -901,6 +956,71 @@ class OpenAICompatibleClient:
             # to the one stated, as a lookalike does.
             raise ValueError(
                 "base_url hostname must not contain blank-rendering characters"
+            )
+        if _contains_decomposed(hostname):
+            # A decomposed spelling reads as the
+            # composed spelling in listings yet names
+            # a different host, so the API key would
+            # travel to an endpoint nobody can match
+            # to the one stated, as a blank-rendering
+            # character does. An internationalised
+            # hostname is NFC by definition, so a
+            # decomposed one names no valid host.
+            raise ValueError(
+                "base_url hostname must not contain decomposed impersonator characters"
+            )
+        if _contains_slash_impostor(hostname):
+            # A slash-shaped character in the host
+            # reads as a path separator in listings
+            # yet names a different host, so the API
+            # key would travel to an endpoint nobody
+            # can match to the one stated, as a
+            # decomposed spelling does.
+            raise ValueError(
+                "base_url hostname must not contain slash impersonator characters"
+            )
+        # The path is the other half of the endpoint
+        # identity: the hostname checks above cover
+        # only the host, so a lookalike in the path
+        # reads as the stated path yet routes the
+        # request (and the API key) to a different
+        # path. Legitimate non-ASCII path text stays
+        # valid, as other Cyrillic letters stay valid
+        # in the hostname: only the families that read
+        # as ASCII in listings are rejected.
+        path = parsed.path
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in path):
+            raise ValueError(
+                "base_url path must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in path):
+            raise ValueError(
+                "base_url path must not contain Greek lookalike impersonator characters"
+            )
+        if _contains_fullwidth(path):
+            raise ValueError(
+                "base_url path must not contain fullwidth impersonator characters"
+            )
+        if _contains_dot_impostor(path):
+            raise ValueError(
+                "base_url path must not contain dot impersonator characters"
+            )
+        family = _compatibility_impostor_family(path)
+        if family is not None:
+            raise ValueError(
+                f"base_url path must not contain {family} impersonator characters"
+            )
+        if any(_is_blank_rendering(char) for char in path):
+            raise ValueError(
+                "base_url path must not contain blank-rendering characters"
+            )
+        if _contains_decomposed(path):
+            raise ValueError(
+                "base_url path must not contain decomposed impersonator characters"
+            )
+        if _contains_slash_impostor(path):
+            raise ValueError(
+                "base_url path must not contain slash impersonator characters"
             )
         if parsed.scheme == "http":
             hostname = parsed.hostname.lower().rstrip(".")
@@ -1066,6 +1186,13 @@ def evaluate(
             # under a different model, so it fails
             # here the same way.
             raise ValueError(f"Client model name must not contain {family} impersonator characters")
+    if isinstance(model_name, str) and _contains_decomposed(model_name):
+        # A decomposed spelling in the model name
+        # reads as the composed spelling in the
+        # report yet files the results under a
+        # different model, so it fails here the
+        # same way.
+        raise ValueError("Client model name must not contain decomposed impersonator characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

@@ -850,12 +850,106 @@ class EvaluateClientModelTests(unittest.TestCase):
                 OpenAICompatibleClient(
                     base_url=bad_url, model="plain-model", api_key="key"
                 )
+    def test_client_and_evaluate_reject_decomposed_model_name(self):
+        # A decomposed spelling (a base letter beside
+        # its combining mark) renders as the composed
+        # spelling in listings yet compares as a
+        # different model, so it files results under a
+        # model nobody can match to the endpoint, as a
+        # fullwidth letter does. The endpoint client
+        # rejects it instead of sending it, the
+        # evaluate guard rejects the same name from a
+        # duck-typed client before any case runs, and
+        # the composed spelling stays a usable model
+        # name.
+        calls = []
+
+        class DecomposedModelClient:
+            model = "cafe\u0301-model"
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        with self.assertRaisesRegex(ValueError, "decomposed"):
+            evaluate([case], DecomposedModelClient())
+        with self.assertRaisesRegex(ValueError, "decomposed"):
+            OpenAICompatibleClient(
+                base_url="http://localhost:9/v1",
+                model="cafe\u0301-model",
+                api_key="key",
+            )
+        self.assertEqual(calls, [])
         client = OpenAICompatibleClient(
-            base_url="https://api.example.com/v1",
+            base_url="http://localhost:9/v1",
+            model="caf\u00e9-model",
+            api_key="key",
+        )
+        self.assertEqual(client.model, "caf\u00e9-model")
+
+    def test_client_rejects_decomposed_hostname_and_slash_and_dot_impostors(self):
+        # A decomposed hostname renders as the composed
+        # spelling yet names a different host, a one dot
+        # leader reads as the dotted spelling yet names
+        # different labels, and a slash-shaped character
+        # reads as a path separator yet names a different
+        # host, so the API key would travel to an
+        # endpoint nobody can match to the one stated,
+        # as a lookalike letter does. A fullwidth slash
+        # already fails the endpoint parse; it now fails
+        # with the hostname verdict instead of the
+        # stdlib message. A composed hostname stays
+        # usable.
+        for bad_url, family in (
+            ("https://api.exa\u0301mple.com/v1", "decomposed"),
+            ("https://api\u2024example.com/v1", "dot impersonator"),
+            ("https://api\u2571example.com/v1", "slash impersonator"),
+            ("https://api.example.com\uff0fv1", "hostname is invalid"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+        client = OpenAICompatibleClient(
+            base_url="https://api.ex\u00e1mple.com/v1",
             model="plain-model",
             api_key="key",
         )
-        self.assertEqual(client.base_url, "https://api.example.com/v1")
+        self.assertEqual(client.base_url, "https://api.ex\u00e1mple.com/v1")
+
+    def test_client_rejects_impostor_base_url_path(self):
+        # The hostname checks cover only the host, so
+        # a lookalike, fullwidth, dot-variant,
+        # compatibility-folding, blank-rendering,
+        # decomposed or slash-shaped character in the
+        # path reads as the stated path yet routes the
+        # request (and the API key) to a different path,
+        # as a homograph hostname does. A path carrying
+        # legitimate composed non-ASCII text stays
+        # usable.
+        for bad_url, family in (
+            ("https://api.example.com/\u04301", "Cyrillic lookalike"),
+            ("https://api.example.com/\u03b11", "Greek lookalike"),
+            ("https://api.example.com/\uff561", "fullwidth"),
+            ("https://api.example.com/v\uff11", "fullwidth"),
+            ("https://api.example.com/v1\u3002x", "dot impersonator"),
+            ("https://api.example.com/\U0001d4631", "mathematical"),
+            ("https://api.example.com/v1\ufe0fx", "blank-rendering"),
+            ("https://api.example.com/cafe\u0301", "decomposed"),
+            ("https://api.example.com/\uff0fv1", "slash impersonator"),
+            ("https://api.example.com/\u2044v1", "slash impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+        client = OpenAICompatibleClient(
+            base_url="https://api.example.com/v1/caf\u00e9",
+            model="plain-model",
+            api_key="key",
+        )
+        self.assertEqual(client.base_url, "https://api.example.com/v1/caf\u00e9")
 
 
 class IncorrectIntentNameTests(unittest.TestCase):
