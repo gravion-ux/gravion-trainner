@@ -28,6 +28,31 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _compatibility_impostor_family(value: str) -> str | None:
+    # A halfwidth Katakana form, small form variant,
+    # CJK radical, Kangxi radical, enclosed letter or
+    # digit, or mathematical alphanumeric reads as the
+    # plain spelling in listings yet compares as a
+    # different identity, so it impersonates the plain
+    # spelling the same way a fullwidth letter does.
+    # The family name is returned so the verdict names
+    # which form was found, as project identities do.
+    for char in value:
+        if "\uff66" <= char <= "\uff9d":
+            return "halfwidth Katakana"
+        if "\ufe50" <= char <= "\ufe6b":
+            return "small form variant"
+        if "\u2e80" <= char <= "\u2eff":
+            return "CJK radical supplement"
+        if "\u2f00" <= char <= "\u2fdf":
+            return "Kangxi radical"
+        if "\u2460" <= char <= "\u24ff":
+            return "enclosed"
+        if "\U0001d400" <= char <= "\U0001d7ff":
+            return "mathematical"
+    return None
+
+
 def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> str | None:
     # The aliases name one label: two aliases carrying
     # different values state two labels for one record,
@@ -64,6 +89,14 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # it splits one intent into two groups
                 # the same way.
                 raise ValueError(f"{label} must not contain fullwidth impersonator characters")
+            family = _compatibility_impostor_family(value)
+            if family is not None:
+                # A compatibility-folding form reads as
+                # the plain spelling in listings yet
+                # compares as a different intent, so it
+                # splits one intent into two groups the
+                # same way.
+                raise ValueError(f"{label} must not contain {family} impersonator characters")
             stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
             if chosen is None:
                 chosen = value.strip()
@@ -171,6 +204,16 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain fullwidth impersonator characters"
                 )
+            family = _compatibility_impostor_family(name)
+            if family is not None:
+                # A compatibility-folding form reads as
+                # the plain spelling in listings yet
+                # never matches the candidate's clean
+                # name, so its regression hides behind
+                # a group the same way.
+                raise ValueError(
+                    f"baseline intent names must not contain {family} impersonator characters"
+                )
             if _fold_intent_name(name) in seen_folded:
                 raise ValueError(f"baseline intent {name} is duplicated")
             seen_folded.add(_fold_intent_name(name))
@@ -243,6 +286,11 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
         if _contains_fullwidth(name):
             raise ValueError(
                 "baseline intent names must not contain fullwidth impersonator characters"
+            )
+        family = _compatibility_impostor_family(name)
+        if family is not None:
+            raise ValueError(
+                f"baseline intent names must not contain {family} impersonator characters"
             )
         if _fold_intent_name(name) in seen_folded:
             raise ValueError(f"baseline intent {name} is duplicated")
@@ -532,6 +580,14 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # under a name nobody can see the same
             # way.
             raise ValueError(f"{prefix} intent must not contain fullwidth impersonator characters")
+        family = _compatibility_impostor_family(name)
+        if family is not None:
+            # A compatibility-folding form reads as
+            # the plain spelling in listings yet names
+            # an intent no recomputation can match, so
+            # the entry blocks promotion under a name
+            # nobody can see the same way.
+            raise ValueError(f"{prefix} intent must not contain {family} impersonator characters")
         if _fold_intent_name(name) in seen:
             raise ValueError(f"{prefix} intent {name} is duplicated")
         seen.add(_fold_intent_name(name))
@@ -642,6 +698,19 @@ def _validate_confusion_pairs(
             raise ValueError(
                 "confusion_pairs labels must not contain fullwidth impersonator characters"
             )
+        for label in (expected, predicted):
+            family = _compatibility_impostor_family(label)
+            if family is not None:
+                # A label carrying a compatibility-
+                # folding form reads as the plain
+                # spelling in listings yet names an
+                # intent no recomputation can match,
+                # so the pair would travel into the log
+                # as a confusion nobody can verify the
+                # same way.
+                raise ValueError(
+                    f"confusion_pairs labels must not contain {family} impersonator characters"
+                )
         count = entry.get("count")
         if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
             raise ValueError("confusion_pairs counts must be positive integers")
@@ -1050,6 +1119,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain fullwidth impersonator characters"
                 )
+            family = _compatibility_impostor_family(name)
+            if family is not None:
+                # A compatibility-folding form reads as
+                # the plain spelling in listings yet
+                # never matches the name a recomputation
+                # produces, so the log would rank an
+                # intent nobody can see the same way.
+                raise ValueError(
+                    f"per_intent intent names must not contain {family} impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -1206,6 +1285,19 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_intents must not contain fullwidth impersonator characters"
             )
+        for item in weakest_intents:
+            family = _compatibility_impostor_family(item)
+            if family is not None:
+                # A ranking entry carrying a
+                # compatibility-folding form reads as
+                # the plain spelling in listings yet
+                # names an intent no recomputation can
+                # match, so it would travel into the
+                # log as a weakest result nobody can
+                # verify the same way.
+                raise ValueError(
+                    f"weakest_intents must not contain {family} impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -1287,6 +1379,17 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain fullwidth impersonator characters"
             )
+        family = _compatibility_impostor_family(weakest_route)
+        if family is not None:
+            # A weakest route carrying a
+            # compatibility-folding form reads as the
+            # plain spelling in listings yet names a
+            # route no recomputation can match, so it
+            # would travel into the log as a result
+            # nobody can verify the same way.
+            raise ValueError(
+                f"weakest_route must not contain {family} impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -1321,6 +1424,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # tell apart the same way.
                     raise ValueError(
                         "by_route route names must not contain fullwidth impersonator characters"
+                    )
+                family = _compatibility_impostor_family(route_name)
+                if family is not None:
+                    # A compatibility-folding form reads
+                    # as the plain spelling in listings
+                    # yet splits one route's counts into
+                    # two groups nobody can tell apart
+                    # the same way.
+                    raise ValueError(
+                        f"by_route route names must not contain {family} impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")

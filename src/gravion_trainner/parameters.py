@@ -82,6 +82,31 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _compatibility_impostor_family(value: str) -> str | None:
+    # A halfwidth Katakana form, small form variant,
+    # CJK radical, Kangxi radical, enclosed letter or
+    # digit, or mathematical alphanumeric reads as the
+    # plain spelling in listings yet compares as a
+    # different identity, so it impersonates the plain
+    # spelling the same way a fullwidth letter does.
+    # The family name is returned so the verdict names
+    # which form was found, as project identities do.
+    for char in value:
+        if "\uff66" <= char <= "\uff9d":
+            return "halfwidth Katakana"
+        if "\ufe50" <= char <= "\ufe6b":
+            return "small form variant"
+        if "\u2e80" <= char <= "\u2eff":
+            return "CJK radical supplement"
+        if "\u2f00" <= char <= "\u2fdf":
+            return "Kangxi radical"
+        if "\u2460" <= char <= "\u24ff":
+            return "enclosed"
+        if "\U0001d400" <= char <= "\U0001d7ff":
+            return "mathematical"
+    return None
+
+
 def count_numeric_leaves(value: Any) -> int:
     """Count numeric leaves in decoded JSON data, excluding booleans.
 
@@ -682,6 +707,16 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain fullwidth impersonator characters: {name}"
                     )
+                # A compatibility-folding form reads
+                # as the plain spelling in listings
+                # yet compares as a different entry
+                # name, so it impersonates the clean
+                # entry the same way.
+                family = _compatibility_impostor_family(name)
+                if family is not None:
+                    raise ValueError(
+                        f"Weights archive entry name must not contain {family} impersonator characters: {name}"
+                    )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
                     continue
@@ -937,6 +972,17 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                 if _contains_fullwidth(entry_id):
                     raise ValueError(
                         "Catalog model id must not contain fullwidth impersonator characters"
+                    )
+                # A compatibility-folding form reads
+                # as the plain spelling in listings
+                # yet compares as a different id, so
+                # it impersonates the clean id and
+                # double-counts its parameters, as an
+                # invisible character does above.
+                family = _compatibility_impostor_family(entry_id)
+                if family is not None:
+                    raise ValueError(
+                        f"Catalog model id must not contain {family} impersonator characters"
                     )
                 normalized_entry_id = " ".join(
                     unicodedata.normalize("NFC", entry_id).split()

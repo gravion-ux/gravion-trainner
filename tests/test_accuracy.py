@@ -1726,6 +1726,60 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_compatibility_folding_characters_in_intent_names_rejected(self):
+        # An intent name is matched across records and
+        # reports, so a compatibility-folding form
+        # splits one intent into two groups nobody can
+        # tell apart: record labels, baseline names,
+        # regression entries, confusion pairs and
+        # quoted summaries all reject it, while clean
+        # names score as before.
+        for bad_char, family in (
+            ("\uff71", "halfwidth Katakana"),
+            ("\ufe50", "small form variant"),
+            ("\u2e80", "CJK radical supplement"),
+            ("\u2f00", "Kangxi radical"),
+            ("\u2460", "enclosed"),
+            ("\U0001d400", "mathematical"),
+        ):
+            bad_intent = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad_intent: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                promotion_gate(
+                    {"accuracy": 0.9},
+                    {
+                        "accuracy": 0.95,
+                        "regressions": [{"intent": bad_intent, "drop": 0.1}],
+                    },
+                    tests_passed=True,
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"weakest_intents": [bad_intent]})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {"expected": bad_intent, "predicted": "chat", "count": 1}
+                        ],
+                        "total": 1,
+                        "correct": 0,
+                    }
+                )
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compact_report_rejects_invisible_intent_and_route_names(self):
         # The compact summary is what progress logs
         # quote, so its intent and route identities

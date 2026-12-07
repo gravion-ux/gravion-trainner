@@ -536,6 +536,52 @@ class LookalikeIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fullwidth"):
             dedupe_cases([EvalCase("a", "p", ["x"], "\uff43hat")])
 
+    def test_dataset_rejects_compatibility_folding_impostors(self):
+        # A halfwidth Katakana form, small form
+        # variant, CJK radical, Kangxi radical,
+        # enclosed letter or mathematical alphanumeric
+        # reads as the plain spelling in listings yet
+        # compares as a different case, so each
+        # impersonates the clean id the same way a
+        # fullwidth letter does.
+        for bad_char, family in (
+            ("\uff71", "halfwidth Katakana"),
+            ("\ufe50", "small form variant"),
+            ("\u2e80", "CJK radical supplement"),
+            ("\u2f00", "Kangxi radical"),
+            ("\u2460", "enclosed"),
+            ("\U0001d400", "mathematical"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+
+    def test_fingerprint_and_dedupe_reject_compatibility_folding_impostors(self):
+        # Direct callers bypassing the loader get
+        # the same verdicts instead of a fingerprint
+        # or dedup report naming cases nobody can
+        # tell apart.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\uff71", "halfwidth Katakana"),
+            ("\ufe50", "small form variant"),
+            ("\u2e80", "CJK radical supplement"),
+            ("\u2f00", "Kangxi radical"),
+            ("\u2460", "enclosed"),
+            ("\U0001d400", "mathematical"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
     def test_non_lookalike_cyrillic_and_greek_letters_stay_valid(self):
         # Only the letters that look like Latin
         # letters or digits are rejected; other
@@ -623,6 +669,26 @@ class EvaluateClientModelTests(unittest.TestCase):
         case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
         with self.assertRaisesRegex(ValueError, "fullwidth"):
             evaluate([case], FullwidthModelClient())
+        self.assertEqual(calls, [])
+
+    def test_evaluate_rejects_compatibility_folding_model_name_before_running(self):
+        # A mathematical alphanumeric in the model
+        # name reads as the plain spelling in the
+        # report yet files the results under a
+        # different model, so it fails before any case
+        # runs, as a fullwidth letter does.
+        calls = []
+
+        class MathModelClient:
+            model = "\U0001d400ake-model"
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        with self.assertRaisesRegex(ValueError, "mathematical"):
+            evaluate([case], MathModelClient())
         self.assertEqual(calls, [])
 
 

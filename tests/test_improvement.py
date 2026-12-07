@@ -241,6 +241,32 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fullwidth"):
                 count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_compatibility_folding_entry_name(self):
+        # A halfwidth Katakana form, small form
+        # variant, CJK radical, Kangxi radical,
+        # enclosed letter or mathematical alphanumeric
+        # reads as the plain spelling in listings yet
+        # compares as a different entry name, so each
+        # impersonates the clean entry and one stored
+        # array could be counted twice behind a
+        # clean-looking listing, as a fullwidth letter
+        # does.
+        for bad_char, family in (
+            ("\uff71", "halfwidth Katakana"),
+            ("\ufe50", "small form variant"),
+            ("\u2e80", "CJK radical supplement"),
+            ("\u2f00", "Kangxi radical"),
+            ("\u2460", "enclosed"),
+            ("\U0001d400", "mathematical"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(f"w{bad_char}.npy", _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, family):
+                    count_parameters_in_npz_file(weights)
+
     def test_invisible_characters_in_mistake_routes_rejected(self):
         # A route is matched across the fingerprint,
         # the dedupe and the summary, so a zero-width
@@ -289,6 +315,40 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fullwidth"):
                 load_mistakes(log)
         clean = {**record, "route": "chat"}
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_compatibility_folding_characters_in_mistake_routes_rejected(self):
+        # A route is matched across the fingerprint,
+        # the dedupe and the summary, so a
+        # compatibility-folding form splits one route
+        # into two groups nobody can tell apart: the
+        # loader and the direct-caller paths all
+        # reject it, while a clean route fingerprints
+        # as before.
+        for bad_char, family in (
+            ("\uff71", "halfwidth Katakana"),
+            ("\ufe50", "small form variant"),
+            ("\u2e80", "CJK radical supplement"),
+            ("\u2f00", "Kangxi radical"),
+            ("\u2460", "enclosed"),
+            ("\U0001d400", "mathematical"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "ch" + bad_char + "t",
+            }
+            with self.assertRaisesRegex(ValueError, family):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, family):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_mistakes(log)
+        clean = {"prompt": "hi", "rejected": "bad", "corrected": "good", "route": "chat"}
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
 
     def test_count_parameters_in_npz_rejects_truncated_payload(self):
@@ -1121,6 +1181,39 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fullwidth"):
                 count_catalog_parameters(catalog)
 
+    def test_count_catalog_parameters_rejects_compatibility_folding_model_id(self):
+        # A halfwidth Katakana form, small form
+        # variant, CJK radical, Kangxi radical,
+        # enclosed letter or mathematical alphanumeric
+        # reads as the plain spelling in listings yet
+        # compares as a different id, so each
+        # impersonates the clean id and double-counts
+        # its parameters behind a clean-looking
+        # catalog, as a fullwidth letter does.
+        for bad_char, family in (
+            ("\uff71", "halfwidth Katakana"),
+            ("\ufe50", "small form variant"),
+            ("\u2e80", "CJK radical supplement"),
+            ("\u2f00", "Kangxi radical"),
+            ("\u2460", "enclosed"),
+            ("\U0001d400", "mathematical"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {
+                            "models": [
+                                {"id": "gravion-core", "parameter_count": 100},
+                                {"id": "gr" + bad_char + "vion-core", "parameter_count": 100},
+                            ]
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
     def test_count_catalog_parameters_rejects_empty_catalog(self):
         # An empty catalog stores no model counts, so a
         # zero total would hide a broken catalog file.
@@ -1785,6 +1878,15 @@ class ParameterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fullwidth"):
             dialogue_cross_check(
                 cases, {"Model-A": responder, "Model\uff21": responder}
+            )
+        self.assertEqual(calls, [])
+        # A mathematical alphanumeric reads as the
+        # plain letter in the report yet keys scores
+        # separately, so it reports one responder as
+        # two the same way.
+        with self.assertRaisesRegex(ValueError, "mathematical"):
+            dialogue_cross_check(
+                cases, {"Model-A": responder, "Model\U0001d400": responder}
             )
         self.assertEqual(calls, [])
 

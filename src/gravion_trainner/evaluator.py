@@ -67,6 +67,31 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _compatibility_impostor_family(value: str) -> str | None:
+    # A halfwidth Katakana form, small form variant,
+    # CJK radical, Kangxi radical, enclosed letter or
+    # digit, or mathematical alphanumeric reads as the
+    # plain spelling in listings yet compares as a
+    # different identity, so it impersonates the plain
+    # spelling the same way a fullwidth letter does.
+    # The family name is returned so the verdict names
+    # which form was found, as project identities do.
+    for char in value:
+        if "\uff66" <= char <= "\uff9d":
+            return "halfwidth Katakana"
+        if "\ufe50" <= char <= "\ufe6b":
+            return "small form variant"
+        if "\u2e80" <= char <= "\u2eff":
+            return "CJK radical supplement"
+        if "\u2f00" <= char <= "\u2fdf":
+            return "Kangxi radical"
+        if "\u2460" <= char <= "\u24ff":
+            return "enclosed"
+        if "\U0001d400" <= char <= "\U0001d7ff":
+            return "mathematical"
+    return None
+
+
 @dataclass
 class EvalCase:
     case_id: str
@@ -159,6 +184,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain fullwidth impersonator characters"
             )
+        # A compatibility-folding form reads as the
+        # plain spelling in listings yet compares as
+        # a different case, so it impersonates the
+        # clean id the same way.
+        family = _compatibility_impostor_family(case_id)
+        if family is not None:
+            raise ValueError(
+                f"Line {line_number}: id must not contain {family} impersonator characters"
+            )
         # Ids compare case-folded, as catalog model ids
         # do: "Case-1" beside "case-1" is one case listed
         # twice, not two cases. Internal whitespace runs
@@ -227,6 +261,16 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     # into two groups the same way.
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain fullwidth impersonator characters"
+                    )
+                family = _compatibility_impostor_family(value)
+                if family is not None:
+                    # A compatibility-folding form reads
+                    # as the plain spelling in listings
+                    # yet compares as a different intent,
+                    # so it splits one intent into two
+                    # groups the same way.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain {family} impersonator characters"
                     )
                 stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
@@ -298,6 +342,12 @@ def case_fingerprint(case: EvalCase) -> str:
         # digit in an intent for the same reason:
         # a direct caller gets the same verdict.
         raise ValueError("case intent must not contain fullwidth impersonator characters")
+    family = _compatibility_impostor_family(case.intent)
+    if family is not None:
+        # The loader rejects a compatibility-folding
+        # form in an intent for the same reason: a
+        # direct caller gets the same verdict.
+        raise ValueError(f"case intent must not contain {family} impersonator characters")
     if (
         not isinstance(case.expected_contains, list)
         or not case.expected_contains
@@ -447,6 +497,17 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain fullwidth impersonator characters"
             )
+        family = _compatibility_impostor_family(case.case_id)
+        if family is not None:
+            # The loader rejects a compatibility-
+            # folding form in an id for the same
+            # reason: a direct caller bypassing the
+            # loader gets the same verdict instead
+            # of a dedup report naming cases nobody
+            # can tell apart.
+            raise ValueError(
+                f"case id must not contain {family} impersonator characters"
+            )
         if not isinstance(case.prompt, str) or not case.prompt.strip():
             raise ValueError(f"Case {case.case_id} prompt must be a non-empty string")
         if (
@@ -486,6 +547,11 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         if _contains_fullwidth(case.intent):
             raise ValueError(
                 f"Case {case.case_id} intent must not contain fullwidth impersonator characters"
+            )
+        family = _compatibility_impostor_family(case.intent)
+        if family is not None:
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain {family} impersonator characters"
             )
         fingerprint = case_fingerprint(case)
         # Case ids name one case, as the loader enforces:
@@ -789,6 +855,15 @@ def evaluate(
         # different model, so it fails here the same
         # way.
         raise ValueError("Client model name must not contain fullwidth impersonator characters")
+    if isinstance(model_name, str):
+        family = _compatibility_impostor_family(model_name)
+        if family is not None:
+            # A compatibility-folding form in the
+            # model name reads as the plain spelling
+            # in the report yet files the results
+            # under a different model, so it fails
+            # here the same way.
+            raise ValueError(f"Client model name must not contain {family} impersonator characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

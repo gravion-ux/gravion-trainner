@@ -50,6 +50,31 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _compatibility_impostor_family(value: str) -> str | None:
+    # A halfwidth Katakana form, small form variant,
+    # CJK radical, Kangxi radical, enclosed letter or
+    # digit, or mathematical alphanumeric reads as the
+    # plain spelling in listings yet compares as a
+    # different identity, so it impersonates the plain
+    # spelling the same way a fullwidth letter does.
+    # The family name is returned so the verdict names
+    # which form was found, as project identities do.
+    for char in value:
+        if "\uff66" <= char <= "\uff9d":
+            return "halfwidth Katakana"
+        if "\ufe50" <= char <= "\ufe6b":
+            return "small form variant"
+        if "\u2e80" <= char <= "\u2eff":
+            return "CJK radical supplement"
+        if "\u2f00" <= char <= "\u2fdf":
+            return "Kangxi radical"
+        if "\u2460" <= char <= "\u24ff":
+            return "enclosed"
+        if "\U0001d400" <= char <= "\U0001d7ff":
+            return "mathematical"
+    return None
+
+
 def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:
     # The aliases name one field: two aliases carrying
     # different values state two outputs (or two routes)
@@ -178,6 +203,16 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain fullwidth impersonator characters"
             )
+        family = _compatibility_impostor_family(route)
+        if family is not None:
+            # A compatibility-folding form reads as
+            # the plain spelling in listings yet
+            # compares as a different route, so it
+            # splits one route into two groups the
+            # same way.
+            raise ValueError(
+                f"Line {line_number}: route must not contain {family} impersonator characters"
+            )
         record["route"] = route.strip()
         for field in ("score_before", "score_after"):
             if field in raw:
@@ -255,6 +290,18 @@ def _fold_route_name(value: Any) -> str:
         # verdict instead of a fingerprint, dedupe or
         # summary keyed on a route nobody can name.
         raise ValueError("mistake route must not contain fullwidth impersonator characters")
+    if isinstance(value, str):
+        family = _compatibility_impostor_family(value)
+        if family is not None:
+            # The loader rejects a route carrying a
+            # compatibility-folding form because it
+            # splits one route into two
+            # indistinguishable groups the same way:
+            # a direct caller gets the same verdict
+            # instead of a fingerprint, dedupe or
+            # summary keyed on a route nobody can
+            # name.
+            raise ValueError(f"mistake route must not contain {family} impersonator characters")
     return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold() or "unknown"
 
 
@@ -1111,6 +1158,15 @@ def dialogue_cross_check(
             # one responder as two the same way.
             raise ValueError(
                 "Responder names must not contain fullwidth impersonator characters"
+            )
+        family = _compatibility_impostor_family(responder_name)
+        if family is not None:
+            # A compatibility-folding form reads as
+            # the plain spelling in the report yet keys
+            # scores separately, so it reports one
+            # responder as two the same way.
+            raise ValueError(
+                f"Responder names must not contain {family} impersonator characters"
             )
         # Names fold the way intent names fold across
         # reports: "Model-A" beside " model-a " names one
