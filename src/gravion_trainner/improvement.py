@@ -1256,6 +1256,22 @@ def dialogue_cross_check(
             raise ValueError(
                 "Responder names must not contain invisible characters"
             )
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in responder_name):
+            # A Cyrillic lookalike letter reads as the
+            # Latin letter or digit it resembles in the
+            # report yet keys scores separately, so it
+            # reports one responder as two the same way.
+            raise ValueError(
+                "Responder names must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in responder_name):
+            # A Greek lookalike letter reads as the
+            # Latin letter it resembles in the report
+            # yet keys scores separately, so it reports
+            # one responder as two the same way.
+            raise ValueError(
+                "Responder names must not contain Greek lookalike impersonator characters"
+            )
         if _contains_fullwidth(responder_name):
             # A fullwidth letter or digit reads as the
             # ASCII letter or digit in the report yet

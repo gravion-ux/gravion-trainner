@@ -53,6 +53,33 @@ def _compatibility_impostor_family(value: str) -> str | None:
     return None
 
 
+# Cyrillic letters that read as the Latin
+# letter or digit they resemble in listings
+# yet compare as a different identity, so a
+# label carrying one impersonates the clean
+# spelling instead of naming one intent.
+# Only the letters that look like Latin
+# letters or digits are listed; other
+# Cyrillic letters stay valid.
+_CYRILLIC_LOOKALIKE_LETTERS = (
+    "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
+    "\u0430\u0432\u0433\u0435\u0437\u043a\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0445"
+    "\u0455\u0456\u0458\u04bb\u0501"
+)
+
+# Greek letters that read as the Latin
+# letter they resemble in listings yet
+# compare as a different identity, so a
+# label carrying one impersonates the clean
+# spelling the same way. Only the letters
+# that look like Latin letters are listed;
+# other Greek letters stay valid.
+_GREEK_LOOKALIKE_LETTERS = (
+    "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a7"
+    "\u03b1\u03b3\u03b5\u03b6\u03b7\u03b9\u03ba\u03bc\u03bd\u03bf\u03c0\u03c1\u03c4\u03c5\u03c7\u03c9"
+)
+
+
 def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> str | None:
     # The aliases name one label: two aliases carrying
     # different values state two labels for one record,
@@ -82,6 +109,20 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # groups nobody can tell apart in a
                 # listing, as with dataset intents.
                 raise ValueError(f"{label} must not contain invisible characters")
+            if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in value):
+                # A Cyrillic lookalike letter reads as
+                # the Latin letter or digit it resembles
+                # in listings yet compares as a different
+                # intent, so it splits one intent into
+                # two groups the same way.
+                raise ValueError(f"{label} must not contain Cyrillic lookalike impersonator characters")
+            if any(char in _GREEK_LOOKALIKE_LETTERS for char in value):
+                # A Greek lookalike letter reads as the
+                # Latin letter it resembles in listings
+                # yet compares as a different intent, so
+                # it splits one intent into two groups
+                # the same way.
+                raise ValueError(f"{label} must not contain Greek lookalike impersonator characters")
             if _contains_fullwidth(value):
                 # A fullwidth letter or digit reads as
                 # the ASCII letter or digit in listings
@@ -195,6 +236,25 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain invisible characters"
                 )
+            if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
+                # A Cyrillic lookalike letter reads as
+                # the Latin letter or digit it resembles
+                # in listings yet never matches the
+                # candidate's clean name, so its
+                # regression hides behind a group the
+                # same way.
+                raise ValueError(
+                    "baseline intent names must not contain Cyrillic lookalike impersonator characters"
+                )
+            if any(char in _GREEK_LOOKALIKE_LETTERS for char in name):
+                # A Greek lookalike letter reads as the
+                # Latin letter it resembles in listings
+                # yet never matches the candidate's clean
+                # name, so its regression hides behind a
+                # group the same way.
+                raise ValueError(
+                    "baseline intent names must not contain Greek lookalike impersonator characters"
+                )
             if _contains_fullwidth(name):
                 # A fullwidth letter or digit reads as
                 # the ASCII letter or digit in listings
@@ -282,6 +342,14 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
         if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in name):
             raise ValueError(
                 "baseline intent names must not contain invisible characters"
+            )
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
+            raise ValueError(
+                "baseline intent names must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in name):
+            raise ValueError(
+                "baseline intent names must not contain Greek lookalike impersonator characters"
             )
         if _contains_fullwidth(name):
             raise ValueError(
@@ -572,6 +640,21 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # blocks promotion under a name nobody
             # can see in the report.
             raise ValueError(f"{prefix} intent must not contain invisible characters")
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
+            # A Cyrillic lookalike letter reads as the
+            # Latin letter or digit it resembles in
+            # listings yet names an intent no
+            # recomputation can match, so the entry
+            # blocks promotion under a name nobody can
+            # see the same way.
+            raise ValueError(f"{prefix} intent must not contain Cyrillic lookalike impersonator characters")
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in name):
+            # A Greek lookalike letter reads as the
+            # Latin letter it resembles in listings
+            # yet names an intent no recomputation can
+            # match, so the entry blocks promotion
+            # under a name nobody can see the same way.
+            raise ValueError(f"{prefix} intent must not contain Greek lookalike impersonator characters")
         if _contains_fullwidth(name):
             # A fullwidth letter or digit reads as the
             # ASCII letter or digit in listings yet
@@ -687,6 +770,34 @@ def _validate_confusion_pairs(
             # with per_intent names.
             raise ValueError(
                 "confusion_pairs labels must not contain invisible characters"
+            )
+        if any(
+            char in _CYRILLIC_LOOKALIKE_LETTERS
+            for label in (expected, predicted)
+            for char in label
+        ):
+            # A label carrying a Cyrillic lookalike
+            # letter reads as the Latin letter or digit
+            # it resembles in listings yet names an
+            # intent no recomputation can match, so the
+            # pair would travel into the log as a
+            # confusion nobody can verify the same way.
+            raise ValueError(
+                "confusion_pairs labels must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(
+            char in _GREEK_LOOKALIKE_LETTERS
+            for label in (expected, predicted)
+            for char in label
+        ):
+            # A label carrying a Greek lookalike letter
+            # reads as the Latin letter it resembles in
+            # listings yet names an intent no
+            # recomputation can match, so the pair would
+            # travel into the log as a confusion nobody
+            # can verify the same way.
+            raise ValueError(
+                "confusion_pairs labels must not contain Greek lookalike impersonator characters"
             )
         if any(_contains_fullwidth(label) for label in (expected, predicted)):
             # A label carrying a fullwidth letter or
@@ -1109,6 +1220,26 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain invisible characters"
                 )
+            if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
+                # A Cyrillic lookalike letter reads as
+                # the Latin letter or digit it resembles
+                # in listings yet never matches the name
+                # a recomputation produces, so the log
+                # would rank an intent nobody can see
+                # the same way.
+                raise ValueError(
+                    "per_intent intent names must not contain Cyrillic lookalike impersonator characters"
+                )
+            if any(char in _GREEK_LOOKALIKE_LETTERS for char in name):
+                # A Greek lookalike letter reads as the
+                # Latin letter it resembles in listings
+                # yet never matches the name a
+                # recomputation produces, so the log
+                # would rank an intent nobody can see
+                # the same way.
+                raise ValueError(
+                    "per_intent intent names must not contain Greek lookalike impersonator characters"
+                )
             if _contains_fullwidth(name):
                 # A fullwidth letter or digit reads as
                 # the ASCII letter or digit in listings
@@ -1275,6 +1406,35 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_intents must not contain invisible characters"
             )
+        if any(
+            char in _CYRILLIC_LOOKALIKE_LETTERS
+            for item in weakest_intents
+            for char in item
+        ):
+            # A ranking entry carrying a Cyrillic
+            # lookalike letter reads as the Latin letter
+            # or digit it resembles in listings yet
+            # names an intent no recomputation can
+            # match, so it would travel into the log as
+            # a weakest result nobody can verify the
+            # same way.
+            raise ValueError(
+                "weakest_intents must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(
+            char in _GREEK_LOOKALIKE_LETTERS
+            for item in weakest_intents
+            for char in item
+        ):
+            # A ranking entry carrying a Greek lookalike
+            # letter reads as the Latin letter it
+            # resembles in listings yet names an intent
+            # no recomputation can match, so it would
+            # travel into the log as a weakest result
+            # nobody can verify the same way.
+            raise ValueError(
+                "weakest_intents must not contain Greek lookalike impersonator characters"
+            )
         if any(_contains_fullwidth(item) for item in weakest_intents):
             # A ranking entry carrying a fullwidth
             # letter or digit reads as the ASCII
@@ -1369,6 +1529,26 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain invisible characters"
             )
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in weakest_route):
+            # A weakest route carrying a Cyrillic
+            # lookalike letter reads as the Latin letter
+            # or digit it resembles in listings yet
+            # names a route no recomputation can match,
+            # so it would travel into the log as a result
+            # nobody can verify the same way.
+            raise ValueError(
+                "weakest_route must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in weakest_route):
+            # A weakest route carrying a Greek lookalike
+            # letter reads as the Latin letter it
+            # resembles in listings yet names a route no
+            # recomputation can match, so it would travel
+            # into the log as a result nobody can verify
+            # the same way.
+            raise ValueError(
+                "weakest_route must not contain Greek lookalike impersonator characters"
+            )
         if _contains_fullwidth(weakest_route):
             # A weakest route carrying a fullwidth
             # letter or digit reads as the ASCII
@@ -1415,6 +1595,24 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # counts no recomputation matches.
                     raise ValueError(
                         "by_route route names must not contain invisible characters"
+                    )
+                if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in route_name):
+                    # A Cyrillic lookalike letter reads
+                    # as the Latin letter or digit it
+                    # resembles in listings yet splits
+                    # one route's counts into two groups
+                    # nobody can tell apart the same way.
+                    raise ValueError(
+                        "by_route route names must not contain Cyrillic lookalike impersonator characters"
+                    )
+                if any(char in _GREEK_LOOKALIKE_LETTERS for char in route_name):
+                    # A Greek lookalike letter reads as
+                    # the Latin letter it resembles in
+                    # listings yet splits one route's
+                    # counts into two groups nobody can
+                    # tell apart the same way.
+                    raise ValueError(
+                        "by_route route names must not contain Greek lookalike impersonator characters"
                     )
                 if _contains_fullwidth(route_name):
                     # A fullwidth letter or digit reads

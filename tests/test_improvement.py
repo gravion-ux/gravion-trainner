@@ -1950,6 +1950,37 @@ class ParameterTests(unittest.TestCase):
             )
         self.assertEqual(calls, [])
 
+    def test_dialogue_cross_check_rejects_lookalike_responder_names(self):
+        # A lookalike letter reads as the Latin letter
+        # or digit it resembles in the report yet keys
+        # scores separately, so it reports one responder
+        # as two: it fails before any responder is
+        # called, as a fullwidth letter does, while a
+        # non-lookalike Cyrillic or Greek letter stays
+        # a usable responder name.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        for bad_name, family in (
+            ("Model-с", "Cyrillic lookalike"),
+            ("Model-\u03b1", "Greek lookalike"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    cases, {"Model-A": responder, bad_name: responder}
+                )
+        self.assertEqual(calls, [])
+        report = dialogue_cross_check(
+            cases, {"ж": responder, "ψ": responder}
+        )
+        self.assertEqual(report["responders"], ["ψ", "ж"])
+
     def test_dialogue_cross_check_orders_responders_on_folded_names(self):
         # Responder names fold the way intent names fold:
         # ordering the report on the caller spelling

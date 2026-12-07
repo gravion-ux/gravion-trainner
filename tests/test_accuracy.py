@@ -1780,6 +1780,78 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_cyrillic_and_greek_lookalikes_in_intent_names_rejected(self):
+        # An intent name is matched across records and
+        # reports, so a lookalike letter splits one
+        # intent into two groups nobody can tell apart:
+        # record labels, baseline names, regression
+        # entries, confusion pairs and quoted summaries
+        # all reject it, while clean names and
+        # non-lookalike Cyrillic or Greek letters score
+        # as before.
+        for bad_intent, family in (
+            ("сhat", "Cyrillic lookalike"),
+            ("\u03b1lpha", "Greek lookalike"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": bad_intent}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad_intent: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={"per_intent": {bad_intent: {"support": 1, "correct": 1}}},
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                promotion_gate(
+                    {"accuracy": 0.9},
+                    {
+                        "accuracy": 0.95,
+                        "regressions": [{"intent": bad_intent, "drop": 0.1}],
+                    },
+                    tests_passed=True,
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"weakest_intents": [bad_intent]})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"weakest_route": bad_intent})
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report(
+                    {
+                        "weakest_route": "chat",
+                        "by_route": {"chat": 1, bad_intent: 1},
+                        "total": 2,
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {"expected": bad_intent, "predicted": "chat", "count": 1}
+                        ],
+                        "total": 1,
+                        "correct": 0,
+                    }
+                )
+        report = accuracy_report(
+            [
+                {"expected_intent": "ж", "predicted_intent": "ж"},
+                {"expected_intent": "ψ", "predicted_intent": "ψ"},
+            ]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compact_report_rejects_invisible_intent_and_route_names(self):
         # The compact summary is what progress logs
         # quote, so its intent and route identities

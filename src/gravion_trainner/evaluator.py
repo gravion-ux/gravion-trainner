@@ -714,6 +714,24 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain whitespace or control characters"
             )
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in self.model):
+            # A Cyrillic lookalike letter reads as the
+            # Latin letter or digit it resembles in
+            # listings yet names a different model at
+            # the endpoint, so it files results under a
+            # model nobody can match to the endpoint.
+            raise ValueError(
+                "model must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in self.model):
+            # A Greek lookalike letter reads as the
+            # Latin letter it resembles in listings yet
+            # names a different model at the endpoint,
+            # so it files results under a model nobody
+            # can match the same way.
+            raise ValueError(
+                "model must not contain Greek lookalike impersonator characters"
+            )
 
         parsed = urlsplit(self.base_url)
         try:
@@ -848,6 +866,22 @@ def evaluate(
         # the clean model name, so it fails here as
         # the client rejects the same name.
         raise ValueError("Client model name must not contain invisible characters")
+    if isinstance(model_name, str) and any(
+        char in _CYRILLIC_LOOKALIKE_LETTERS for char in model_name
+    ):
+        # A Cyrillic lookalike letter in the model name
+        # reads as the Latin letter or digit it resembles
+        # in the report yet files the results under a
+        # different model, so it fails here the same way.
+        raise ValueError("Client model name must not contain Cyrillic lookalike impersonator characters")
+    if isinstance(model_name, str) and any(
+        char in _GREEK_LOOKALIKE_LETTERS for char in model_name
+    ):
+        # A Greek lookalike letter in the model name
+        # reads as the Latin letter it resembles in the
+        # report yet files the results under a different
+        # model, so it fails here the same way.
+        raise ValueError("Client model name must not contain Greek lookalike impersonator characters")
     if isinstance(model_name, str) and _contains_fullwidth(model_name):
         # A fullwidth letter or digit in the model
         # name reads as the ASCII spelling in the

@@ -691,6 +691,45 @@ class EvaluateClientModelTests(unittest.TestCase):
             evaluate([case], MathModelClient())
         self.assertEqual(calls, [])
 
+    def test_evaluate_rejects_cyrillic_and_greek_lookalike_model_names(self):
+        # A lookalike letter in the model name reads as
+        # the Latin letter or digit it resembles in the
+        # report yet files the results under a different
+        # model, so it fails before any case runs, as a
+        # fullwidth letter does. The endpoint client
+        # rejects the same names instead of sending a
+        # lookalike model identifier to the endpoint,
+        # while a non-lookalike Cyrillic or Greek letter
+        # stays a usable model name.
+        calls = []
+
+        for bad_model, family in (
+            ("сhat-model", "Cyrillic lookalike"),
+            ("\u03b1lpha-model", "Greek lookalike"),
+        ):
+
+            class LookalikeModelClient:
+                model = bad_model
+
+                def complete(self, prompt):
+                    calls.append(prompt)
+                    return "the expectedphrase appears here"
+
+            case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+            with self.assertRaisesRegex(ValueError, family):
+                evaluate([case], LookalikeModelClient())
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="key",
+                )
+        self.assertEqual(calls, [])
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1", model="ж-model", api_key="key"
+        )
+        self.assertEqual(client.model, "ж-model")
+
 
 class IncorrectIntentNameTests(unittest.TestCase):
     def test_intent_named_incorrect_still_counts_misses(self):
