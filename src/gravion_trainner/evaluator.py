@@ -277,6 +277,185 @@ def _contains_semicolon_impostor(value: str) -> bool:
     )
 
 
+def _contains_pipe_impostor(value: str) -> bool:
+    # A pipe-shaped character reads as the shell
+    # pipe separator in listings yet routes the
+    # request to a different endpoint, so it
+    # impersonates the stated endpoint the same way
+    # a semicolon impostor does. Only the
+    # fullwidth, divides, double vertical line,
+    # light vertical bar and left vertical box
+    # line forms are listed; the dental click and
+    # modifier-letter vertical lines are already
+    # named by the lookalike check, and the ASCII
+    # pipe stays valid.
+    return any(
+        char in "\uff5c\u2223\u2016\u2758\u23b8"
+        for char in value
+    )
+
+
+def _contains_tilde_impostor(value: str) -> bool:
+    # A tilde-shaped character reads as the home
+    # directory marker in listings yet routes the
+    # request to a different endpoint, so it
+    # impersonates the stated endpoint the same way
+    # a pipe impostor does. Only the fullwidth,
+    # tilde operator, reversed tilde, wavy
+    # overline and combining tilde forms are
+    # listed; the modifier-letter tilde is already
+    # named by the lookalike check, and the ASCII
+    # tilde stays valid.
+    return any(
+        char in "\uff5e\u223c\u223d\ufe4b\u0303"
+        for char in value
+    )
+
+
+def _contains_caret_impostor(value: str) -> bool:
+    # A caret-shaped character reads as the pattern
+    # anchor in listings yet routes the request to
+    # a different endpoint, so it impersonates the
+    # stated endpoint the same way a tilde
+    # impostor does. Only the fullwidth, caret and
+    # up arrowhead forms are listed; the
+    # modifier-letter carets are already named by
+    # the lookalike check, and the ASCII caret
+    # stays valid.
+    return any(
+        char in "\uff3e\u2038\u2303"
+        for char in value
+    )
+
+
+def _contains_hash_impostor(value: str) -> bool:
+    # A hash-shaped character reads as the fragment
+    # marker in listings yet routes the request to
+    # a different endpoint, so it impersonates the
+    # stated endpoint the same way a caret impostor
+    # does. Only the fullwidth, music sharp and
+    # viewdata square forms are listed; the ASCII
+    # hash stays valid.
+    return any(
+        char in "\uff03\u266f\u2317"
+        for char in value
+    )
+
+
+def _contains_ampersand_impostor(value: str) -> bool:
+    # An ampersand-shaped character reads as the
+    # query separator in listings yet routes the
+    # request to a different endpoint, so it
+    # impersonates the stated endpoint the same way
+    # a hash impostor does. Only the fullwidth and
+    # Tironian et forms are listed; the turned
+    # ampersand is already named by the
+    # compatibility check, and the ASCII ampersand
+    # stays valid.
+    return any(
+        char in "\uff06\u204a"
+        for char in value
+    )
+
+
+def _contains_question_impostor(value: str) -> bool:
+    # A question-shaped character reads as the query
+    # marker in listings yet routes the request to
+    # a different endpoint, so it impersonates the
+    # stated endpoint the same way an ampersand
+    # impostor does. Only the fullwidth, inverted,
+    # double, question-exclamation and interrobang
+    # forms are listed; the small form is already
+    # named by the compatibility check, and the
+    # ASCII question mark stays valid.
+    return any(
+        char in "\uff1f\u00bf\u2047\u2048\u203d"
+        for char in value
+    )
+
+
+def _contains_exclamation_impostor(value: str) -> bool:
+    # An exclamation-shaped character reads as the
+    # history expansion mark in listings yet routes
+    # the request to a different endpoint, so it
+    # impersonates the stated endpoint the same way
+    # a question impostor does. Only the fullwidth,
+    # inverted, double and exclamation-question
+    # forms are listed; the small form is already
+    # named by the compatibility check, and the
+    # ASCII exclamation mark stays valid.
+    return any(
+        char in "\uff01\u00a1\u203c\u2049"
+        for char in value
+    )
+
+
+def _contains_plus_impostor(value: str) -> bool:
+    # A plus-shaped character reads as the joining
+    # mark in listings yet routes the request to a
+    # different endpoint, so it impersonates the
+    # stated endpoint the same way an exclamation
+    # impostor does. Only the fullwidth, squared,
+    # heavy, heavy Greek cross and open centre
+    # cross forms are listed; the superscript plus
+    # is already named by the compatibility check,
+    # and the ASCII plus stays valid.
+    return any(
+        char in "\uff0b\u229e\u2795\u271a\u271b"
+        for char in value
+    )
+
+
+def _contains_cross_impostor(value: str) -> bool:
+    # A cross-shaped character reads as the letter
+    # x joining mark in listings yet routes the
+    # request to a different endpoint, so it
+    # impersonates the stated endpoint the same way
+    # a plus impostor does. Only the multiplication
+    # sign, multiplication x, heavy multiplication
+    # x, ballot x, heavy ballot x, vector or cross
+    # product, heavy open centre cross and cross of
+    # Jerusalem forms are listed; the heavy Greek
+    # cross and open centre cross are already named
+    # as pluses, and the ASCII letter x stays valid.
+    return any(
+        char in "\u00d7\u2715\u2716\u2717\u2718\u2a2f\u271c\u2629"
+        for char in value
+    )
+
+
+def _contains_division_impostor(value: str) -> bool:
+    # A division-shaped character reads as the slash
+    # separator in listings yet routes the request
+    # to a different endpoint, so it impersonates
+    # the stated endpoint the same way a cross
+    # impostor does. Only the division sign and
+    # long division forms are listed; the fullwidth
+    # solidus and division slash are already named
+    # by the slash check, and the ASCII slash stays
+    # valid.
+    return any(
+        char in "\u00f7\u27cc"
+        for char in value
+    )
+
+
+def _contains_grave_impostor(value: str) -> bool:
+    # A grave-shaped character reads as the shell
+    # substitution backtick in listings yet routes
+    # the request to a different endpoint, so it
+    # impersonates the stated endpoint the same way
+    # a division impostor does. Only the fullwidth
+    # and reversed prime forms are listed; the
+    # modifier-letter grave accents are already
+    # named by the lookalike check, and the ASCII
+    # backtick stays valid.
+    return any(
+        char in "\uff40\u2035"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -2012,6 +2191,104 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain semicolon impersonator characters"
             )
+        if ";" in hostname:
+            # An ASCII semicolon in the host reads as the
+            # parameter separator in listings yet names a different
+            # host, so the API key would travel to an endpoint nobody
+            # can match to the one stated, as a semicolon impostor
+            # does. A plain ASCII semicolon in the path stays valid:
+            # path segments use it.
+            raise ValueError(
+                "base_url hostname must not contain semicolon characters"
+            )
+        if _contains_pipe_impostor(hostname):
+            # A pipe-shaped character in the host reads as the shell
+            # pipe separator in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a semicolon does.
+            raise ValueError(
+                "base_url hostname must not contain pipe impersonator characters"
+            )
+        if _contains_tilde_impostor(hostname):
+            # A tilde-shaped character in the host reads as the home
+            # directory marker in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a pipe impostor does.
+            raise ValueError(
+                "base_url hostname must not contain tilde impersonator characters"
+            )
+        if _contains_caret_impostor(hostname):
+            # A caret-shaped character in the host reads as the
+            # pattern anchor in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a tilde impostor does.
+            raise ValueError(
+                "base_url hostname must not contain caret impersonator characters"
+            )
+        if _contains_hash_impostor(hostname):
+            # A hash-shaped character in the host reads as the
+            # fragment marker in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a caret impostor does.
+            raise ValueError(
+                "base_url hostname must not contain hash impersonator characters"
+            )
+        if _contains_ampersand_impostor(hostname):
+            # An ampersand-shaped character in the host reads as the
+            # query separator in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a hash impostor does.
+            raise ValueError(
+                "base_url hostname must not contain ampersand impersonator characters"
+            )
+        if _contains_question_impostor(hostname):
+            # A question-shaped character in the host reads as the
+            # query marker in listings yet names a different host, so
+            # the API key would travel to an endpoint nobody can match
+            # to the one stated, as an ampersand impostor does.
+            raise ValueError(
+                "base_url hostname must not contain question impersonator characters"
+            )
+        if _contains_exclamation_impostor(hostname):
+            # An exclamation-shaped character in the host reads as the
+            # history expansion mark in listings yet names a different
+            # host, so the API key would travel to an endpoint nobody
+            # can match to the one stated, as a question impostor does.
+            raise ValueError(
+                "base_url hostname must not contain exclamation impersonator characters"
+            )
+        if _contains_plus_impostor(hostname):
+            # A plus-shaped character in the host reads as the joining
+            # mark in listings yet names a different host, so the API
+            # key would travel to an endpoint nobody can match to the
+            # one stated, as an exclamation impostor does.
+            raise ValueError(
+                "base_url hostname must not contain plus impersonator characters"
+            )
+        if _contains_cross_impostor(hostname):
+            # A cross-shaped character in the host reads as the letter
+            # x joining mark in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a plus impostor does.
+            raise ValueError(
+                "base_url hostname must not contain cross impersonator characters"
+            )
+        if _contains_division_impostor(hostname):
+            # A division-shaped character in the host reads as the
+            # slash separator in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as a cross impostor does.
+            raise ValueError(
+                "base_url hostname must not contain division impersonator characters"
+            )
+        if _contains_grave_impostor(hostname):
+            # A grave-shaped character in the host reads as the shell
+            # substitution backtick in listings yet names a different
+            # host, so the API key would travel to an endpoint nobody
+            # can match to the one stated, as a division impostor does.
+            raise ValueError(
+                "base_url hostname must not contain grave impersonator characters"
+            )
         # The path is the other half of the endpoint
         # identity: the hostname checks above cover
         # only the host, so a lookalike in the path
@@ -2157,6 +2434,105 @@ class OpenAICompatibleClient:
             # colon impostor does.
             raise ValueError(
                 "base_url path must not contain semicolon impersonator characters"
+            )
+        if _contains_pipe_impostor(path):
+            # A pipe-shaped character in the path reads as the shell
+            # pipe separator in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a
+            # semicolon impostor does.
+            raise ValueError(
+                "base_url path must not contain pipe impersonator characters"
+            )
+        if _contains_tilde_impostor(path):
+            # A tilde-shaped character in the path reads as the home
+            # directory marker in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a pipe
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain tilde impersonator characters"
+            )
+        if _contains_caret_impostor(path):
+            # A caret-shaped character in the path reads as the
+            # pattern anchor in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a tilde
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain caret impersonator characters"
+            )
+        if _contains_hash_impostor(path):
+            # A hash-shaped character in the path reads as the
+            # fragment marker in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a caret
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain hash impersonator characters"
+            )
+        if _contains_ampersand_impostor(path):
+            # An ampersand-shaped character in the path reads as the
+            # query separator in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a hash
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain ampersand impersonator characters"
+            )
+        if _contains_question_impostor(path):
+            # A question-shaped character in the path reads as the
+            # query marker in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as an
+            # ampersand impostor does.
+            raise ValueError(
+                "base_url path must not contain question impersonator characters"
+            )
+        if _contains_exclamation_impostor(path):
+            # An exclamation-shaped character in the path reads as the
+            # history expansion mark in listings yet routes the request
+            # to a different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a
+            # question impostor does.
+            raise ValueError(
+                "base_url path must not contain exclamation impersonator characters"
+            )
+        if _contains_plus_impostor(path):
+            # A plus-shaped character in the path reads as the joining
+            # mark in listings yet routes the request to a different
+            # path, so the API key would travel to an endpoint nobody
+            # can match to the one stated, as an exclamation impostor
+            # does.
+            raise ValueError(
+                "base_url path must not contain plus impersonator characters"
+            )
+        if _contains_cross_impostor(path):
+            # A cross-shaped character in the path reads as the letter
+            # x joining mark in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a plus
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain cross impersonator characters"
+            )
+        if _contains_division_impostor(path):
+            # A division-shaped character in the path reads as the
+            # slash separator in listings yet routes the request to a
+            # different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a cross
+            # impostor does.
+            raise ValueError(
+                "base_url path must not contain division impersonator characters"
+            )
+        if _contains_grave_impostor(path):
+            # A grave-shaped character in the path reads as the shell
+            # substitution backtick in listings yet routes the request
+            # to a different path, so the API key would travel to an
+            # endpoint nobody can match to the one stated, as a
+            # division impostor does.
+            raise ValueError(
+                "base_url path must not contain grave impersonator characters"
             )
         if parsed.scheme == "http":
             hostname = parsed.hostname.lower().rstrip(".")

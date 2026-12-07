@@ -1844,6 +1844,139 @@ class EvaluateClientModelTests(unittest.TestCase):
         )
         self.assertEqual(client.base_url, "https://api.example.com/v1;x")
 
+    def test_client_rejects_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostor_base_url_host_and_path(self):
+        # A pipe-, tilde-, caret-, hash-, ampersand-,
+        # question-, exclamation-, plus-, cross-,
+        # division- or grave-shaped character in the
+        # host or path reads as the ASCII separator
+        # or marker in listings yet names a different
+        # host or routes the request to a different
+        # path, so the API key would travel to an
+        # endpoint nobody can match to the one stated,
+        # as a semicolon impostor does. The fullwidth
+        # hash, fullwidth question mark, double
+        # question mark, question-exclamation mark
+        # and exclamation-question mark already fail
+        # the endpoint parse in the host, so they are
+        # named only in the path; the combining tilde
+        # is named as a tilde only where it composes
+        # with nothing, and as decomposed where it
+        # does. A plain ASCII colon port and a plain
+        # ASCII semicolon path segment stay usable.
+        for bad_url, family in (
+            ("https://api\uff5cexample.com/v1", "pipe impersonator"),
+            ("https://api\u2223example.com/v1", "pipe impersonator"),
+            ("https://api\u2016example.com/v1", "pipe impersonator"),
+            ("https://api\u2758example.com/v1", "pipe impersonator"),
+            ("https://api\u23b8example.com/v1", "pipe impersonator"),
+            ("https://api.example.com/v1\uff5cx", "pipe impersonator"),
+            ("https://api.example.com/v1\u2223x", "pipe impersonator"),
+            ("https://api.example.com/v1\u2016x", "pipe impersonator"),
+            ("https://api.example.com/v1\u2758x", "pipe impersonator"),
+            ("https://api.example.com/v1\u23b8x", "pipe impersonator"),
+            ("https://api\uff5eexample.com/v1", "tilde impersonator"),
+            ("https://api\u223cexample.com/v1", "tilde impersonator"),
+            ("https://api\u223dexample.com/v1", "tilde impersonator"),
+            ("https://api\ufe4bexample.com/v1", "tilde impersonator"),
+            ("https://api.example.com/v1\uff5ex", "tilde impersonator"),
+            ("https://api.example.com/v1\u223cx", "tilde impersonator"),
+            ("https://api.example.com/v1\u223dx", "tilde impersonator"),
+            ("https://api.example.com/v1\ufe4bx", "tilde impersonator"),
+            ("https://api.example.com/v1\u0303x", "tilde impersonator"),
+            ("https://api\uff3eexample.com/v1", "caret impersonator"),
+            ("https://api\u2038example.com/v1", "caret impersonator"),
+            ("https://api\u2303example.com/v1", "caret impersonator"),
+            ("https://api.example.com/v1\uff3ex", "caret impersonator"),
+            ("https://api.example.com/v1\u2038x", "caret impersonator"),
+            ("https://api.example.com/v1\u2303x", "caret impersonator"),
+            ("https://api\u266fexample.com/v1", "hash impersonator"),
+            ("https://api\u2317example.com/v1", "hash impersonator"),
+            ("https://api.example.com/v1\uff03x", "hash impersonator"),
+            ("https://api.example.com/v1\u266fx", "hash impersonator"),
+            ("https://api.example.com/v1\u2317x", "hash impersonator"),
+            ("https://api\uff06example.com/v1", "ampersand impersonator"),
+            ("https://api\u204aexample.com/v1", "ampersand impersonator"),
+            ("https://api.example.com/v1\uff06x", "ampersand impersonator"),
+            ("https://api.example.com/v1\u204ax", "ampersand impersonator"),
+            ("https://api\u00bfexample.com/v1", "question impersonator"),
+            ("https://api\u203dexample.com/v1", "question impersonator"),
+            ("https://api.example.com/v1\uff1fx", "question impersonator"),
+            ("https://api.example.com/v1\u00bfx", "question impersonator"),
+            ("https://api.example.com/v1\u2047x", "question impersonator"),
+            ("https://api.example.com/v1\u2048x", "question impersonator"),
+            ("https://api.example.com/v1\u203dx", "question impersonator"),
+            ("https://api\uff01example.com/v1", "exclamation impersonator"),
+            ("https://api\u00a1example.com/v1", "exclamation impersonator"),
+            ("https://api\u203cexample.com/v1", "exclamation impersonator"),
+            ("https://api.example.com/v1\uff01x", "exclamation impersonator"),
+            ("https://api.example.com/v1\u00a1x", "exclamation impersonator"),
+            ("https://api.example.com/v1\u203cx", "exclamation impersonator"),
+            ("https://api.example.com/v1\u2049x", "exclamation impersonator"),
+            ("https://api\uff0bexample.com/v1", "plus impersonator"),
+            ("https://api\u229eexample.com/v1", "plus impersonator"),
+            ("https://api\u2795example.com/v1", "plus impersonator"),
+            ("https://api\u271aexample.com/v1", "plus impersonator"),
+            ("https://api\u271bexample.com/v1", "plus impersonator"),
+            ("https://api.example.com/v1\uff0bx", "plus impersonator"),
+            ("https://api.example.com/v1\u229ex", "plus impersonator"),
+            ("https://api.example.com/v1\u2795x", "plus impersonator"),
+            ("https://api.example.com/v1\u271ax", "plus impersonator"),
+            ("https://api.example.com/v1\u271bx", "plus impersonator"),
+            ("https://api\u00d7example.com/v1", "cross impersonator"),
+            ("https://api\u2715example.com/v1", "cross impersonator"),
+            ("https://api\u2716example.com/v1", "cross impersonator"),
+            ("https://api\u2717example.com/v1", "cross impersonator"),
+            ("https://api\u2718example.com/v1", "cross impersonator"),
+            ("https://api\u2a2fexample.com/v1", "cross impersonator"),
+            ("https://api\u271cexample.com/v1", "cross impersonator"),
+            ("https://api\u2629example.com/v1", "cross impersonator"),
+            ("https://api.example.com/v1\u00d7x", "cross impersonator"),
+            ("https://api.example.com/v1\u2715x", "cross impersonator"),
+            ("https://api.example.com/v1\u2716x", "cross impersonator"),
+            ("https://api.example.com/v1\u2717x", "cross impersonator"),
+            ("https://api.example.com/v1\u2718x", "cross impersonator"),
+            ("https://api.example.com/v1\u2a2fx", "cross impersonator"),
+            ("https://api.example.com/v1\u271cx", "cross impersonator"),
+            ("https://api.example.com/v1\u2629x", "cross impersonator"),
+            ("https://api\u00f7example.com/v1", "division impersonator"),
+            ("https://api\u27ccexample.com/v1", "division impersonator"),
+            ("https://api.example.com/v1\u00f7x", "division impersonator"),
+            ("https://api.example.com/v1\u27ccx", "division impersonator"),
+            ("https://api\uff40example.com/v1", "grave impersonator"),
+            ("https://api\u2035example.com/v1", "grave impersonator"),
+            ("https://api.example.com/v1\uff40x", "grave impersonator"),
+            ("https://api.example.com/v1\u2035x", "grave impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+
+    def test_client_rejects_ascii_semicolon_in_base_url_hostname(self):
+        # An ASCII semicolon in the host reads as the
+        # parameter separator in listings yet names a
+        # different host, so the API key would travel
+        # to an endpoint nobody can match to the one
+        # stated, as a semicolon impostor does. A
+        # plain ASCII semicolon in the path stays
+        # usable: path segments use it.
+        for bad_url in (
+            "https://api;example.com/v1",
+            "https://api.example.com;8080/v1",
+        ):
+            with self.assertRaisesRegex(
+                ValueError, "base_url hostname must not contain semicolon"
+            ):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+        client = OpenAICompatibleClient(
+            base_url="https://api.example.com/v1;x",
+            model="plain-model",
+            api_key="key",
+        )
+        self.assertEqual(client.base_url, "https://api.example.com/v1;x")
+
     def test_client_rejects_dash_impostor_base_url_hostname_and_path(self):
         # A dash-shaped character in the host reads as
         # the hyphen in listings yet names a different
