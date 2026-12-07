@@ -105,6 +105,24 @@ def _contains_slash_impostor(value: str) -> bool:
     )
 
 
+def _contains_dash_impostor(value: str) -> bool:
+    # A hyphen, non-breaking hyphen, figure dash,
+    # en dash, em dash, horizontal bar, minus sign
+    # or fullwidth hyphen-minus reads as the hyphen
+    # separator in listings yet compares as a
+    # different identity, so it impersonates the
+    # hyphenated spelling the same way a slash
+    # impostor does. The small em dash and small
+    # hyphen are small-form variants too and already
+    # fail the compatibility check; they are listed
+    # here so the dash verdict names them where that
+    # check does not run first.
+    return any(
+        char in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -856,6 +874,18 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain slash impersonator characters: {name}"
                     )
+                # A dash-shaped character reads as the
+                # hyphen separator in listings yet compares
+                # as a different entry name, so it
+                # impersonates the clean entry and counts one
+                # array twice, as a slash impostor does
+                # above. The plain hyphen-minus in entry
+                # names stays valid: only its lookalike
+                # forms are rejected.
+                if _contains_dash_impostor(name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain dash impersonator characters: {name}"
+                    )
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
                 # compares as a different entry name, so it
@@ -1170,6 +1200,15 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                     # the same way a dot impostor does.
                     raise ValueError(
                         "Catalog model id must not contain slash impersonator characters"
+                    )
+                if _contains_dash_impostor(entry_id):
+                    # A dash-shaped character reads as the
+                    # hyphen separator in listings yet compares
+                    # as a different id, so it impersonates the
+                    # clean id and double-counts its parameters
+                    # the same way a slash impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain dash impersonator characters"
                     )
                 if any(char.isspace() and char != " " for char in entry_id):
                     # A non-plain-space whitespace character

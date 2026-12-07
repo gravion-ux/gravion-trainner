@@ -113,6 +113,23 @@ def _contains_slash_impostor(value: str) -> bool:
     )
 
 
+def _contains_dash_impostor(value: str) -> bool:
+    # A hyphen, non-breaking hyphen, figure dash,
+    # en dash, em dash, horizontal bar, minus sign
+    # or fullwidth hyphen-minus reads as "-" yet
+    # compares as a different character, so it
+    # impersonates the hyphenated spelling the same
+    # way a slash impostor does. The small em dash
+    # and small hyphen are small-form variants too
+    # and already fail the compatibility check; they
+    # are listed here so the dash verdict names them
+    # where that check does not run first.
+    return any(
+        char in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -1194,6 +1211,18 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain slash impersonator characters"
             )
+        if _contains_dash_impostor(self.model):
+            # A dash-shaped character reads as the
+            # hyphen separator in listings yet names
+            # a different model at the endpoint, so it
+            # files results under a model nobody can
+            # match to the endpoint, as a slash
+            # impostor does. The plain hyphen-minus
+            # stays valid: hyphenated model names use
+            # it.
+            raise ValueError(
+                "model must not contain dash impersonator characters"
+            )
 
         try:
             parsed = urlsplit(self.base_url)
@@ -1573,6 +1602,13 @@ def evaluate(
         # model, so it fails here the same way as a
         # dot impostor does.
         raise ValueError("Client model name must not contain slash impersonator characters")
+    if isinstance(model_name, str) and _contains_dash_impostor(model_name):
+        # A dash-shaped character in the model name
+        # reads as the hyphen separator in the report
+        # yet files the results under a different
+        # model, so it fails here the same way as a
+        # slash impostor does.
+        raise ValueError("Client model name must not contain dash impersonator characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

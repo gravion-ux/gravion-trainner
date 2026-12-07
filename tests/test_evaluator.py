@@ -1215,6 +1215,53 @@ class EvaluateClientModelTests(unittest.TestCase):
         )
         self.assertEqual(client.model, "org/model-1.0")
 
+    def test_client_and_evaluate_reject_dash_impostor_model_names(self):
+        # A dash-shaped character in the model name
+        # reads as the hyphen separator in listings
+        # yet names a different model at the endpoint,
+        # so it files results under a model nobody can
+        # match to the endpoint, as a dot or slash
+        # impostor does: the endpoint client rejects
+        # it instead of sending it, the evaluate guard
+        # rejects the same name from a duck-typed
+        # client before any case runs, and a plain
+        # hyphen-minus stays a usable model-name
+        # separator.
+        calls = []
+
+        class DashImpostorModelClient:
+            def __init__(self, model):
+                self.model = model
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        for bad_model in (
+            "gpt\u20104",
+            "gpt\u20114",
+            "gpt\u20124",
+            "gpt\u20134",
+            "gpt\u20144",
+            "gpt\u20154",
+            "gpt\u22124",
+            "gpt\uff0d4",
+        ):
+            with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                evaluate([case], DashImpostorModelClient(bad_model))
+            with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="<redacted>",
+                )
+        self.assertEqual(calls, [])
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1", model="gpt-4", api_key="k"
+        )
+        self.assertEqual(client.model, "gpt-4")
+
     def test_evaluate_rejects_whitespace_impostor_model_name_before_running(self):
         # A space separator that is not a plain space
         # reads as a space in the report yet names a

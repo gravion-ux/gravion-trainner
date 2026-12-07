@@ -275,6 +275,33 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("dir/chat support.npy", _npy_bytes("<f8", (2,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 4)
 
+    def test_count_parameters_in_npz_rejects_dash_impostor_entry_names(self):
+        # A dash-shaped character reads as the hyphen
+        # separator in listings yet compares as a
+        # different entry name, so it impersonates the
+        # clean entry and one stored array could be
+        # counted twice behind a clean-looking listing,
+        # as a dot impostor does. A plain hyphen-minus
+        # in an entry name stays valid.
+        for bad_name in (
+            "chat\u2010support.npy",
+            "chat\u2013support.npy",
+            "chat\u2212support.npy",
+            "chat\uff0dsupport.npy",
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("chat-support.npy", _npy_bytes("<f8", (2,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_compatibility_folding_entry_name(self):
         # A halfwidth Katakana form, small form
         # variant, CJK radical, Kangxi radical,
@@ -1295,6 +1322,41 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, family):
                     count_catalog_parameters(catalog)
 
+    def test_count_catalog_parameters_rejects_dash_impostor_ids(self):
+        # A dash-shaped character reads as the hyphen
+        # separator in listings yet compares as a
+        # different id, so it impersonates the clean id
+        # and double-counts its parameters, as a dot
+        # impostor does. A plain hyphen-minus stays
+        # valid: hyphenated ids use it.
+        for bad_id in (
+            "gravion\u2010chat",
+            "gravion\u2013chat",
+            "gravion\u2212chat",
+            "gravion\uff0dchat",
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": bad_id, "parameter_count": 3}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, "dash"):
+                    count_catalog_parameters(catalog)
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {"models": [{"id": "gravion-chat", "parameter_count": 3}]}
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                count_catalog_parameters(catalog)["catalog_parameters"], 3
+            )
+
     def test_preference_pairs_skip_identical_outputs_and_gate_rejects_nan(self):
         # A pair whose rejected and corrected outputs match
         # teaches nothing, and a NaN score must fail loudly
@@ -2282,6 +2344,38 @@ class ParameterTests(unittest.TestCase):
             cases, {"Model A": responder, "café": responder}
         )
         self.assertEqual(report["responders"], ["café", "Model A"])
+
+    def test_dialogue_cross_check_rejects_dash_impostor_responder_names(self):
+        # A dash-shaped character reads as the hyphen
+        # separator in the report yet keys scores
+        # separately, so it reports one responder as
+        # two: it fails before any responder is called,
+        # as a dot impostor does, while a plain
+        # hyphen-minus stays a usable name.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["x"])]
+        calls = []
+
+        def responder(prompt):
+            calls.append(prompt)
+            return "x"
+
+        for bad_name in (
+            "Model\u2010A",
+            "Model\u2013A",
+            "Model\u2212A",
+            "Model\uff0dA",
+        ):
+            with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                dialogue_cross_check(
+                    cases, {"Model-A": responder, bad_name: responder}
+                )
+        self.assertEqual(calls, [])
+        report = dialogue_cross_check(
+            cases, {"Model-A": responder, "Model-B": responder}
+        )
+        self.assertEqual(report["responders"], ["Model-A", "Model-B"])
 
     def test_dialogue_cross_check_orders_responders_on_folded_names(self):
         # Responder names fold the way intent names fold:
@@ -3600,6 +3694,44 @@ class CliTests(unittest.TestCase):
                 )
             self.assertEqual(code, 2)
             self.assertIn("two different models", stderr.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_cli_dialogue_rejects_dash_impostor_model_name(self):
+        # A dash-shaped character in --model-b reads as
+        # the hyphen in "model-a" yet names a different
+        # model at the endpoint, so the command used to
+        # run a self-comparison and report 100%
+        # consensus: the client must reject the name
+        # before any case runs, as it rejects a dot
+        # impostor, and a plain hyphen-minus stays a
+        # usable model name.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = root / "dataset.jsonl"
+            dataset.write_text(
+                json.dumps(
+                    {"id": "c1", "prompt": "hi", "expected_contains": ["x"]}
+                ),
+                encoding="utf-8",
+            )
+            output = root / "dialogue.json"
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = cli.main(
+                    [
+                        "dialogue",
+                        "--dataset",
+                        str(dataset),
+                        "--output",
+                        str(output),
+                        "--model-a",
+                        "model-a",
+                        "--model-b",
+                        "model\u2010a",
+                    ]
+                )
+            self.assertEqual(code, 2)
+            self.assertIn("dash impersonator", stderr.getvalue())
             self.assertFalse(output.exists())
 
     def test_cli_dialogue_fails_when_every_responder_fails_every_case(self):
