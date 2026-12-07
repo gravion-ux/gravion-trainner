@@ -462,9 +462,13 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ProjectSpec("gravion\uff3fai", "core_ai", "Platform.", ("chat",))
         with self.assertRaises(ValueError):
+            ProjectSpec("gravion\u2017ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
             ProjectSpec("gravion-ai", "core\u203fai", "Platform.", ("chat",))
         with self.assertRaises(ValueError):
             ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\uff3fsearch",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\u2017search",))
         with self.assertRaises(ValueError):
             ProjectSpec(
                 "gravion-ai",
@@ -616,12 +620,13 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
             "gravion\u2217ai",
             "gravion\u204eai",
             "gravion\u2731ai",
+            "gravion\uff0aai",
         ):
             with self.assertRaises(ValueError, msg=bad_name):
                 ProjectSpec(bad_name, "core", "Platform.", ("chat",))
         with self.assertRaises(ValueError):
             ProjectSpec("gravion", "core\u201dai", "Platform.", ("chat",))
-        for bad_capability in ("web\u2019search", "web\u2217search"):
+        for bad_capability in ("web\u2019search", "web\u2217search", "web\uff0asearch"):
             with self.assertRaises(ValueError, msg=bad_capability):
                 ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
         valid = ProjectSpec(

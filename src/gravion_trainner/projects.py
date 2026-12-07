@@ -318,10 +318,14 @@ class ProjectSpec:
                 # compares as a different identity, so
                 # it impersonates the underscored
                 # spelling instead of naming one
-                # project. The ASCII underscore stays
-                # valid.
+                # project. The double low line is
+                # other punctuation, not connector
+                # punctuation, yet reads as a doubled
+                # underscore, so it is named here too.
+                # The ASCII underscore stays valid.
                 if any(
-                    unicodedata.category(char) == "Pc" and char != "_"
+                    (unicodedata.category(char) == "Pc" and char != "_")
+                    or char == "\u2017"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -455,12 +459,18 @@ class ProjectSpec:
                 # compares as a different identity,
                 # so it impersonates the wildcard
                 # spelling instead of naming one
-                # project. These spellings never fold
-                # to the ASCII asterisk, so the glob
-                # and compatibility checks above
-                # never see them.
+                # project. The low asterisk, asterisk
+                # operator and heavy asterisk never
+                # fold to the ASCII asterisk, so the
+                # glob and compatibility checks above
+                # never see them; the fullwidth
+                # asterisk does fold to it, so it is
+                # named here, ahead of the
+                # compatibility check below, to give
+                # it the asterisk verdict instead of
+                # the separator one.
                 if any(
-                    char in "\u204e\u2217\u2731"
+                    char in "\u204e\u2217\u2731\uff0a"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -2123,9 +2133,13 @@ class ProjectSpec:
         # separator underscore in capability
         # listings while comparing as a different
         # capability, as with the identity fields
-        # above. The ASCII underscore stays valid.
+        # above, including the double low line,
+        # which is other punctuation yet reads
+        # as a doubled underscore. The ASCII
+        # underscore stays valid.
         if any(
-            unicodedata.category(char) == "Pc" and char != "_"
+            (unicodedata.category(char) == "Pc" and char != "_")
+            or char == "\u2017"
             for capability in capabilities
             for char in capability
         ):
@@ -2234,9 +2248,13 @@ class ProjectSpec:
         # the glob wildcard in capability listings
         # while comparing as a different
         # capability, as with the identity fields
-        # above.
+        # above, including the fullwidth asterisk,
+        # which is named here ahead of the
+        # compatibility check so it gets the
+        # asterisk verdict instead of the
+        # separator one.
         if any(
-            char in "\u204e\u2217\u2731"
+            char in "\u204e\u2217\u2731\uff0a"
             for capability in capabilities
             for char in capability
         ):

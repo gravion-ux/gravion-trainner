@@ -1950,6 +1950,7 @@ class AccuracyCliTests(unittest.TestCase):
             ("\u203f", "underscore"),
             ("\u2040", "underscore"),
             ("\ufe4f", "underscore"),
+            ("\u2017", "underscore"),
             ("\u2019", "quote"),
             ("\u201c", "quote"),
             ("\u201d", "quote"),
@@ -1966,6 +1967,7 @@ class AccuracyCliTests(unittest.TestCase):
             ("\u204e", "asterisk"),
             ("\u2217", "asterisk"),
             ("\u2731", "asterisk"),
+            ("\uff0a", "asterisk"),
         ):
             bad = "ch" + bad_char + "t"
             with self.assertRaisesRegex(ValueError, family):
@@ -2365,6 +2367,7 @@ class AccuracyCliTests(unittest.TestCase):
             ("\u203f", "underscore impersonator"),
             ("\u2040", "underscore impersonator"),
             ("\ufe4f", "underscore impersonator"),
+            ("\u2017", "underscore impersonator"),
             ("\u2019", "quote impersonator"),
             ("\u201c", "quote impersonator"),
             ("\u02b9", "quote impersonator"),
@@ -2379,6 +2382,7 @@ class AccuracyCliTests(unittest.TestCase):
             ("\u204e", "asterisk impersonator"),
             ("\u2217", "asterisk impersonator"),
             ("\u2731", "asterisk impersonator"),
+            ("\uff0a", "asterisk impersonator"),
         ):
             with self.assertRaisesRegex(ValueError, pattern):
                 compact_report({"per_intent": {"ch" + bad_char + "at": 0.5}})

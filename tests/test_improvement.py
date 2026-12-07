@@ -323,6 +323,7 @@ class ParameterTests(unittest.TestCase):
             ("chat\u203fsupport.npy", "underscore impersonator"),
             ("chat\u2040support.npy", "underscore impersonator"),
             ("chat\ufe4fsupport.npy", "underscore impersonator"),
+            ("chat\u2017support.npy", "underscore impersonator"),
             ("chat\u2019support.npy", "quote impersonator"),
             ("chat\u201csupport.npy", "quote impersonator"),
             ("chat\u02b9support.npy", "quote impersonator"),
@@ -337,6 +338,7 @@ class ParameterTests(unittest.TestCase):
             ("chat\u204esupport.npy", "asterisk impersonator"),
             ("chat\u2217support.npy", "asterisk impersonator"),
             ("chat\u2731support.npy", "asterisk impersonator"),
+            ("chat\uff0asupport.npy", "asterisk impersonator"),
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 weights = Path(tmp) / "weights.npz"
@@ -591,6 +593,7 @@ class ParameterTests(unittest.TestCase):
             ("\u203f", "underscore impersonator"),
             ("\u2040", "underscore impersonator"),
             ("\ufe4f", "underscore impersonator"),
+            ("\u2017", "underscore impersonator"),
             ("\u2019", "quote impersonator"),
             ("\u201c", "quote impersonator"),
             ("\u02b9", "quote impersonator"),
@@ -605,6 +608,7 @@ class ParameterTests(unittest.TestCase):
             ("\u204e", "asterisk impersonator"),
             ("\u2217", "asterisk impersonator"),
             ("\u2731", "asterisk impersonator"),
+            ("\uff0a", "asterisk impersonator"),
         ):
             record = {
                 "prompt": "hi",
@@ -1519,6 +1523,7 @@ class ParameterTests(unittest.TestCase):
             ("gravion\u203fchat", "underscore"),
             ("gravion\u2040chat", "underscore"),
             ("gravion\ufe4fchat", "underscore"),
+            ("gravion\u2017chat", "underscore"),
             ("gravion\u2019chat", "quote"),
             ("gravion\u201cchat", "quote"),
             ("gravion\u02b9chat", "quote"),
@@ -1533,6 +1538,7 @@ class ParameterTests(unittest.TestCase):
             ("gravion\u204echat", "asterisk"),
             ("gravion\u2217chat", "asterisk"),
             ("gravion\u2731chat", "asterisk"),
+            ("gravion\uff0achat", "asterisk"),
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 catalog = Path(tmp) / "models.json"
@@ -2601,6 +2607,7 @@ class ParameterTests(unittest.TestCase):
 
         for bad_name, family in (
             ("Model\uff3fA", "underscore impersonator"),
+            ("Model\u2017A", "underscore impersonator"),
             ("Model\u2019A", "quote impersonator"),
             ("Model\u201cA", "quote impersonator"),
             ("Model\u02b9A", "quote impersonator"),
@@ -2615,6 +2622,7 @@ class ParameterTests(unittest.TestCase):
             ("Model\u204eA", "asterisk impersonator"),
             ("Model\u2217A", "asterisk impersonator"),
             ("Model\u2731A", "asterisk impersonator"),
+            ("Model\uff0aA", "asterisk impersonator"),
         ):
             with self.assertRaisesRegex(ValueError, family):
                 dialogue_cross_check(

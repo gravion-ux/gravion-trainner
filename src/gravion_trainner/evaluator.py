@@ -144,10 +144,14 @@ def _contains_underscore_impostor(value: str) -> bool:
     # impersonates the underscored spelling the
     # same way a dash impostor does: any
     # connector punctuation other than the
-    # ASCII underscore itself. The ASCII
+    # ASCII underscore itself, plus the
+    # double low line, which is other
+    # punctuation yet reads as a doubled
+    # underscore in listings. The ASCII
     # underscore stays valid.
     return any(
-        unicodedata.category(char) == "Pc" and char != "_"
+        (unicodedata.category(char) == "Pc" and char != "_")
+        or char == "\u2017"
         for char in value
     )
 
@@ -175,10 +179,13 @@ def _contains_asterisk_impostor(value: str) -> bool:
     # different identity, so it impersonates the
     # wildcard spelling the same way a quote
     # impostor does. Only the asterisk-shaped
-    # forms are listed; the ASCII asterisk stays
-    # valid.
+    # forms are listed, including the
+    # fullwidth asterisk, which the fullwidth
+    # check misses because it covers only
+    # fullwidth letters and digits; the ASCII
+    # asterisk stays valid.
     return any(
-        char in "\u204e\u2217\u2731"
+        char in "\u204e\u2217\u2731\uff0a"
         for char in value
     )
 

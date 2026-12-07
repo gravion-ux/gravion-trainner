@@ -886,6 +886,7 @@ class LookalikeIdentityTests(unittest.TestCase):
             ("\u203f", "underscore impersonator"),
             ("\u2040", "underscore impersonator"),
             ("\ufe4f", "underscore impersonator"),
+            ("\u2017", "underscore impersonator"),
             ("\u2019", "quote impersonator"),
             ("\u201c", "quote impersonator"),
             ("\u02b9", "quote impersonator"),
@@ -900,6 +901,7 @@ class LookalikeIdentityTests(unittest.TestCase):
             ("\u204e", "asterisk impersonator"),
             ("\u2217", "asterisk impersonator"),
             ("\u2731", "asterisk impersonator"),
+            ("\uff0a", "asterisk impersonator"),
         ):
             bad_id = "case" + bad_char + "2"
             bad_intent = "chat" + bad_char + "support"
@@ -1413,6 +1415,7 @@ class EvaluateClientModelTests(unittest.TestCase):
         case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
         for bad_model, family in (
             ("gpt\uff3f4", "underscore impersonator"),
+            ("gpt\u20174", "underscore impersonator"),
             ("gpt\u20194", "quote impersonator"),
             ("gpt\u201c4", "quote impersonator"),
             ("gpt\u02b94", "quote impersonator"),
@@ -1427,6 +1430,7 @@ class EvaluateClientModelTests(unittest.TestCase):
             ("gpt\u204e4", "asterisk impersonator"),
             ("gpt\u22174", "asterisk impersonator"),
             ("gpt\u27314", "asterisk impersonator"),
+            ("gpt\uff0a4", "asterisk impersonator"),
         ):
             with self.assertRaisesRegex(ValueError, family):
                 evaluate([case], QuoteAsteriskImpostorModelClient(bad_model))
