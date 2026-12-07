@@ -1640,6 +1640,8 @@ def dialogue_cross_check(
     results = []
     disagreements = []
     consensus_total = Fraction(0)
+    first_failure: BaseException | None = None
+    failed_attempts = 0
     for case in unique_cases:
         scores: dict[str, float] = {}
         raw_scores: dict[str, Fraction] = {}
@@ -1672,6 +1674,9 @@ def dialogue_cross_check(
                 raw_scores[name] = Fraction(0)
                 outputs[name] = ""
                 failures[name] = type(exc).__name__
+                failed_attempts += 1
+                if first_failure is None:
+                    first_failure = exc
         best = max(raw_scores.values())
         worst = min(raw_scores.values())
         raw_consensus = sum(raw_scores.values()) / len(raw_scores)
@@ -1708,6 +1713,19 @@ def dialogue_cross_check(
         results.append(entry)
         if disagreement:
             disagreements.append(case.case_id)
+
+    if (
+        first_failure is not None
+        and failed_attempts == len(unique_cases) * len(responders)
+    ):
+        # Every responder failed every case, so no
+        # endpoint produced anything to measure: a
+        # report of all-zero consensus would present
+        # a broken endpoint as a comparison that
+        # measured nothing, so the run fails with the
+        # first responder error instead, as evaluate
+        # does when every case fails at the client.
+        raise first_failure
 
     return {
         "case_count": len(unique_cases),

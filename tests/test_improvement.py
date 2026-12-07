@@ -6,7 +6,9 @@ import struct
 import tempfile
 import unittest
 import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 import gravion_trainner
 from gravion_trainner import cli
@@ -3372,6 +3374,28 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(result["failures"], {"model-b": "RuntimeError", "model-c": "ValueError"})
         self.assertEqual(report["disagreements"], ["tls"])
 
+    def test_dialogue_cross_check_raises_when_every_responder_fails_every_case(self):
+        # Every responder failing every case produced
+        # nothing to measure, yet the check returned a
+        # report of all-zero consensus with no
+        # disagreements, presenting a broken endpoint
+        # as a comparison that measured nothing: the
+        # run must fail with the first responder error
+        # instead, as evaluate does when every case
+        # fails at the client.
+        def broken(prompt):
+            raise RuntimeError("responder down")
+
+        cases = [
+            EvalCase("tls", "Explain TLS", ["encryption"]),
+            EvalCase("dns", "Explain DNS", ["names"]),
+        ]
+        with self.assertRaisesRegex(RuntimeError, "responder down"):
+            dialogue_cross_check(
+                cases,
+                {"model-a": broken, "model-b": broken},
+            )
+
     def test_dialogue_cross_check_rejects_a_case_without_expected_phrases(self):
         # A case with no usable expected phrases is
         # malformed input, not a responder failure:
@@ -3578,6 +3602,124 @@ class CliTests(unittest.TestCase):
             self.assertIn("two different models", stderr.getvalue())
             self.assertFalse(output.exists())
 
+    def test_cli_dialogue_fails_when_every_responder_fails_every_case(self):
+        # A dead endpoint behind both responders used
+        # to exit 0 printing a 0.0% consensus, reporting
+        # a broken endpoint as a measured comparison:
+        # the command must fail with the first client
+        # error and write no report, as evaluate does
+        # when every case fails at the client.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = root / "dataset.jsonl"
+            dataset.write_text(
+                json.dumps(
+                    {"id": "c1", "prompt": "hi", "expected_contains": ["x"]}
+                ),
+                encoding="utf-8",
+            )
+            output = root / "dialogue.json"
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = cli.main(
+                    [
+                        "dialogue",
+                        "--dataset",
+                        str(dataset),
+                        "--output",
+                        str(output),
+                        "--base-url",
+                        "http://127.0.0.1:9/v1",
+                        "--model-a",
+                        "model-a",
+                        "--model-b",
+                        "model-b",
+                    ]
+                )
+            self.assertEqual(code, 2)
+            self.assertIn("gravion-trainner:", stderr.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_cli_dialogue_names_responder_failures_in_summary(self):
+        # The printed summary used to quote only the
+        # case count, consensus and disagreements, so a
+        # responder failing cases stayed hidden behind
+        # the consensus number and only the JSON report
+        # named it: the summary must name each failing
+        # responder with its failed case count.
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length) or b"{}")
+                if body.get("model") == "model-a":
+                    self.send_response(500)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                payload = json.dumps(
+                    {"choices": [{"message": {"content": "TLS provides encryption."}}]}
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                dataset = root / "dataset.jsonl"
+                dataset.write_text(
+                    "\n".join(
+                        json.dumps(
+                            {
+                                "id": case_id,
+                                "prompt": prompt,
+                                "expected_contains": [phrase],
+                            }
+                        )
+                        for case_id, prompt, phrase in (
+                            ("c1", "Explain TLS", "encryption"),
+                            ("c2", "Explain DNS", "names"),
+                        )
+                    ),
+                    encoding="utf-8",
+                )
+                output = root / "dialogue.json"
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout):
+                    code = cli.main(
+                        [
+                            "dialogue",
+                            "--dataset",
+                            str(dataset),
+                            "--output",
+                            str(output),
+                            "--base-url",
+                            f"http://127.0.0.1:{server.server_port}/v1",
+                            "--model-a",
+                            "model-a",
+                            "--model-b",
+                            "model-b",
+                        ]
+                    )
+                self.assertEqual(code, 0)
+                self.assertIn("Failures: model-a 2 case(s)", stdout.getvalue())
+                report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    report["results"][0]["failures"], {"model-a": "RuntimeError"}
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
     def test_cli_accuracy_rejects_oversized_record_line(self):
         # Records files carry the dataset per-line
         # limit: an oversized line must fail with
@@ -3604,6 +3746,42 @@ class CliTests(unittest.TestCase):
                 )
             self.assertEqual(code, 2)
             self.assertIn("per-line size limit", stderr.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_cli_accuracy_rejects_invalid_json_baseline(self):
+        # A baseline file that is not valid JSON used to
+        # leak the raw decoder message with no file
+        # context, unlike the records loader naming its
+        # own invalid lines: the command must fail with
+        # the baseline file verdict instead.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = root / "records.jsonl"
+            records.write_text(
+                json.dumps(
+                    {"expected_intent": "chat", "correct": True, "score": 1}
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            baseline = root / "baseline.json"
+            baseline.write_text("{not json", encoding="utf-8")
+            output = root / "accuracy.json"
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = cli.main(
+                    [
+                        "accuracy",
+                        "--records",
+                        str(records),
+                        "--baseline",
+                        str(baseline),
+                        "--output",
+                        str(output),
+                    ]
+                )
+            self.assertEqual(code, 2)
+            self.assertIn("Baseline file must contain valid JSON", stderr.getvalue())
             self.assertFalse(output.exists())
 
     def test_cli_accuracy_rejects_duplicate_json_keys(self):

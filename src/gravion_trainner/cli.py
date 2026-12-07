@@ -243,6 +243,15 @@ def main(argv: list[str] | None = None) -> int:
                         baseline_path.read_text(encoding="utf-8-sig"),
                         object_pairs_hook=_reject_duplicate_keys,
                     )
+                except json.JSONDecodeError as exc:
+                    # A baseline that is not valid JSON
+                    # must fail with the file verdict, not
+                    # leak the raw decoder message with no
+                    # file context, as the records loader
+                    # names its own invalid lines.
+                    raise ValueError(
+                        "Baseline file must contain valid JSON"
+                    ) from exc
                 except RecursionError as exc:
                     raise ValueError("Baseline file must contain valid JSON") from exc
             report = accuracy_report(records, baseline=baseline)
@@ -291,6 +300,29 @@ def main(argv: list[str] | None = None) -> int:
                 f"average consensus: {report['average_consensus_score']:.1%}; "
                 f"disagreements: {len(report['disagreements'])}"
             )
+            # The summary line is what a reader quotes
+            # from the run: a responder that failed cases
+            # must be named there with its failed count,
+            # not hidden behind the consensus number and
+            # the JSON report alone, as evaluate names
+            # its per-case failures in the report.
+            failure_counts: dict[str, int] = {}
+            for entry in report["results"]:
+                for name in entry.get("failures", {}):
+                    failure_counts[name] = failure_counts.get(name, 0) + 1
+            if failure_counts:
+                print(
+                    "Failures: "
+                    + "; ".join(
+                        f"{name} {count} case(s)"
+                        for name, count in sorted(
+                            failure_counts.items(),
+                            key=lambda item: " ".join(
+                                unicodedata.normalize("NFC", item[0]).split()
+                            ).casefold(),
+                        )
+                    )
+                )
             print(f"Report: {output}")
             return 0
     except (OSError, ValueError, RuntimeError, http.client.HTTPException) as exc:
