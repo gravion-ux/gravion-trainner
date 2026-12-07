@@ -647,7 +647,7 @@ class AccuracyReportTests(unittest.TestCase):
         # punctuation and the last two are newer dash
         # punctuation.
         for bad_char, pattern in (
-            ("\u2010", "dash impersonator"),            ("\u2011", "dash impersonator"),            ("\u2012", "dash impersonator"),            ("\u2013", "dash impersonator"),            ("\u2014", "dash impersonator"),            ("\u2015", "dash impersonator"),            ("\u2212", "dash impersonator"),            ("\ufe58", "small form variant"),            ("\ufe63", "small form variant"),            ("\uff0d", "dash impersonator"),            ("\u2043", "dash impersonator"),            ("\u2e3a", "dash impersonator"),            ("\u2e3b", "dash impersonator"),        ):
+            ("\u2010", "dash impersonator"),            ("\u2011", "dash impersonator"),            ("\u2012", "dash impersonator"),            ("\u2013", "dash impersonator"),            ("\u2014", "dash impersonator"),            ("\u2015", "dash impersonator"),            ("\u2212", "dash impersonator"),            ("\ufe58", "dash impersonator"),            ("\ufe63", "dash impersonator"),            ("\uff0d", "dash impersonator"),            ("\u2043", "dash impersonator"),            ("\u2e3a", "dash impersonator"),            ("\u2e3b", "dash impersonator"),        ):
             bad_label = "chat" + bad_char + "support"
             with self.assertRaisesRegex(ValueError, pattern):
                 accuracy_report(
@@ -2189,6 +2189,42 @@ class AccuracyCliTests(unittest.TestCase):
             )
         compact = compact_report({"weakest_route": "chat"})
         self.assertEqual(compact["weakest"], "chat")
+
+    def test_compact_report_rejects_dash_impostor_intent_and_route_names(self):
+        # The compact summary is what progress logs
+        # quote, so its intent and route identities
+        # reject a dash-shaped character the way record
+        # labels and baseline names do: a quoted name
+        # carrying one matches no recomputation, and
+        # the small-form dashes fail with the dash
+        # reason, not the small-form-variant one. A
+        # plain hyphen-minus stays valid in every
+        # name.
+        for bad_char in ("\u2010", "\u2014", "\ufe58", "\ufe63", "\u2e3a"):
+            with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                compact_report({"per_intent": {"ch" + bad_char + "at": 0.5}})
+            with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                compact_report({"weakest_intents": ["ch" + bad_char + "at"]})
+            with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                compact_report({"weakest_route": "ch" + bad_char + "at"})
+            with self.assertRaisesRegex(ValueError, "dash impersonator"):
+                compact_report(
+                    {
+                        "weakest_route": "chat",
+                        "by_route": {"chat": 1, "ch" + bad_char + "at": 1},
+                        "total": 2,
+                    }
+                )
+        compact = compact_report(
+            {
+                "per_intent": {"ch-at": 0.5},
+                "weakest_intents": ["ch-at"],
+                "weakest_route": "ch-at",
+                "by_route": {"ch-at": 2},
+                "total": 2,
+            }
+        )
+        self.assertEqual(compact["weakest"], ["ch-at"])
 
     def test_promotion_gate_rejects_malformed_regression_numbers(self):
         # A supplied regression entry blocks promotion,

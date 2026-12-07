@@ -830,7 +830,7 @@ class LookalikeIdentityTests(unittest.TestCase):
         from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
 
         for bad_char, pattern in (
-            ("\u2010", "dash impersonator"),            ("\u2011", "dash impersonator"),            ("\u2012", "dash impersonator"),            ("\u2013", "dash impersonator"),            ("\u2014", "dash impersonator"),            ("\u2015", "dash impersonator"),            ("\u2212", "dash impersonator"),            ("\ufe58", "small form variant"),            ("\ufe63", "small form variant"),            ("\uff0d", "dash impersonator"),            ("\u2043", "dash impersonator"),            ("\u2e3a", "dash impersonator"),            ("\u2e3b", "dash impersonator"),        ):
+            ("\u2010", "dash impersonator"),            ("\u2011", "dash impersonator"),            ("\u2012", "dash impersonator"),            ("\u2013", "dash impersonator"),            ("\u2014", "dash impersonator"),            ("\u2015", "dash impersonator"),            ("\u2212", "dash impersonator"),            ("\ufe58", "dash impersonator"),            ("\ufe63", "dash impersonator"),            ("\uff0d", "dash impersonator"),            ("\u2043", "dash impersonator"),            ("\u2e3a", "dash impersonator"),            ("\u2e3b", "dash impersonator"),        ):
             bad_id = "case" + bad_char + "2"
             bad_intent = "chat" + bad_char + "support"
             rows = (
@@ -1409,6 +1409,42 @@ class EvaluateClientModelTests(unittest.TestCase):
             api_key="key",
         )
         self.assertEqual(client.base_url, "https://api.example.com/v1/caf\u00e9")
+
+    def test_client_rejects_dash_impostor_base_url_hostname_and_path(self):
+        # A dash-shaped character in the host reads as
+        # the hyphen in listings yet names a different
+        # host, and in the path it reads as the hyphen
+        # yet routes the request to a different path, so
+        # the API key would travel to an endpoint nobody
+        # can match to the one stated, as a slash
+        # impostor does: "api-openai.com" with a hyphen
+        # lookalike encodes to a different DNS name than
+        # the ASCII spelling. The small-form dashes are
+        # dash-shaped too, so they fail with the dash
+        # reason, not the small-form-variant one. A
+        # hostname and path carrying plain hyphen-minus
+        # characters stay usable.
+        for bad_url in (
+            "https://api\u2010openai.com/v1",
+            "https://api\u2014openai.com/v1",
+            "https://api\ufe58openai.com/v1",
+            "https://api.openai.com/v1\u2010beta",
+            "https://api.openai.com/v1\ufe63beta",
+        ):
+            with self.assertRaisesRegex(
+                ValueError, "base_url (hostname|path) must not contain dash impersonator"
+            ):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="plain-model", api_key="key"
+                )
+        client = OpenAICompatibleClient(
+            base_url="https://api-openai.example.com/v1-beta",
+            model="plain-model",
+            api_key="key",
+        )
+        self.assertEqual(
+            client.base_url, "https://api-openai.example.com/v1-beta"
+        )
 
 
 class IncorrectIntentNameTests(unittest.TestCase):

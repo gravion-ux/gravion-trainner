@@ -156,6 +156,15 @@ def _compatibility_impostor_family(value: str) -> str | None:
     # The family name is returned so the verdict names
     # which form was found, as project identities do.
     for char in value:
+        if _contains_dash_impostor(char):
+            # A small-form dash (U+FE58/U+FE63) is both
+            # a small form variant and a dash: the dash
+            # check below names it as a dash, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # project identities already order the dash
+            # check before this one.
+            continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
         if "\ufe50" <= char <= "\ufe6b":

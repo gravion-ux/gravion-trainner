@@ -117,6 +117,15 @@ def _compatibility_impostor_family(value: str) -> str | None:
     # The family name is returned so the verdict names
     # which form was found, as project identities do.
     for char in value:
+        if _contains_dash_impostor(char):
+            # A small-form dash (U+FE58/U+FE63) is both
+            # a small form variant and a dash: the dash
+            # check below names it as a dash, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # project identities already order the dash
+            # check before this one.
+            continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
         if "\ufe50" <= char <= "\ufe6b":
@@ -1742,6 +1751,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     f"per_intent intent names must not contain {family} impersonator characters"
                 )
+            if _contains_dash_impostor(name):
+                # A dash-shaped character reads as the
+                # hyphen separator in listings yet never
+                # matches the name a recomputation
+                # produces, so the log would rank an
+                # intent nobody can see the same way a
+                # lookalike letter does. A plain
+                # hyphen-minus stays valid: hyphenated
+                # intent names use it.
+                raise ValueError(
+                    "per_intent intent names must not contain dash impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -1964,6 +1985,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     f"weakest_intents must not contain {family} impersonator characters"
                 )
+            if _contains_dash_impostor(item):
+                # A dash-shaped character reads as the
+                # hyphen separator in listings yet names
+                # an intent no recomputation can match,
+                # so it would travel into the log as a
+                # weakest result nobody can verify the
+                # same way a lookalike letter does. A
+                # plain hyphen-minus stays valid:
+                # hyphenated intent names use it.
+                raise ValueError(
+                    "weakest_intents must not contain dash impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -2095,6 +2128,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 f"weakest_route must not contain {family} impersonator characters"
             )
+        if _contains_dash_impostor(weakest_route):
+            # A dash-shaped character reads as the
+            # hyphen separator in listings yet names
+            # a route no recomputation can match, so
+            # it would travel into the log as a result
+            # nobody can verify the same way a
+            # lookalike letter does. A plain
+            # hyphen-minus stays valid: hyphenated
+            # route names use it.
+            raise ValueError(
+                "weakest_route must not contain dash impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -2175,6 +2220,17 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # way a compatibility-folding form does.
                     raise ValueError(
                         f"by_route route names must not contain {family} impersonator characters"
+                    )
+                if _contains_dash_impostor(route_name):
+                    # A dash-shaped character reads as the
+                    # hyphen separator in listings yet splits
+                    # one route's counts into two groups
+                    # nobody can tell apart the same way a
+                    # lookalike letter does. A plain
+                    # hyphen-minus stays valid: hyphenated
+                    # route names use it.
+                    raise ValueError(
+                        "by_route route names must not contain dash impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")

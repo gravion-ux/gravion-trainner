@@ -163,6 +163,15 @@ def _compatibility_impostor_family(value: str) -> str | None:
     # The family name is returned so the verdict names
     # which form was found, as project identities do.
     for char in value:
+        if _contains_dash_impostor(char):
+            # A small-form dash (U+FE58/U+FE63) is both
+            # a small form variant and a dash: the dash
+            # check below names it as a dash, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # project identities already order the dash
+            # check before this one.
+            continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
         if "\ufe50" <= char <= "\ufe6b":
@@ -1381,6 +1390,20 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain slash impersonator characters"
             )
+        if _contains_dash_impostor(hostname):
+            # A dash-shaped character in the host
+            # reads as the hyphen in listings yet
+            # names a different host, so the API key
+            # would travel to an endpoint nobody can
+            # match to the one stated, as a slash
+            # impostor does: "api-openai.com" with a
+            # hyphen lookalike encodes to a different
+            # DNS name than the ASCII spelling. A
+            # plain hyphen-minus stays valid:
+            # hyphenated hostnames use it.
+            raise ValueError(
+                "base_url hostname must not contain dash impersonator characters"
+            )
         # The path is the other half of the endpoint
         # identity: the hostname checks above cover
         # only the host, so a lookalike in the path
@@ -1433,6 +1456,18 @@ class OpenAICompatibleClient:
         if _contains_slash_impostor(path):
             raise ValueError(
                 "base_url path must not contain slash impersonator characters"
+            )
+        if _contains_dash_impostor(path):
+            # A dash-shaped character in the path
+            # reads as the hyphen in listings yet
+            # routes the request to a different path,
+            # so the API key would travel to an
+            # endpoint nobody can match to the one
+            # stated, as a slash impostor does. A
+            # plain hyphen-minus stays valid:
+            # hyphenated path segments use it.
+            raise ValueError(
+                "base_url path must not contain dash impersonator characters"
             )
         if parsed.scheme == "http":
             hostname = parsed.hostname.lower().rstrip(".")
