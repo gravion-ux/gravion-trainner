@@ -126,6 +126,14 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # project identities already order the dash
             # check before this one.
             continue
+        if _contains_dot_impostor(char):
+            # A small-form full stop (U+FE52) is both
+            # a small form variant and a dot: the dot
+            # check below names it as a dot, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # it already skips the small-form dashes.
+            continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
         if "\ufe50" <= char <= "\ufe6b":
@@ -1751,6 +1759,26 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     f"per_intent intent names must not contain {family} impersonator characters"
                 )
+            if _contains_dot_impostor(name):
+                # A dot-shaped character reads as the dot
+                # separator in listings yet never matches
+                # the name a recomputation produces, so
+                # the log would rank an intent nobody can
+                # see the same way a lookalike letter
+                # does.
+                raise ValueError(
+                    "per_intent intent names must not contain dot impersonator characters"
+                )
+            if _contains_slash_impostor(name):
+                # A slash-shaped character reads as the
+                # slash separator in listings yet never
+                # matches the name a recomputation
+                # produces, so the log would rank an
+                # intent nobody can see the same way a
+                # dot impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain slash impersonator characters"
+                )
             if _contains_dash_impostor(name):
                 # A dash-shaped character reads as the
                 # hyphen separator in listings yet never
@@ -1985,6 +2013,26 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     f"weakest_intents must not contain {family} impersonator characters"
                 )
+            if _contains_dot_impostor(item):
+                # A dot-shaped character reads as the dot
+                # separator in listings yet names an intent
+                # no recomputation can match, so it would
+                # travel into the log as a weakest result
+                # nobody can verify the same way a
+                # lookalike letter does.
+                raise ValueError(
+                    "weakest_intents must not contain dot impersonator characters"
+                )
+            if _contains_slash_impostor(item):
+                # A slash-shaped character reads as the
+                # slash separator in listings yet names an
+                # intent no recomputation can match, so it
+                # would travel into the log as a weakest
+                # result nobody can verify the same way a
+                # dot impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain slash impersonator characters"
+                )
             if _contains_dash_impostor(item):
                 # A dash-shaped character reads as the
                 # hyphen separator in listings yet names
@@ -2128,6 +2176,24 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 f"weakest_route must not contain {family} impersonator characters"
             )
+        if _contains_dot_impostor(weakest_route):
+            # A dot-shaped character reads as the dot
+            # separator in listings yet names a route no
+            # recomputation can match, so it would travel
+            # into the log as a result nobody can verify
+            # the same way a lookalike letter does.
+            raise ValueError(
+                "weakest_route must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(weakest_route):
+            # A slash-shaped character reads as the slash
+            # separator in listings yet names a route no
+            # recomputation can match, so it would travel
+            # into the log as a result nobody can verify
+            # the same way a dot impostor does.
+            raise ValueError(
+                "weakest_route must not contain slash impersonator characters"
+            )
         if _contains_dash_impostor(weakest_route):
             # A dash-shaped character reads as the
             # hyphen separator in listings yet names
@@ -2220,6 +2286,24 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # way a compatibility-folding form does.
                     raise ValueError(
                         f"by_route route names must not contain {family} impersonator characters"
+                    )
+                if _contains_dot_impostor(route_name):
+                    # A dot-shaped character reads as the
+                    # dot separator in listings yet splits
+                    # one route's counts into two groups
+                    # nobody can tell apart the same way a
+                    # lookalike letter does.
+                    raise ValueError(
+                        "by_route route names must not contain dot impersonator characters"
+                    )
+                if _contains_slash_impostor(route_name):
+                    # A slash-shaped character reads as the
+                    # slash separator in listings yet splits
+                    # one route's counts into two groups
+                    # nobody can tell apart the same way a
+                    # dot impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain slash impersonator characters"
                     )
                 if _contains_dash_impostor(route_name):
                     # A dash-shaped character reads as the

@@ -257,6 +257,7 @@ class ParameterTests(unittest.TestCase):
         # entry name stay valid.
         for bad_name, pattern in (
             ("chat\u2024support.npy", "dot impersonator"),
+            ("chat\ufe52support.npy", "dot impersonator"),
             ("chat\uff0fsupport.npy", "slash impersonator"),
             ("chat\u00a0support.npy", "whitespace impersonator"),
             ("cafe\u0301.npy", "decomposed"),
@@ -459,6 +460,7 @@ class ParameterTests(unittest.TestCase):
         for bad_route, pattern in (
             ("chat\u2024support", "dot impersonator"),
             ("chat\u3002support", "dot impersonator"),
+            ("chat\ufe52support", "dot impersonator"),
             ("chat\uff0fsupport", "slash impersonator"),
             ("chat\u2044support", "slash impersonator"),
             ("chat\u00a0support", "whitespace impersonator"),

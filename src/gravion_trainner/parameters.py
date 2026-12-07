@@ -165,6 +165,14 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # project identities already order the dash
             # check before this one.
             continue
+        if _contains_dot_impostor(char):
+            # A small-form full stop (U+FE52) is both
+            # a small form variant and a dot: the dot
+            # check below names it as a dot, so this
+            # check skips it here instead of claiming
+            # it first with the wrong reason, the way
+            # it already skips the small-form dashes.
+            continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
         if "\ufe50" <= char <= "\ufe6b":

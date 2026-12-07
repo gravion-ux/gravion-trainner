@@ -2134,8 +2134,12 @@ class AccuracyCliTests(unittest.TestCase):
         # labels and baseline names all reject it,
         # while a clean label with an ASCII dot, an
         # ASCII slash or a plain space still scores.
+        # The small-form full stop is dot-shaped too,
+        # so it fails with the dot reason, not the
+        # small-form-variant one.
         for bad_intent, pattern in (
             ("chat\u2024support", "dot impersonator"),
+            ("chat\ufe52support", "dot impersonator"),
             ("chat\uff0fsupport", "slash impersonator"),
             ("chat\u00a0support", "whitespace impersonator"),
             ("cafe\u0301", "decomposed"),
@@ -2225,6 +2229,51 @@ class AccuracyCliTests(unittest.TestCase):
             }
         )
         self.assertEqual(compact["weakest"], ["ch-at"])
+
+    def test_compact_report_rejects_dot_and_slash_impostor_intent_and_route_names(self):
+        # The compact summary is what progress logs
+        # quote, so its intent and route identities
+        # reject a dot-shaped or slash-shaped character
+        # the way record labels and baseline names do:
+        # a quoted name carrying one matches no
+        # recomputation. The small-form full stop fails
+        # with the dot reason, not the small-form-variant
+        # one. A plain ASCII dot or slash stays valid in
+        # every name.
+        for bad_char, pattern in (
+            ("\u2024", "dot impersonator"),
+            ("\u3002", "dot impersonator"),
+            ("\ufe52", "dot impersonator"),
+            ("\uff0e", "dot impersonator"),
+            ("\uff61", "dot impersonator"),
+            ("\uff0f", "slash impersonator"),
+            ("\u2044", "slash impersonator"),
+            ("\u2215", "slash impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"per_intent": {"ch" + bad_char + "at": 0.5}})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"weakest_intents": ["ch" + bad_char + "at"]})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"weakest_route": "ch" + bad_char + "at"})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "weakest_route": "chat",
+                        "by_route": {"chat": 1, "ch" + bad_char + "at": 1},
+                        "total": 2,
+                    }
+                )
+        compact = compact_report(
+            {
+                "per_intent": {"chat.support": 0.5},
+                "weakest_intents": ["chat.support"],
+                "weakest_route": "chat/support",
+                "by_route": {"chat/support": 2},
+                "total": 2,
+            }
+        )
+        self.assertEqual(compact["weakest"], ["chat.support"])
 
     def test_promotion_gate_rejects_malformed_regression_numbers(self):
         # A supplied regression entry blocks promotion,

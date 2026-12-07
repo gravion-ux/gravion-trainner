@@ -781,6 +781,7 @@ class LookalikeIdentityTests(unittest.TestCase):
 
         for bad_id, bad_intent, family in (
             ("case\u20242", "chat\u2024support", "dot"),
+            ("case\ufe522", "chat\ufe52support", "dot"),
             ("case\uff0f2", "chat\uff0fsupport", "slash"),
             ("case\u00a02", "chat\u00a0support", "whitespace"),
             # A combining acute beside a plain "e" is
