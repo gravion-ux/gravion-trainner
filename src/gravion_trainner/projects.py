@@ -300,10 +300,14 @@ class ProjectSpec:
                 # so it impersonates the hyphenated
                 # spelling instead of naming one
                 # project. The ASCII hyphen stays
-                # valid.
+                # valid. The minus sign is a math
+                # symbol, not dash punctuation, and
+                # the hyphen bullet is other
+                # punctuation, so both are named
+                # explicitly.
                 if any(
                     (unicodedata.category(char) == "Pd" and char != "-")
-                    or char == "\u2212"
+                    or char in "\u2212\u2043"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -2102,10 +2106,13 @@ class ProjectSpec:
         # separator hyphen in capability listings
         # while comparing as a different
         # capability, as with the identity fields
-        # above. The ASCII hyphen stays valid.
+        # above. The ASCII hyphen stays valid. The
+        # minus sign and the hyphen bullet are not
+        # dash punctuation, so both are named
+        # explicitly, as above.
         if any(
             (unicodedata.category(char) == "Pd" and char != "-")
-            or char == "\u2212"
+            or char in "\u2212\u2043"
             for capability in capabilities
             for char in capability
         ):

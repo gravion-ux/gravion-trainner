@@ -106,19 +106,26 @@ def _contains_slash_impostor(value: str) -> bool:
 
 
 def _contains_dash_impostor(value: str) -> bool:
-    # A hyphen, non-breaking hyphen, figure dash,
-    # en dash, em dash, horizontal bar, minus sign
-    # or fullwidth hyphen-minus reads as the hyphen
-    # separator in listings yet compares as a
-    # different identity, so it impersonates the
-    # hyphenated spelling the same way a slash
-    # impostor does. The small em dash and small
-    # hyphen are small-form variants too and already
-    # fail the compatibility check; they are listed
-    # here so the dash verdict names them where that
-    # check does not run first.
+    # Any dash punctuation other than the ASCII
+    # hyphen-minus reads as the hyphen separator
+    # in listings yet compares as a different
+    # identity, so it impersonates the hyphenated
+    # spelling the same way a slash impostor does:
+    # hyphen, non-breaking hyphen, figure dash,
+    # en dash, em dash, horizontal bar, two-em and
+    # three-em dashes, small em dash, small hyphen
+    # and fullwidth hyphen-minus are all dash
+    # punctuation. The minus sign is a math symbol,
+    # not dash punctuation, and the hyphen bullet
+    # is other punctuation, so both are named
+    # explicitly. The small em dash and small
+    # hyphen are small-form variants too and
+    # already fail the compatibility check; they
+    # are covered here so the dash verdict names
+    # them where that check does not run first.
     return any(
-        char in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
+        (unicodedata.category(char) == "Pd" and char != "-")
+        or char in "\u2212\u2043"
         for char in value
     )
 

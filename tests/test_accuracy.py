@@ -633,6 +633,95 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(len(clean["top_confusions"]), 1)
 
+    def test_accuracy_report_rejects_dash_impostor_labels_and_baselines(self):
+        # A dash-shaped character reads as the hyphen
+        # separator in listings yet compares as a
+        # different intent, so it splits one intent
+        # into two groups nobody can tell apart: the
+        # record labels, both baseline spellings, the
+        # gate regressions and the confusion pairs all
+        # reject it, while a clean label with a plain
+        # hyphen-minus still reports. The hyphen bullet,
+        # two-em and three-em dashes are dash-shaped
+        # too, even though the first is other
+        # punctuation and the last two are newer dash
+        # punctuation.
+        for bad_char, pattern in (
+            ("\u2010", "dash impersonator"),            ("\u2011", "dash impersonator"),            ("\u2012", "dash impersonator"),            ("\u2013", "dash impersonator"),            ("\u2014", "dash impersonator"),            ("\u2015", "dash impersonator"),            ("\u2212", "dash impersonator"),            ("\ufe58", "small form variant"),            ("\ufe63", "small form variant"),            ("\uff0d", "dash impersonator"),            ("\u2043", "dash impersonator"),            ("\u2e3a", "dash impersonator"),            ("\u2e3b", "dash impersonator"),        ):
+            bad_label = "chat" + bad_char + "support"
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": bad_label,
+                            "predicted_intent": bad_label,
+                            "correct": True,
+                        }
+                    ]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": "chat",
+                            "predicted_intent": bad_label,
+                            "correct": False,
+                        }
+                    ]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": "chat",
+                            "predicted_intent": "chat",
+                            "correct": True,
+                        }
+                    ],
+                    baseline={
+                        "per_intent": {
+                            bad_label: {"accuracy": 1.0, "support": 1, "correct": 1}
+                        }
+                    },
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": "chat",
+                            "predicted_intent": "chat",
+                            "correct": True,
+                        }
+                    ],
+                    baseline={bad_label: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "gate": {
+                            "accepted": False,
+                            "regressions": [{"intent": bad_label}],
+                        }
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {
+                                "expected": bad_label,
+                                "predicted": "support",
+                                "count": 1,
+                            }
+                        ]
+                    }
+                )
+        clean = accuracy_report(
+            [{"expected_intent": "chat-support", "predicted_intent": "chat-support", "correct": True}],
+            baseline={"chat-support": 1.0},
+        )
+        self.assertEqual(clean["accuracy"], 1.0)
+
     def test_compact_report_validates_weakest_ranking(self):
         # The weakest ranking is quoted in logs: a
         # non-string entry or route must fail loudly,

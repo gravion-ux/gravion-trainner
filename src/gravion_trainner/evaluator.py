@@ -114,18 +114,25 @@ def _contains_slash_impostor(value: str) -> bool:
 
 
 def _contains_dash_impostor(value: str) -> bool:
-    # A hyphen, non-breaking hyphen, figure dash,
-    # en dash, em dash, horizontal bar, minus sign
-    # or fullwidth hyphen-minus reads as "-" yet
-    # compares as a different character, so it
-    # impersonates the hyphenated spelling the same
-    # way a slash impostor does. The small em dash
-    # and small hyphen are small-form variants too
-    # and already fail the compatibility check; they
-    # are listed here so the dash verdict names them
-    # where that check does not run first.
+    # Any dash punctuation other than the ASCII
+    # hyphen-minus reads as "-" yet compares as a
+    # different character, so it impersonates the
+    # hyphenated spelling the same way a slash
+    # impostor does: hyphen, non-breaking hyphen,
+    # figure dash, en dash, em dash, horizontal bar,
+    # two-em and three-em dashes, small em dash,
+    # small hyphen and fullwidth hyphen-minus are
+    # all dash punctuation. The minus sign is a
+    # math symbol, not dash punctuation, and the
+    # hyphen bullet is other punctuation, so both
+    # are named explicitly. The small em dash and
+    # small hyphen are small-form variants too and
+    # already fail the compatibility check; they
+    # are covered here so the dash verdict names
+    # them where that check does not run first.
     return any(
-        char in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
+        (unicodedata.category(char) == "Pd" and char != "-")
+        or char in "\u2212\u2043"
         for char in value
     )
 
@@ -376,6 +383,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain slash impersonator characters"
             )
+        if _contains_dash_impostor(case_id):
+            # A dash-shaped character reads as the
+            # hyphen separator in listings yet compares
+            # as a different case, so it impersonates
+            # the clean id the same way a slash
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain dash impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in case_id):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -511,6 +527,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain slash impersonator characters"
                     )
+                if _contains_dash_impostor(value):
+                    # A dash-shaped character reads as the
+                    # hyphen separator in listings yet compares
+                    # as a different intent, so it splits one
+                    # intent into two groups the same way a
+                    # slash impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain dash impersonator characters"
+                    )
                 if any(char.isspace() and char != " " for char in value):
                     # A non-plain-space whitespace character
                     # renders as a plain space in listings yet
@@ -635,6 +660,11 @@ def case_fingerprint(case: EvalCase) -> str:
         # in an intent for the same reason: a direct
         # caller gets the same verdict.
         raise ValueError("case intent must not contain slash impersonator characters")
+    if _contains_dash_impostor(case.intent):
+        # The loader rejects a dash-shaped character
+        # in an intent for the same reason: a direct
+        # caller gets the same verdict.
+        raise ValueError("case intent must not contain dash impersonator characters")
     if any(char.isspace() and char != " " for char in case.intent):
         # The loader rejects a non-plain-space
         # whitespace character in an intent for the
@@ -841,6 +871,13 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain slash impersonator characters"
             )
+        if _contains_dash_impostor(case.case_id):
+            # The loader rejects a dash-shaped character
+            # in an id for the same reason: a direct caller
+            # bypassing the loader gets the same verdict.
+            raise ValueError(
+                "case id must not contain dash impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in case.case_id):
             # The loader rejects a non-plain-space
             # whitespace character in an id for the same
@@ -931,6 +968,14 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # verdict.
             raise ValueError(
                 f"Case {case.case_id} intent must not contain slash impersonator characters"
+            )
+        if _contains_dash_impostor(case.intent):
+            # The loader rejects a dash-shaped character
+            # in an intent for the same reason: a direct
+            # caller bypassing the loader gets the same
+            # verdict.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain dash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in case.intent):
             # The loader rejects a non-plain-space

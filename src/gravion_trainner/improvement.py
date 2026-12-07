@@ -121,19 +121,26 @@ def _contains_slash_impostor(value: str) -> bool:
 
 
 def _contains_dash_impostor(value: str) -> bool:
-    # A hyphen, non-breaking hyphen, figure dash,
-    # en dash, em dash, horizontal bar, minus sign
-    # or fullwidth hyphen-minus reads as the hyphen
-    # separator in listings yet compares as a
-    # different route, so it impersonates the
-    # hyphenated spelling the same way a slash
-    # impostor does. The small em dash and small
-    # hyphen are small-form variants too and already
-    # fail the compatibility check; they are listed
-    # here so the dash verdict names them where that
-    # check does not run first.
+    # Any dash punctuation other than the ASCII
+    # hyphen-minus reads as the hyphen separator
+    # in listings yet compares as a different
+    # route, so it impersonates the hyphenated
+    # spelling the same way a slash impostor
+    # does: hyphen, non-breaking hyphen, figure
+    # dash, en dash, em dash, horizontal bar,
+    # two-em and three-em dashes, small em dash,
+    # small hyphen and fullwidth hyphen-minus are
+    # all dash punctuation. The minus sign is a
+    # math symbol, not dash punctuation, and the
+    # hyphen bullet is other punctuation, so both
+    # are named explicitly. The small em dash and
+    # small hyphen are small-form variants too and
+    # already fail the compatibility check; they
+    # are covered here so the dash verdict names
+    # them where that check does not run first.
     return any(
-        char in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
+        (unicodedata.category(char) == "Pd" and char != "-")
+        or char in "\u2212\u2043"
         for char in value
     )
 
@@ -438,6 +445,15 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain slash impersonator characters"
             )
+        if _contains_dash_impostor(route):
+            # A dash-shaped character reads as the
+            # hyphen separator in listings yet compares
+            # as a different route, so it splits one
+            # route into two groups the same way a slash
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain dash impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in route):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -609,6 +625,17 @@ def _fold_route_name(value: Any) -> str:
             # can name.
             raise ValueError(
                 "mistake route must not contain slash impersonator characters"
+            )
+        if _contains_dash_impostor(value):
+            # The loader rejects a route carrying a
+            # dash impostor because it splits one
+            # route into two indistinguishable groups
+            # the same way: a direct caller gets the
+            # same verdict instead of a fingerprint,
+            # dedupe or summary keyed on a route nobody
+            # can name.
+            raise ValueError(
+                "mistake route must not contain dash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in value):
             # The loader rejects a route carrying a

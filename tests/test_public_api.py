@@ -432,6 +432,12 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\u2014search",))
         with self.assertRaises(ValueError):
+            ProjectSpec("gravion\u2043ai", "core_ai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core\u2e3aai", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\u2e3bsearch",))
+        with self.assertRaises(ValueError):
             ProjectSpec("gravion\uff1aai", "core_ai", "Platform.", ("chat",))
         with self.assertRaises(ValueError):
             ProjectSpec("gravion-ai", "core_ai", "Platform.", ("web\uff0fsearch",))

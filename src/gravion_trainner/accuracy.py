@@ -70,6 +70,27 @@ def _contains_slash_impostor(value: str) -> bool:
     )
 
 
+def _contains_dash_impostor(value: str) -> bool:
+    # Any dash punctuation other than the ASCII
+    # hyphen-minus reads as the hyphen separator
+    # in listings yet compares as a different
+    # intent, so it impersonates the hyphenated
+    # spelling the same way a slash impostor does:
+    # hyphen, non-breaking hyphen, figure dash,
+    # en dash, em dash, horizontal bar, two-em and
+    # three-em dashes, small em dash, small hyphen
+    # and fullwidth hyphen-minus are all dash
+    # punctuation. The minus sign is a math symbol,
+    # not dash punctuation, and the hyphen bullet
+    # is other punctuation, so both are named
+    # explicitly.
+    return any(
+        (unicodedata.category(char) == "Pd" and char != "-")
+        or char in "\u2212\u2043"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -294,6 +315,13 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # intent into two groups the same way a
                 # dot impostor does.
                 raise ValueError(f"{label} must not contain slash impersonator characters")
+            if _contains_dash_impostor(value):
+                # A dash-shaped character reads as the
+                # hyphen separator in listings yet compares
+                # as a different intent, so it splits one
+                # intent into two groups the same way a
+                # slash impostor does.
+                raise ValueError(f"{label} must not contain dash impersonator characters")
             if any(char.isspace() and char != " " for char in value):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -483,6 +511,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain slash impersonator characters"
                 )
+            if _contains_dash_impostor(name):
+                # A dash-shaped character reads as the
+                # hyphen separator in listings yet never
+                # matches the candidate's clean name, so
+                # its regression hides behind a group the
+                # same way a slash impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain dash impersonator characters"
+                )
             if any(char.isspace() and char != " " for char in name):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -620,6 +657,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             # same way a dot impostor does.
             raise ValueError(
                 "baseline intent names must not contain slash impersonator characters"
+            )
+        if _contains_dash_impostor(name):
+            # A dash-shaped character reads as the
+            # hyphen separator in listings yet never
+            # matches the candidate's clean name, so
+            # its regression hides behind a group the
+            # same way a slash impostor does.
+            raise ValueError(
+                "baseline intent names must not contain dash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
@@ -983,6 +1029,13 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # entry blocks promotion under a name nobody
             # can see the same way a dot impostor does.
             raise ValueError(f"{prefix} intent must not contain slash impersonator characters")
+        if _contains_dash_impostor(name):
+            # A dash-shaped character reads as the
+            # hyphen separator in listings yet names an
+            # intent no recomputation can match, so the
+            # entry blocks promotion under a name nobody
+            # can see the same way a slash impostor does.
+            raise ValueError(f"{prefix} intent must not contain dash impersonator characters")
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -1194,6 +1247,16 @@ def _validate_confusion_pairs(
             # same way a dot impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain slash impersonator characters"
+            )
+        if any(_contains_dash_impostor(label) for label in (expected, predicted)):
+            # A label carrying a dash-shaped character
+            # reads as the hyphenated spelling in listings
+            # yet names an intent no recomputation can
+            # match, so the pair would travel into the
+            # log as a confusion nobody can verify the
+            # same way a slash impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain dash impersonator characters"
             )
         if any(
             char.isspace() and char != " "

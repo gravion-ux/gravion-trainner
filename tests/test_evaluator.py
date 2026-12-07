@@ -816,6 +816,56 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("a", "p", ["x"], bad_intent)])
 
+    def test_dataset_fingerprint_and_dedupe_reject_dash_impostors(self):
+        # A dash-shaped character reads as the hyphen
+        # separator in listings yet compares as a
+        # different case, so it impersonates the clean
+        # id or intent the same way a dot impostor does:
+        # the loader, the fingerprint and the dedupe all
+        # reject it, while a plain hyphen-minus stays a
+        # usable id and intent. The hyphen bullet, two-em
+        # and three-em dashes are dash-shaped too, even
+        # though the first is other punctuation and the
+        # last two are newer dash punctuation.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, pattern in (
+            ("\u2010", "dash impersonator"),            ("\u2011", "dash impersonator"),            ("\u2012", "dash impersonator"),            ("\u2013", "dash impersonator"),            ("\u2014", "dash impersonator"),            ("\u2015", "dash impersonator"),            ("\u2212", "dash impersonator"),            ("\ufe58", "small form variant"),            ("\ufe63", "small form variant"),            ("\uff0d", "dash impersonator"),            ("\u2043", "dash impersonator"),            ("\u2e3a", "dash impersonator"),            ("\u2e3b", "dash impersonator"),        ):
+            bad_id = "case" + bad_char + "2"
+            bad_intent = "chat" + bad_char + "support"
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "' + bad_id + '", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_dataset(path)
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+                '"intent": "' + bad_intent + '"}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, pattern):
+                case_fingerprint(EvalCase("a", "p", ["x"], bad_intent))
+            with self.assertRaisesRegex(ValueError, pattern):
+                dedupe_cases([EvalCase(bad_id, "p", ["x"], "chat")])
+            with self.assertRaisesRegex(ValueError, pattern):
+                dedupe_cases([EvalCase("a", "p", ["x"], bad_intent)])
+        rows = (
+            '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+            '"intent": "chat-support"}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            self.assertEqual(len(load_dataset(path)), 1)
+
     def test_client_and_evaluate_reject_new_compatibility_and_lookalike_model_names(self):
         # A model name carrying a Roman numeral,
         # superscript, ordinal indicator, ligature,
@@ -1247,6 +1297,9 @@ class EvaluateClientModelTests(unittest.TestCase):
             "gpt\u20154",
             "gpt\u22124",
             "gpt\uff0d4",
+            "gpt\u20434",
+            "gpt\u2e3a4",
+            "gpt\u2e3b4",
         ):
             with self.assertRaisesRegex(ValueError, "dash impersonator"):
                 evaluate([case], DashImpostorModelClient(bad_model))

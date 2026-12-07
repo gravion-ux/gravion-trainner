@@ -288,6 +288,9 @@ class ParameterTests(unittest.TestCase):
             "chat\u2013support.npy",
             "chat\u2212support.npy",
             "chat\uff0dsupport.npy",
+            "chat\u2043support.npy",
+            "chat\u2e3asupport.npy",
+            "chat\u2e3bsupport.npy",
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 weights = Path(tmp) / "weights.npz"
@@ -485,6 +488,43 @@ class ParameterTests(unittest.TestCase):
                 "route": clean_route,
             }
             self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_dash_impostor_mistake_routes_rejected(self):
+        # A dash-shaped character reads as the hyphen
+        # separator in listings yet compares as a
+        # different route, so it splits one route into
+        # two groups nobody can tell apart in listings:
+        # the loader and the direct-caller paths all
+        # reject it, while a clean route with a plain
+        # hyphen-minus fingerprints as before. The
+        # hyphen bullet, two-em and three-em dashes
+        # are dash-shaped too, even though the first
+        # is other punctuation and the last two are
+        # newer dash punctuation.
+        for bad_char, pattern in (
+            ("\u2010", "dash impersonator"),            ("\u2011", "dash impersonator"),            ("\u2012", "dash impersonator"),            ("\u2013", "dash impersonator"),            ("\u2014", "dash impersonator"),            ("\u2015", "dash impersonator"),            ("\u2212", "dash impersonator"),            ("\ufe58", "small form variant"),            ("\ufe63", "small form variant"),            ("\uff0d", "dash impersonator"),            ("\u2043", "dash impersonator"),            ("\u2e3a", "dash impersonator"),            ("\u2e3b", "dash impersonator"),        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "chat" + bad_char + "support",
+            }
+            with self.assertRaisesRegex(ValueError, pattern):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, pattern):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_mistakes(log)
+        clean = {
+            "prompt": "hi",
+            "rejected": "bad",
+            "corrected": "good",
+            "route": "chat-support",
+        }
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
 
     def test_new_compatibility_and_lookalike_characters_in_mistake_routes_rejected(self):
         # A Roman numeral, superscript or subscript,
@@ -1334,6 +1374,9 @@ class ParameterTests(unittest.TestCase):
             "gravion\u2013chat",
             "gravion\u2212chat",
             "gravion\uff0dchat",
+            "gravion\u2043chat",
+            "gravion\u2e3achat",
+            "gravion\u2e3bchat",
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 catalog = Path(tmp) / "models.json"
@@ -2366,6 +2409,9 @@ class ParameterTests(unittest.TestCase):
             "Model\u2013A",
             "Model\u2212A",
             "Model\uff0dA",
+            "Model\u2043A",
+            "Model\u2e3aA",
+            "Model\u2e3bA",
         ):
             with self.assertRaisesRegex(ValueError, "dash impersonator"):
                 dialogue_cross_check(
