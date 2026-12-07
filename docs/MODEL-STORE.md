@@ -102,6 +102,25 @@ The report also lists the reasons, so "too large" always comes with the
 numbers behind it. A model that does not fit is reported as such and is never
 forced onto the machine.
 
+The graphics-memory reading comes from the operating system's own inventory of
+display adapters, so it needs no device tool and names no vendor. Two details
+are worth knowing:
+
+- The reading can lag behind a change of hardware, so it is cached for thirty
+  seconds.
+- On some systems that inventory counts graphics memory in 32 bits, so an
+  adapter with more than 4 GB is reported at that ceiling. The answer then
+  errs low. If you know the real number, state it:
+
+  ```bash
+  export GRAVION_VRAM_TOTAL_BYTES=6442450944   # total graphics memory
+  export GRAVION_VRAM_FREE_BYTES=4294967296    # free graphics memory
+  ```
+
+  The stated numbers are used as they are given. A machine that reports
+  nothing at all reports zero rather than a guess, and the capacity verdict
+  falls back to system memory.
+
 ## Benchmarking and ranking the next methods
 
 ```bash
@@ -118,8 +137,10 @@ part of the expected answer, context and quantization reviews when answers are
 slow — always in the same order for the same run, so two runs can be compared.
 
 With `--baseline`, the candidate report is compared against a baseline report
-and the candidate is accepted only when its measured score improves by at
-least `--min-gain`. The decision is written into the report as `gate`.
+and the candidate is accepted only when its measured score is strictly higher
+than the baseline and clears `--min-gain` (0 by default). A candidate that
+merely holds the baseline score is rejected: it would put the same model back
+under a new name. The decision is written into the report as `gate`.
 
 ## Installing and verifying weights on a GitHub runner
 

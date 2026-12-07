@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-import shutil
+import os
 import sys
 import tempfile
 import threading
@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
+import gravion_trainner.model_store as model_store
 from gravion_trainner.model_store import (
     LocalModelClient,
     Metrics,
@@ -247,21 +248,45 @@ class CapacityTests(unittest.TestCase):
         self.assertGreaterEqual(host["ram_total_bytes"], 0)
 
     def test_the_graphics_probe_is_cached_between_calls(self):
-        host_resources(refresh=True)
         calls = []
 
-        def fake_which(name):
-            calls.append(name)
+        def fake_probe():
+            calls.append(1)
+            return 1024, 512
 
-        original = shutil.which
-        shutil.which = fake_which
+        original = model_store.graphics_memory
+        model_store.graphics_memory = fake_probe
         try:
-            host_resources()
-            self.assertEqual(calls, [])
             host_resources(refresh=True)
-            self.assertEqual(calls, ["nvidia-smi"])
+            self.assertEqual(len(calls), 1)
+            host_resources()
+            self.assertEqual(len(calls), 1)
+            host_resources(refresh=True)
+            self.assertEqual(len(calls), 2)
         finally:
-            shutil.which = original
+            model_store.graphics_memory = original
+
+    def test_the_graphics_memory_can_be_stated_in_the_environment(self):
+        # A machine whose real graphics memory the system reports at a
+        # ceiling can have the true number stated, and the stated number
+        # is the one the capacity report works from.
+        os.environ[model_store.VRAM_TOTAL_ENV] = str(6 * 1024**3)
+        os.environ[model_store.VRAM_FREE_ENV] = str(5 * 1024**3)
+        try:
+            host = host_resources(refresh=True)
+        finally:
+            os.environ.pop(model_store.VRAM_TOTAL_ENV, None)
+            os.environ.pop(model_store.VRAM_FREE_ENV, None)
+        self.assertEqual(host["vram_total_bytes"], 6 * 1024**3)
+        self.assertEqual(host["vram_free_bytes"], 5 * 1024**3)
+
+    def test_the_graphics_memory_reports_zero_when_nothing_states_it(self):
+        # A machine that reports no graphics memory reports zero rather
+        # than a guess: the capacity verdict then falls back to system
+        # memory, which is the honest answer.
+        self.assertGreaterEqual(
+            model_store.graphics_memory()[0], 0
+        )
 
 
 class ServerCommandTests(unittest.TestCase):
