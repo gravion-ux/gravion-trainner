@@ -1502,6 +1502,115 @@ class ParameterTests(unittest.TestCase):
                 )
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
 
+    def test_count_parameters_in_npz_rejects_dot_slash_dash_underscore_quote_asterisk_impostor_structured_field_names_and_titles(self):
+        # A structured descr field name or title
+        # carrying a dot-, slash-, dash-,
+        # underscore-, quote- or asterisk-shaped
+        # character reads as the ASCII separator or
+        # marker in listings yet names a different
+        # field, so it impersonates the clean field
+        # name the same way one does in an entry
+        # name. A plain field name and a plain titled
+        # field stay usable. The header is version
+        # 3.0 so its UTF-8 text can carry the
+        # non-latin1 field names at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\u2024", "dot impersonator"),
+            ("\u2044", "slash impersonator"),
+            ("\u2010", "dash impersonator"),
+            ("\u2017", "underscore impersonator"),
+            ("\u2019", "quote impersonator"),
+            ("\uff0a", "asterisk impersonator"),
+        ):
+            for descr_repr in (
+                f"[('we{char}ight', '<f4'), ('bias', '<f4')]",
+                f"[(('we{char}ight', 'weight'), '<f4'), ('bias', '<f4')]",
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    weights = Path(tmp) / "weights.npz"
+                    with zipfile.ZipFile(weights, "w") as archive:
+                        archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                        archive.writestr(
+                            "records.npy", structured_bytes(descr_repr)
+                        )
+                    with self.assertRaisesRegex(ValueError, family):
+                        count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes("[('weight', '<f4'), ('bias', '<f4')]"),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_parenthesis_bracket_brace_angle_impostor_structured_field_names_and_titles(self):
+        # A structured descr field name or title
+        # carrying a parenthesis-, bracket-, brace-
+        # or angle-shaped character reads as the
+        # ASCII grouping character in listings yet
+        # names a different field, so it impersonates
+        # the clean field name the same way one does
+        # in an entry name. A plain field name and a
+        # plain titled field stay usable. The header
+        # is version 3.0 so its UTF-8 text can carry
+        # the non-latin1 field names at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\uff08", "parenthesis impersonator"),
+            ("\u3010", "bracket impersonator"),
+            ("\uff5b", "brace impersonator"),
+            ("\u3008", "angle impersonator"),
+        ):
+            for descr_repr in (
+                f"[('we{char}ight', '<f4'), ('bias', '<f4')]",
+                f"[(('we{char}ight', 'weight'), '<f4'), ('bias', '<f4')]",
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    weights = Path(tmp) / "weights.npz"
+                    with zipfile.ZipFile(weights, "w") as archive:
+                        archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                        archive.writestr(
+                            "records.npy", structured_bytes(descr_repr)
+                        )
+                    with self.assertRaisesRegex(ValueError, family):
+                        count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes("[('weight', '<f4'), ('bias', '<f4')]"),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_decomposed_structured_field_names(self):
         # A decomposed spelling (a base letter beside
         # its combining mark) renders as the composed

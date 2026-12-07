@@ -767,9 +767,11 @@ def _parse_npy_descr(descr: str, name: str) -> tuple[str, int | None, int]:
 
 def _reject_structured_field_name_impostors(field_value: str, name: str) -> None:
     # A structured descr field name — stated name or
-    # title — carries the same eleven impostor checks
-    # the archive entry names already use, in the same
-    # order: a pipe-, tilde-, caret-, hash-,
+    # title — carries the same impostor checks the
+    # archive entry names already use, in the same
+    # order: a dot-, slash-, dash-, underscore-,
+    # quote-, asterisk-, parenthesis-, bracket-,
+    # brace-, angle-, pipe-, tilde-, caret-, hash-,
     # ampersand-, question-, exclamation-, plus-,
     # cross-, division- or grave-shaped character in
     # a field name reads as the ASCII separator or
@@ -782,6 +784,56 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
     # spelling such as e with U+0301 is named as
     # decomposed, the way the endpoint validators
     # already order the two.
+    if _contains_dot_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"dot impersonator characters: {name}"
+        )
+    if _contains_slash_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"slash impersonator characters: {name}"
+        )
+    if _contains_dash_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"dash impersonator characters: {name}"
+        )
+    if _contains_underscore_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"underscore impersonator characters: {name}"
+        )
+    if _contains_quote_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"quote impersonator characters: {name}"
+        )
+    if _contains_asterisk_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"asterisk impersonator characters: {name}"
+        )
+    if _contains_parenthesis_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"parenthesis impersonator characters: {name}"
+        )
+    if _contains_bracket_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"bracket impersonator characters: {name}"
+        )
+    if _contains_brace_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"brace impersonator characters: {name}"
+        )
+    if _contains_angle_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"angle impersonator characters: {name}"
+        )
     if _contains_pipe_impostor(field_value):
         raise ValueError(
             "Weights archive entry field name must not contain "
