@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
-import gravion_trainner.model_store as model_store
+from gravion_trainner import model_store
 from gravion_trainner.model_store import (
     LocalModelClient,
     Metrics,
