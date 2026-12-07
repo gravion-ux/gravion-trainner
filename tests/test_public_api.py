@@ -1964,6 +1964,53 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-2ai")
 
+    def test_cyrillic_and_greek_lookalike_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # A Cyrillic lookalike letter and a
+        # Greek lookalike letter read as the
+        # Latin letter they resemble, yet both
+        # compare as a different identity;
+        # plain letters and digits and the
+        # free-text description keep both
+        # spellings, and non-lookalike
+        # Cyrillic and Greek letters stay
+        # valid in identities.
+        for bad_name in (
+            "gr\u0430vion-ai",
+            "gravion-\u0430i",
+            "gr\u0435vion-ai",
+            "gravi\u043en-ai",
+            "gravion-\u0440",
+            "gr\u03b1vion-ai",
+            "gravion-\u03bf",
+            "gr\u03b5vion-ai",
+            "gravi\u03c1n-ai",
+        ):
+            with self.assertRaises(ValueError, msg=bad_name):
+                ProjectSpec(bad_name, "core", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u0430i", "Platform.", ("chat",))
+        with self.assertRaises(ValueError):
+            ProjectSpec("gravion", "core\u03b1i", "Platform.", ("chat",))
+        for bad_capability in ("web\u0430search", "web\u03bfsearch"):
+            with self.assertRaises(ValueError, msg=bad_capability):
+                ProjectSpec("gravion", "core", "Platform.", (bad_capability,))
+        valid = ProjectSpec(
+            "gravion-2ai",
+            "core_ai",
+            "Platform \u0430 chat \u03b1 notes.",
+            ("chat2",),
+        )
+        self.assertEqual(valid.name, "gravion-2ai")
+        non_lookalike = ProjectSpec(
+            "gravion-\u0436\u0444",
+            "core_\u03b4\u03b8",
+            "Platform.",
+            ("chat",),
+        )
+        self.assertEqual(non_lookalike.name, "gravion-\u0436\u0444")
+
     def test_blank_rendering_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 

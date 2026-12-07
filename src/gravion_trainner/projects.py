@@ -1738,6 +1738,50 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain small form variant impersonator characters"
                     )
+                # A Cyrillic lookalike letter reads
+                # as the Latin letter or digit it
+                # resembles in listings yet compares
+                # as a different identity, so it
+                # impersonates the Latin spelling
+                # instead of naming one project.
+                # Only the letters that look like
+                # Latin letters or digits are
+                # rejected; other Cyrillic letters
+                # stay valid, and these letters
+                # fold to nothing Latin, so the
+                # compatibility check below never
+                # sees them.
+                if any(
+                    char
+                    in "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
+                    "\u0430\u0432\u0433\u0435\u0437\u043a\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0445"
+                    "\u0455\u0456\u0458\u04bb\u0501"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain Cyrillic lookalike impersonator characters"
+                    )
+                # A Greek lookalike letter reads as
+                # the Latin letter it resembles in
+                # listings yet compares as a
+                # different identity, so it
+                # impersonates the Latin spelling
+                # instead of naming one project.
+                # Only the letters that look like
+                # Latin letters are rejected; other
+                # Greek letters stay valid, and
+                # these letters fold to nothing
+                # Latin, so the compatibility check
+                # below never sees them.
+                if any(
+                    char
+                    in "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a7"
+                    "\u03b1\u03b3\u03b5\u03b6\u03b7\u03b9\u03ba\u03bc\u03bd\u03bf\u03c0\u03c1\u03c4\u03c5\u03c7\u03c9"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain Greek lookalike impersonator characters"
+                    )
                 # A combining mark with no letter or
                 # digit before it has nothing to
                 # combine with, so it renders on a
@@ -3196,6 +3240,39 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain small form variant impersonator characters"
+            )
+        # A Cyrillic lookalike letter
+        # impersonates the Latin letter or
+        # digit it resembles in capability
+        # listings while comparing as a
+        # different capability, as with the
+        # identity fields above.
+        if any(
+            char
+            in "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
+            "\u0430\u0432\u0433\u0435\u0437\u043a\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0445"
+            "\u0455\u0456\u0458\u04bb\u0501"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain Cyrillic lookalike impersonator characters"
+            )
+        # A Greek lookalike letter
+        # impersonates the Latin letter it
+        # resembles in capability listings
+        # while comparing as a different
+        # capability, as with the identity
+        # fields above.
+        if any(
+            char
+            in "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a7"
+            "\u03b1\u03b3\u03b5\u03b6\u03b7\u03b9\u03ba\u03bc\u03bd\u03bf\u03c0\u03c1\u03c4\u03c5\u03c7\u03c9"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain Greek lookalike impersonator characters"
             )
         # A combining mark with no letter or
         # digit before it has nothing to combine
