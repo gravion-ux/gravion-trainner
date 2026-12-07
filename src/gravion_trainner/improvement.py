@@ -97,6 +97,42 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _contains_dot_impostor(value: str) -> bool:
+    # An ideographic, fullwidth or halfwidth full
+    # stop, a one dot leader or a small form full
+    # stop reads as the dot separator in listings
+    # yet compares as a different route, so it
+    # impersonates the dotted spelling the same
+    # way a fullwidth letter does.
+    return any(char in "\u2024\u3002\ufe52\uff0e\uff61" for char in value)
+
+
+def _contains_slash_impostor(value: str) -> bool:
+    # A fullwidth solidus, fraction or division
+    # slash, box-drawing diagonal or slash operator
+    # reads as the slash separator in listings yet
+    # compares as a different route, so it
+    # impersonates the slashed spelling the same
+    # way a dot impostor does.
+    return any(
+        char in "\uff0f\u2044\u2215\u2571\u2572\u29f5\u29f6\u29f7\u29f8"
+        for char in value
+    )
+
+
+def _contains_decomposed(value: str) -> bool:
+    # A decomposed spelling (a base letter beside
+    # its combining mark) renders as the composed
+    # spelling in listings yet compares as a
+    # different route, so it impersonates the
+    # composed spelling the same way a lookalike
+    # letter does. Every other trainer identity
+    # folds to NFC before comparing; a spelling
+    # with no composed form is already NFC, so
+    # only spellings that have one are rejected.
+    return unicodedata.normalize("NFC", value) != value
+
+
 def _compatibility_impostor_family(value: str) -> str | None:
     # A halfwidth Katakana form, small form variant,
     # CJK radical, Kangxi radical, enclosed letter or
@@ -366,6 +402,43 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain {family} impersonator characters"
             )
+        if _contains_dot_impostor(route):
+            # A dot-shaped character reads as the dot
+            # separator in listings yet compares as a
+            # different route, so it splits one route
+            # into two groups the same way a lookalike
+            # letter does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(route):
+            # A slash-shaped character reads as the
+            # slash separator in listings yet compares
+            # as a different route, so it splits one
+            # route into two groups the same way a dot
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain slash impersonator characters"
+            )
+        if any(char.isspace() and char != " " for char in route):
+            # A non-plain-space whitespace character
+            # renders as a plain space in listings yet
+            # compares as a different route, so it
+            # splits one route into two groups the same
+            # way a slash impostor does. Plain spaces
+            # stay valid: multi-word routes use them.
+            raise ValueError(
+                f"Line {line_number}: route must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(route):
+            # A decomposed spelling renders as the
+            # composed spelling in listings yet compares
+            # as a different route, so it splits one
+            # route into two groups the same way a
+            # whitespace impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain decomposed impersonator characters"
+            )
         record["route"] = route.strip()
         for field in ("score_before", "score_after"):
             if field in raw:
@@ -496,6 +569,51 @@ def _fold_route_name(value: Any) -> str:
             # way a compatibility-folding form does.
             raise ValueError(
                 f"mistake route must not contain {family} impersonator characters"
+            )
+        if _contains_dot_impostor(value):
+            # The loader rejects a route carrying a
+            # dot impostor because it splits one route
+            # into two indistinguishable groups the
+            # same way: a direct caller gets the same
+            # verdict instead of a fingerprint, dedupe
+            # or summary keyed on a route nobody can
+            # name.
+            raise ValueError(
+                "mistake route must not contain dot impersonator characters"
+            )
+        if _contains_slash_impostor(value):
+            # The loader rejects a route carrying a
+            # slash impostor because it splits one
+            # route into two indistinguishable groups
+            # the same way: a direct caller gets the
+            # same verdict instead of a fingerprint,
+            # dedupe or summary keyed on a route nobody
+            # can name.
+            raise ValueError(
+                "mistake route must not contain slash impersonator characters"
+            )
+        if any(char.isspace() and char != " " for char in value):
+            # The loader rejects a route carrying a
+            # non-plain-space whitespace character
+            # because it renders as a plain space yet
+            # compares as a different route: a direct
+            # caller gets the same verdict instead of
+            # a fingerprint, dedupe or summary keyed on
+            # a route nobody can name. Plain spaces
+            # stay valid: multi-word routes use them.
+            raise ValueError(
+                "mistake route must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(value):
+            # The loader rejects a decomposed route
+            # because it renders as the composed
+            # spelling yet compares as a different
+            # route: a direct caller gets the same
+            # verdict instead of a fingerprint, dedupe
+            # or summary keyed on a route nobody can
+            # name.
+            raise ValueError(
+                "mistake route must not contain decomposed impersonator characters"
             )
     return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold() or "unknown"
 

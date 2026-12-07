@@ -47,6 +47,42 @@ def _contains_fullwidth(value: str) -> bool:
     )
 
 
+def _contains_dot_impostor(value: str) -> bool:
+    # An ideographic, fullwidth or halfwidth full
+    # stop, a one dot leader or a small form full
+    # stop reads as the dot separator in listings
+    # yet compares as a different intent, so it
+    # impersonates the dotted spelling the same
+    # way a fullwidth letter does.
+    return any(char in "\u2024\u3002\ufe52\uff0e\uff61" for char in value)
+
+
+def _contains_slash_impostor(value: str) -> bool:
+    # A fullwidth solidus, fraction or division
+    # slash, box-drawing diagonal or slash operator
+    # reads as the slash separator in listings yet
+    # compares as a different intent, so it
+    # impersonates the slashed spelling the same
+    # way a dot impostor does.
+    return any(
+        char in "\uff0f\u2044\u2215\u2571\u2572\u29f5\u29f6\u29f7\u29f8"
+        for char in value
+    )
+
+
+def _contains_decomposed(value: str) -> bool:
+    # A decomposed spelling (a base letter beside
+    # its combining mark) renders as the composed
+    # spelling in listings yet compares as a
+    # different intent, so it impersonates the
+    # composed spelling the same way a lookalike
+    # letter does. Every other trainer identity
+    # folds to NFC before comparing; a spelling
+    # with no composed form is already NFC, so
+    # only spellings that have one are rejected.
+    return unicodedata.normalize("NFC", value) != value
+
+
 def _compatibility_impostor_family(value: str) -> str | None:
     # A halfwidth Katakana form, small form variant,
     # CJK radical, Kangxi radical, enclosed letter or
@@ -827,6 +863,37 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             raise ValueError(
                 f"{prefix} intent must not contain {family} impersonator characters"
             )
+        if _contains_dot_impostor(name):
+            # A dot-shaped character reads as the dot
+            # separator in listings yet names an intent
+            # no recomputation can match, so the entry
+            # blocks promotion under a name nobody can
+            # see the same way a lookalike letter does.
+            raise ValueError(f"{prefix} intent must not contain dot impersonator characters")
+        if _contains_slash_impostor(name):
+            # A slash-shaped character reads as the
+            # slash separator in listings yet names an
+            # intent no recomputation can match, so the
+            # entry blocks promotion under a name nobody
+            # can see the same way a dot impostor does.
+            raise ValueError(f"{prefix} intent must not contain slash impersonator characters")
+        if any(char.isspace() and char != " " for char in name):
+            # A non-plain-space whitespace character
+            # renders as a plain space in listings yet
+            # names an intent no recomputation can
+            # match, so the entry blocks promotion under
+            # a name nobody can see the same way a slash
+            # impostor does. Plain spaces stay valid:
+            # multi-word intents use them.
+            raise ValueError(f"{prefix} intent must not contain whitespace impersonator characters")
+        if _contains_decomposed(name):
+            # A decomposed spelling renders as the
+            # composed spelling in listings yet names
+            # an intent no recomputation can match, so
+            # the entry blocks promotion under a name
+            # nobody can see the same way a whitespace
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain decomposed impersonator characters")
         if _fold_intent_name(name) in seen:
             raise ValueError(f"{prefix} intent {name} is duplicated")
         seen.add(_fold_intent_name(name))
@@ -1002,6 +1069,53 @@ def _validate_confusion_pairs(
                 raise ValueError(
                     f"confusion_pairs labels must not contain {family} impersonator characters"
                 )
+        if any(_contains_dot_impostor(label) for label in (expected, predicted)):
+            # A label carrying a dot-shaped character
+            # reads as the dotted spelling in listings
+            # yet names an intent no recomputation can
+            # match, so the pair would travel into the
+            # log as a confusion nobody can verify the
+            # same way a lookalike letter does.
+            raise ValueError(
+                "confusion_pairs labels must not contain dot impersonator characters"
+            )
+        if any(_contains_slash_impostor(label) for label in (expected, predicted)):
+            # A label carrying a slash-shaped character
+            # reads as the slashed spelling in listings
+            # yet names an intent no recomputation can
+            # match, so the pair would travel into the
+            # log as a confusion nobody can verify the
+            # same way a dot impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain slash impersonator characters"
+            )
+        if any(
+            char.isspace() and char != " "
+            for label in (expected, predicted)
+            for char in label
+        ):
+            # A label carrying a non-plain-space
+            # whitespace character renders as the plain
+            # spelling in listings yet names an intent
+            # no recomputation can match, so the pair
+            # would travel into the log as a confusion
+            # nobody can verify the same way a slash
+            # impostor does. Plain spaces stay valid:
+            # multi-word labels use them.
+            raise ValueError(
+                "confusion_pairs labels must not contain whitespace impersonator characters"
+            )
+        if any(_contains_decomposed(label) for label in (expected, predicted)):
+            # A label carrying a decomposed spelling
+            # renders as the composed spelling in
+            # listings yet names an intent no
+            # recomputation can match, so the pair would
+            # travel into the log as a confusion nobody
+            # can verify the same way a whitespace
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain decomposed impersonator characters"
+            )
         count = entry.get("count")
         if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
             raise ValueError("confusion_pairs counts must be positive integers")

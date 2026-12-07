@@ -576,6 +576,63 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(len(synthetic["top_confusions"]), 1)
 
+    def test_compact_report_rejects_dot_slash_whitespace_and_decomposed_labels(self):
+        # The top confusions and the gate regressions
+        # are quoted in logs: a dot or slash impostor,
+        # a non-plain-space whitespace character or a
+        # decomposed spelling in a label or regression
+        # intent names an intent no recomputation can
+        # match, so each must fail here instead of
+        # travelling into the log as a plausible result,
+        # while a clean label with an ASCII dot, an
+        # ASCII slash or a plain space still compacts.
+        for bad_label, pattern in (
+            ("chat\u2024x", "dot impersonator"),
+            ("chat\uff0fx", "slash impersonator"),
+            ("chat\u2044x", "slash impersonator"),
+            ("chat\u00a0x", "whitespace impersonator"),
+            ("cafe\u0301", "decomposed"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {
+                                "expected": bad_label,
+                                "predicted": "support",
+                                "count": 1,
+                            }
+                        ]
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "gate": {
+                            "accepted": False,
+                            "regressions": [{"intent": bad_label}],
+                        }
+                    }
+                )
+        clean = compact_report(
+            {
+                "total": 1,
+                "correct": 0,
+                "confusion_pairs": [
+                    {
+                        "expected": "chat.support",
+                        "predicted": "chat/support",
+                        "count": 1,
+                    }
+                ],
+                "gate": {
+                    "accepted": False,
+                    "regressions": [{"intent": "chat support"}],
+                },
+            }
+        )
+        self.assertEqual(len(clean["top_confusions"]), 1)
+
     def test_compact_report_validates_weakest_ranking(self):
         # The weakest ranking is quoted in logs: a
         # non-string entry or route must fail loudly,

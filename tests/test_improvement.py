@@ -382,6 +382,49 @@ class ParameterTests(unittest.TestCase):
         clean = {"prompt": "hi", "rejected": "bad", "corrected": "good", "route": "chat"}
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
 
+    def test_dot_slash_whitespace_and_decomposed_mistake_routes_rejected(self):
+        # A route is matched across the fingerprint,
+        # the dedupe and the summary, so a dot or slash
+        # impostor, a non-plain-space whitespace
+        # character or a decomposed spelling splits one
+        # route into two groups nobody can tell apart
+        # in listings: the loader and the direct-caller
+        # paths all reject it, while a clean route with
+        # an ASCII dot, an ASCII slash or a plain space
+        # fingerprints as before.
+        for bad_route, pattern in (
+            ("chat\u2024support", "dot impersonator"),
+            ("chat\u3002support", "dot impersonator"),
+            ("chat\uff0fsupport", "slash impersonator"),
+            ("chat\u2044support", "slash impersonator"),
+            ("chat\u00a0support", "whitespace impersonator"),
+            ("chat\u2003support", "whitespace impersonator"),
+            ("cafe\u0301", "decomposed"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": bad_route,
+            }
+            with self.assertRaisesRegex(ValueError, pattern):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, pattern):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_mistakes(log)
+        for clean_route in ("chat.support", "chat/support", "chat support"):
+            clean = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": clean_route,
+            }
+            self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
     def test_new_compatibility_and_lookalike_characters_in_mistake_routes_rejected(self):
         # A Roman numeral, superscript or subscript,
         # ordinal indicator, ligature, letterlike symbol,
