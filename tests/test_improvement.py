@@ -226,6 +226,21 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Greek lookalike"):
                 count_parameters_in_npz_file(weights)
 
+    def test_count_parameters_in_npz_rejects_fullwidth_entry_name(self):
+        # A fullwidth letter reads as the ASCII
+        # letter in listings yet compares as a
+        # different entry name, so it impersonates
+        # the clean entry and one stored array could
+        # be counted twice behind a clean-looking
+        # listing, as a lookalike letter does.
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("w\uff57.npy", _npy_bytes("<f8", (2,)))
+            with self.assertRaisesRegex(ValueError, "fullwidth"):
+                count_parameters_in_npz_file(weights)
+
     def test_invisible_characters_in_mistake_routes_rejected(self):
         # A route is matched across the fingerprint,
         # the dedupe and the summary, so a zero-width
@@ -247,6 +262,31 @@ class ParameterTests(unittest.TestCase):
             log = Path(tmp) / "mistakes.jsonl"
             log.write_text(json.dumps(record) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "invisible"):
+                load_mistakes(log)
+        clean = {**record, "route": "chat"}
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_fullwidth_characters_in_mistake_routes_rejected(self):
+        # A route is matched across the fingerprint,
+        # the dedupe and the summary, so a fullwidth
+        # letter splits one route into two groups
+        # nobody can tell apart: the loader and the
+        # direct-caller paths all reject it, while a
+        # clean route fingerprints as before.
+        record = {
+            "prompt": "hi",
+            "rejected": "bad",
+            "corrected": "good",
+            "route": "ch\uff41t",
+        }
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            mistake_fingerprint(record)
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            summarize_mistakes([record])
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "mistakes.jsonl"
+            log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "fullwidth"):
                 load_mistakes(log)
         clean = {**record, "route": "chat"}
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
@@ -1058,6 +1098,29 @@ class ParameterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Greek lookalike"):
                 count_catalog_parameters(catalog)
 
+    def test_count_catalog_parameters_rejects_fullwidth_model_id(self):
+        # A fullwidth letter reads as the ASCII
+        # letter in listings yet compares as a
+        # different id, so it impersonates the clean
+        # id and double-counts its parameters behind
+        # a clean-looking catalog, as a lookalike
+        # letter does.
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion-core", "parameter_count": 100},
+                            {"id": "gr\uff41vion-core", "parameter_count": 100},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "fullwidth"):
+                count_catalog_parameters(catalog)
+
     def test_count_catalog_parameters_rejects_empty_catalog(self):
         # An empty catalog stores no model counts, so a
         # zero total would hide a broken catalog file.
@@ -1713,6 +1776,15 @@ class ParameterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invisible"):
             dialogue_cross_check(
                 cases, {"Model-A": responder, "Model\u200b-A": responder}
+            )
+        self.assertEqual(calls, [])
+        # A fullwidth letter reads as the ASCII
+        # letter in the report yet keys scores
+        # separately, so it reports one responder
+        # as two the same way.
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            dialogue_cross_check(
+                cases, {"Model-A": responder, "Model\uff21": responder}
             )
         self.assertEqual(calls, [])
 

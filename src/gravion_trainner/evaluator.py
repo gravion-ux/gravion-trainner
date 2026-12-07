@@ -51,6 +51,22 @@ _GREEK_LOOKALIKE_LETTERS = (
 )
 
 
+def _contains_fullwidth(value: str) -> bool:
+    # A fullwidth letter or digit reads as the ASCII
+    # letter or digit in listings yet compares as a
+    # different identity, so it impersonates the
+    # ASCII spelling the same way a lookalike letter
+    # does. Only the fullwidth Latin letters and
+    # digits are listed; other fullwidth forms stay
+    # valid.
+    return any(
+        "\uff10" <= char <= "\uff19"
+        or "\uff21" <= char <= "\uff3a"
+        or "\uff41" <= char <= "\uff5a"
+        for char in value
+    )
+
+
 @dataclass
 class EvalCase:
     case_id: str
@@ -135,6 +151,14 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain Greek lookalike impersonator characters"
             )
+        # A fullwidth letter or digit reads as the
+        # ASCII letter or digit in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id the same way.
+        if _contains_fullwidth(case_id):
+            raise ValueError(
+                f"Line {line_number}: id must not contain fullwidth impersonator characters"
+            )
         # Ids compare case-folded, as catalog model ids
         # do: "Case-1" beside "case-1" is one case listed
         # twice, not two cases. Internal whitespace runs
@@ -194,6 +218,15 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     # into two groups the same way.
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain Greek lookalike impersonator characters"
+                    )
+                if _contains_fullwidth(value):
+                    # A fullwidth letter or digit reads
+                    # as the ASCII letter or digit in
+                    # listings yet compares as a different
+                    # intent, so it splits one intent
+                    # into two groups the same way.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain fullwidth impersonator characters"
                     )
                 stated_intents.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
                 if intent == "unknown":
@@ -260,6 +293,11 @@ def case_fingerprint(case: EvalCase) -> str:
         # an intent for the same reason: a direct
         # caller gets the same verdict.
         raise ValueError("case intent must not contain Greek lookalike impersonator characters")
+    if _contains_fullwidth(case.intent):
+        # The loader rejects a fullwidth letter or
+        # digit in an intent for the same reason:
+        # a direct caller gets the same verdict.
+        raise ValueError("case intent must not contain fullwidth impersonator characters")
     if (
         not isinstance(case.expected_contains, list)
         or not case.expected_contains
@@ -399,6 +437,16 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain Greek lookalike impersonator characters"
             )
+        if _contains_fullwidth(case.case_id):
+            # The loader rejects a fullwidth letter
+            # or digit in an id for the same reason:
+            # a direct caller bypassing the loader
+            # gets the same verdict instead of a
+            # dedup report naming cases nobody can
+            # tell apart.
+            raise ValueError(
+                "case id must not contain fullwidth impersonator characters"
+            )
         if not isinstance(case.prompt, str) or not case.prompt.strip():
             raise ValueError(f"Case {case.case_id} prompt must be a non-empty string")
         if (
@@ -434,6 +482,10 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         if any(char in _GREEK_LOOKALIKE_LETTERS for char in case.intent):
             raise ValueError(
                 f"Case {case.case_id} intent must not contain Greek lookalike impersonator characters"
+            )
+        if _contains_fullwidth(case.intent):
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain fullwidth impersonator characters"
             )
         fingerprint = case_fingerprint(case)
         # Case ids name one case, as the loader enforces:
@@ -730,6 +782,13 @@ def evaluate(
         # the clean model name, so it fails here as
         # the client rejects the same name.
         raise ValueError("Client model name must not contain invisible characters")
+    if isinstance(model_name, str) and _contains_fullwidth(model_name):
+        # A fullwidth letter or digit in the model
+        # name reads as the ASCII spelling in the
+        # report yet files the results under a
+        # different model, so it fails here the same
+        # way.
+        raise ValueError("Client model name must not contain fullwidth impersonator characters")
     if not isinstance(model_name, str) or not model_name.strip():
         # The report names the model that produced
         # every output: a client without a usable

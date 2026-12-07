@@ -481,6 +481,61 @@ class LookalikeIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Cyrillic lookalike"):
             dedupe_cases([EvalCase("a", "p", ["x"], "ch\u0430t")])
 
+    def test_dataset_rejects_fullwidth_case_id(self):
+        # A fullwidth letter or digit reads as the
+        # ASCII letter or digit in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id while comparing
+        # as a different case, as a lookalike letter
+        # does. Fullwidth digits impersonate the
+        # same way as fullwidth letters.
+        rows = (
+            '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+            '{"id": "\uff43ase-2", "prompt": "q", "expected_contains": ["y"]}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "fullwidth"):
+                load_dataset(path)
+        rows = (
+            '{"id": "case-\uff11", "prompt": "p", "expected_contains": ["x"]}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "fullwidth"):
+                load_dataset(path)
+
+    def test_dataset_rejects_fullwidth_intent(self):
+        # A fullwidth letter in an intent splits one
+        # intent into two groups nobody can tell
+        # apart in a listing, as a lookalike letter
+        # does.
+        rows = (
+            '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+            '"intent": "\uff43hat"}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "fullwidth"):
+                load_dataset(path)
+
+    def test_fingerprint_and_dedupe_reject_fullwidth_intent_and_id(self):
+        # Direct callers bypassing the loader get
+        # the same verdicts instead of a fingerprint
+        # or dedup report naming cases nobody can
+        # tell apart.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            case_fingerprint(EvalCase("a", "p", ["x"], "\uff43hat"))
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            dedupe_cases([EvalCase("\uff43ase-1", "p", ["x"], "chat")])
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            dedupe_cases([EvalCase("a", "p", ["x"], "\uff43hat")])
+
     def test_non_lookalike_cyrillic_and_greek_letters_stay_valid(self):
         # Only the letters that look like Latin
         # letters or digits are rejected; other
@@ -548,6 +603,26 @@ class EvaluateClientModelTests(unittest.TestCase):
         for client in (NoModelClient(), BadModelClient(), BlankModelClient()):
             with self.assertRaises(ValueError):
                 evaluate([case], client)
+        self.assertEqual(calls, [])
+
+    def test_evaluate_rejects_fullwidth_model_name_before_running(self):
+        # A fullwidth letter in the model name reads
+        # as the ASCII spelling in the report yet files
+        # the results under a different model, so it
+        # fails before any case runs, as an invisible
+        # character does.
+        calls = []
+
+        class FullwidthModelClient:
+            model = "\uff46ake-model"
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "the expectedphrase appears here"
+
+        case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            evaluate([case], FullwidthModelClient())
         self.assertEqual(calls, [])
 
 

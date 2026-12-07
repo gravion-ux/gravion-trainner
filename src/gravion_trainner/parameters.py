@@ -66,6 +66,22 @@ _GREEK_LOOKALIKE_LETTERS = (
 )
 
 
+def _contains_fullwidth(value: str) -> bool:
+    # A fullwidth letter or digit reads as the ASCII
+    # letter or digit in listings yet compares as a
+    # different identity, so it impersonates the
+    # ASCII spelling the same way a lookalike letter
+    # does. Only the fullwidth Latin letters and
+    # digits are listed; other fullwidth forms stay
+    # valid.
+    return any(
+        "\uff10" <= char <= "\uff19"
+        or "\uff21" <= char <= "\uff3a"
+        or "\uff41" <= char <= "\uff5a"
+        for char in value
+    )
+
+
 def count_numeric_leaves(value: Any) -> int:
     """Count numeric leaves in decoded JSON data, excluding booleans.
 
@@ -657,6 +673,15 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain Greek lookalike impersonator characters: {name}"
                     )
+                # A fullwidth letter or digit reads
+                # as the ASCII letter or digit in
+                # listings yet compares as a different
+                # entry name, so it impersonates the
+                # clean entry the same way.
+                if _contains_fullwidth(name):
+                    raise ValueError(
+                        f"Weights archive entry name must not contain fullwidth impersonator characters: {name}"
+                    )
                 folded_name = unicodedata.normalize("NFC", name).casefold()
                 if folded_name in seen:
                     continue
@@ -902,6 +927,16 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                 if any(char in _GREEK_LOOKALIKE_LETTERS for char in entry_id):
                     raise ValueError(
                         "Catalog model id must not contain Greek lookalike impersonator characters"
+                    )
+                # A fullwidth letter or digit reads
+                # as the ASCII letter or digit in
+                # listings yet compares as a different
+                # id, so it impersonates the clean id
+                # and double-counts its parameters,
+                # as an invisible character does above.
+                if _contains_fullwidth(entry_id):
+                    raise ValueError(
+                        "Catalog model id must not contain fullwidth impersonator characters"
                     )
                 normalized_entry_id = " ".join(
                     unicodedata.normalize("NFC", entry_id).split()

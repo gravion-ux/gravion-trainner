@@ -34,6 +34,22 @@ _FIELD_ALIASES = {
 _ROUTE_FIELDS = ("route", "module", "expected_intent")
 
 
+def _contains_fullwidth(value: str) -> bool:
+    # A fullwidth letter or digit reads as the ASCII
+    # letter or digit in listings yet compares as a
+    # different identity, so it impersonates the
+    # ASCII spelling the same way a lookalike letter
+    # does. Only the fullwidth Latin letters and
+    # digits are listed; other fullwidth forms stay
+    # valid.
+    return any(
+        "\uff10" <= char <= "\uff19"
+        or "\uff21" <= char <= "\uff3a"
+        or "\uff41" <= char <= "\uff5a"
+        for char in value
+    )
+
+
 def _aliased_value(raw: dict[str, Any], fields: tuple[str, ...]) -> Any:
     # The aliases name one field: two aliases carrying
     # different values state two outputs (or two routes)
@@ -153,6 +169,15 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain invisible characters"
             )
+        if _contains_fullwidth(route):
+            # A fullwidth letter or digit reads as the
+            # ASCII letter or digit in listings yet
+            # compares as a different route, so it
+            # splits one route into two groups the
+            # same way.
+            raise ValueError(
+                f"Line {line_number}: route must not contain fullwidth impersonator characters"
+            )
         record["route"] = route.strip()
         for field in ("score_before", "score_after"):
             if field in raw:
@@ -222,6 +247,14 @@ def _fold_route_name(value: Any) -> str:
         # of a fingerprint, dedupe or summary keyed
         # on a route nobody can name.
         raise ValueError("mistake route must not contain invisible characters")
+    if isinstance(value, str) and _contains_fullwidth(value):
+        # The loader rejects a route carrying a
+        # fullwidth letter or digit because it splits
+        # one route into two indistinguishable groups
+        # the same way: a direct caller gets the same
+        # verdict instead of a fingerprint, dedupe or
+        # summary keyed on a route nobody can name.
+        raise ValueError("mistake route must not contain fullwidth impersonator characters")
     return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold() or "unknown"
 
 
@@ -1070,6 +1103,14 @@ def dialogue_cross_check(
             # responder as two.
             raise ValueError(
                 "Responder names must not contain invisible characters"
+            )
+        if _contains_fullwidth(responder_name):
+            # A fullwidth letter or digit reads as the
+            # ASCII letter or digit in the report yet
+            # keys scores separately, so it reports
+            # one responder as two the same way.
+            raise ValueError(
+                "Responder names must not contain fullwidth impersonator characters"
             )
         # Names fold the way intent names fold across
         # reports: "Model-A" beside " model-a " names one

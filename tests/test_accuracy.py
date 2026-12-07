@@ -1662,6 +1662,70 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_fullwidth_characters_in_intent_names_rejected(self):
+        # An intent name is matched across records and
+        # reports, so a fullwidth letter splits one
+        # intent into two groups nobody can tell apart:
+        # record labels, baseline names, regression
+        # entries, confusion pairs and quoted summaries
+        # all reject it, while clean names score as
+        # before.
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            accuracy_report(
+                [{"expected_intent": "ch\uff41t", "predicted_intent": "chat"}]
+            )
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "ch\uff41t"}]
+            )
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                baseline={"ch\uff41t": 1.0},
+            )
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            accuracy_report(
+                [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                baseline={"per_intent": {"ch\uff41t": {"support": 1, "correct": 1}}},
+            )
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            promotion_gate(
+                {"accuracy": 0.9},
+                {
+                    "accuracy": 0.95,
+                    "regressions": [{"intent": "ch\uff41t", "drop": 0.1}],
+                },
+                tests_passed=True,
+            )
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            compact_report({"per_intent": {"ch\uff41t": 0.5}})
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            compact_report({"weakest_intents": ["ch\uff41t"]})
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            compact_report({"weakest_route": "ch\uff41t"})
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            compact_report(
+                {
+                    "weakest_route": "chat",
+                    "by_route": {"chat": 1, "ch\uff41t": 1},
+                    "total": 2,
+                }
+            )
+        with self.assertRaisesRegex(ValueError, "fullwidth"):
+            compact_report(
+                {
+                    "confusion_pairs": [
+                        {"expected": "ch\uff41t", "predicted": "chat", "count": 1}
+                    ],
+                    "total": 1,
+                    "correct": 0,
+                }
+            )
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_compact_report_rejects_invisible_intent_and_route_names(self):
         # The compact summary is what progress logs
         # quote, so its intent and route identities

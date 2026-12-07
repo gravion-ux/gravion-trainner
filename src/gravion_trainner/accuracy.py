@@ -12,6 +12,22 @@ _EXPECTED_FIELDS = ("expected_intent", "intent", "expected_route", "route", "mod
 _PREDICTED_FIELDS = ("predicted_intent", "predicted_route", "predicted", "prediction")
 
 
+def _contains_fullwidth(value: str) -> bool:
+    # A fullwidth letter or digit reads as the ASCII
+    # letter or digit in listings yet compares as a
+    # different identity, so it impersonates the
+    # ASCII spelling the same way a lookalike letter
+    # does. Only the fullwidth Latin letters and
+    # digits are listed; other fullwidth forms stay
+    # valid.
+    return any(
+        "\uff10" <= char <= "\uff19"
+        or "\uff21" <= char <= "\uff3a"
+        or "\uff41" <= char <= "\uff5a"
+        for char in value
+    )
+
+
 def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> str | None:
     # The aliases name one label: two aliases carrying
     # different values state two labels for one record,
@@ -41,6 +57,13 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # groups nobody can tell apart in a
                 # listing, as with dataset intents.
                 raise ValueError(f"{label} must not contain invisible characters")
+            if _contains_fullwidth(value):
+                # A fullwidth letter or digit reads as
+                # the ASCII letter or digit in listings
+                # yet compares as a different intent, so
+                # it splits one intent into two groups
+                # the same way.
+                raise ValueError(f"{label} must not contain fullwidth impersonator characters")
             stated.add(" ".join(unicodedata.normalize("NFC", value).split()).casefold())
             if chosen is None:
                 chosen = value.strip()
@@ -139,6 +162,15 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain invisible characters"
                 )
+            if _contains_fullwidth(name):
+                # A fullwidth letter or digit reads as
+                # the ASCII letter or digit in listings
+                # yet never matches the candidate's
+                # clean name, so its regression hides
+                # behind a group the same way.
+                raise ValueError(
+                    "baseline intent names must not contain fullwidth impersonator characters"
+                )
             if _fold_intent_name(name) in seen_folded:
                 raise ValueError(f"baseline intent {name} is duplicated")
             seen_folded.add(_fold_intent_name(name))
@@ -207,6 +239,10 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
         if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in name):
             raise ValueError(
                 "baseline intent names must not contain invisible characters"
+            )
+        if _contains_fullwidth(name):
+            raise ValueError(
+                "baseline intent names must not contain fullwidth impersonator characters"
             )
         if _fold_intent_name(name) in seen_folded:
             raise ValueError(f"baseline intent {name} is duplicated")
@@ -488,6 +524,14 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # blocks promotion under a name nobody
             # can see in the report.
             raise ValueError(f"{prefix} intent must not contain invisible characters")
+        if _contains_fullwidth(name):
+            # A fullwidth letter or digit reads as the
+            # ASCII letter or digit in listings yet
+            # names an intent no recomputation can
+            # match, so the entry blocks promotion
+            # under a name nobody can see the same
+            # way.
+            raise ValueError(f"{prefix} intent must not contain fullwidth impersonator characters")
         if _fold_intent_name(name) in seen:
             raise ValueError(f"{prefix} intent {name} is duplicated")
         seen.add(_fold_intent_name(name))
@@ -587,6 +631,16 @@ def _validate_confusion_pairs(
             # with per_intent names.
             raise ValueError(
                 "confusion_pairs labels must not contain invisible characters"
+            )
+        if any(_contains_fullwidth(label) for label in (expected, predicted)):
+            # A label carrying a fullwidth letter or
+            # digit reads as the ASCII spelling in
+            # listings yet names an intent no
+            # recomputation can match, so the pair
+            # would travel into the log as a confusion
+            # nobody can verify the same way.
+            raise ValueError(
+                "confusion_pairs labels must not contain fullwidth impersonator characters"
             )
         count = entry.get("count")
         if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
@@ -986,6 +1040,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain invisible characters"
                 )
+            if _contains_fullwidth(name):
+                # A fullwidth letter or digit reads as
+                # the ASCII letter or digit in listings
+                # yet never matches the name a
+                # recomputation produces, so the log
+                # would rank an intent nobody can see
+                # the same way.
+                raise ValueError(
+                    "per_intent intent names must not contain fullwidth impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -1132,6 +1196,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_intents must not contain invisible characters"
             )
+        if any(_contains_fullwidth(item) for item in weakest_intents):
+            # A ranking entry carrying a fullwidth
+            # letter or digit reads as the ASCII
+            # spelling in listings yet names an intent
+            # no recomputation can match, so it would
+            # travel into the log as a weakest result
+            # nobody can verify the same way.
+            raise ValueError(
+                "weakest_intents must not contain fullwidth impersonator characters"
+            )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -1203,6 +1277,16 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain invisible characters"
             )
+        if _contains_fullwidth(weakest_route):
+            # A weakest route carrying a fullwidth
+            # letter or digit reads as the ASCII
+            # spelling in listings yet names a route
+            # no recomputation can match, so it would
+            # travel into the log as a result nobody
+            # can verify the same way.
+            raise ValueError(
+                "weakest_route must not contain fullwidth impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -1228,6 +1312,15 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # counts no recomputation matches.
                     raise ValueError(
                         "by_route route names must not contain invisible characters"
+                    )
+                if _contains_fullwidth(route_name):
+                    # A fullwidth letter or digit reads
+                    # as the ASCII letter or digit in
+                    # listings yet splits one route's
+                    # counts into two groups nobody can
+                    # tell apart the same way.
+                    raise ValueError(
+                        "by_route route names must not contain fullwidth impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")
