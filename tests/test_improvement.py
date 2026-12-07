@@ -351,6 +351,66 @@ class ParameterTests(unittest.TestCase):
         clean = {"prompt": "hi", "rejected": "bad", "corrected": "good", "route": "chat"}
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
 
+    def test_cyrillic_and_greek_lookalikes_in_mistake_routes_rejected(self):
+        # A route is matched across the fingerprint,
+        # the dedupe and the summary, so a Cyrillic
+        # or Greek lookalike letter splits one route
+        # into two groups nobody can tell apart: the
+        # loader and the direct-caller paths all
+        # reject it, while a clean route fingerprints
+        # as before.
+        for bad_char, family in (
+            ("\u0430", "Cyrillic"),
+            ("\u0440", "Cyrillic"),
+            ("\u03b1", "Greek"),
+            ("\u03bf", "Greek"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "ch" + bad_char + "t",
+            }
+            with self.assertRaisesRegex(ValueError, family):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, family):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_mistakes(log)
+        clean = {"prompt": "hi", "rejected": "bad", "corrected": "good", "route": "chat"}
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_blank_rendering_characters_in_mistake_routes_rejected(self):
+        # A route is matched across the fingerprint,
+        # the dedupe and the summary, so a character
+        # that renders as nothing splits one route
+        # into two groups nobody can tell apart, and
+        # the invisible-category check never sees it:
+        # the loader and the direct-caller paths all
+        # reject it, while a clean route fingerprints
+        # as before.
+        for bad_char in ("\ufe0f", "\u034f", "\u3164", "\u2800", "\u180b"):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "ch" + bad_char + "t",
+            }
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "blank-rendering"):
+                    load_mistakes(log)
+        clean = {"prompt": "hi", "rejected": "bad", "corrected": "good", "route": "chat"}
+        self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
     def test_count_parameters_in_npz_rejects_truncated_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             weights = Path(tmp) / "weights.npz"

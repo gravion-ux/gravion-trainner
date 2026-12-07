@@ -34,6 +34,53 @@ _FIELD_ALIASES = {
 _ROUTE_FIELDS = ("route", "module", "expected_intent")
 
 
+def _is_blank_rendering(char: str) -> bool:
+    # Variation selectors, the combining grapheme
+    # joiner and filler letters render as nothing
+    # (or only restyle a neighbour) yet carry mark
+    # or letter categories, so the invisible
+    # category checks below never see them: an
+    # identity carrying one shows as the clean
+    # spelling in listings while folding to a
+    # different key, as project identities already
+    # reject them.
+    code = ord(char)
+    return (
+        char in "\u034f\u115f\u1160\u2800\u3164\uffa0"
+        or 0x180B <= code <= 0x180D
+        or code == 0x180F
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+    )
+
+
+# Cyrillic letters that read as the Latin
+# letter or digit they resemble in listings
+# yet compare as a different route, so a
+# mistake route carrying one impersonates
+# the clean spelling instead of naming one
+# route. Only the letters that look like
+# Latin letters or digits are listed; other
+# Cyrillic letters stay valid.
+_CYRILLIC_LOOKALIKE_LETTERS = (
+    "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
+    "\u0430\u0432\u0433\u0435\u0437\u043a\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0445"
+    "\u0455\u0456\u0458\u04bb\u0501"
+)
+
+# Greek letters that read as the Latin
+# letter they resemble in listings yet
+# compare as a different route, so a mistake
+# route carrying one impersonates the clean
+# spelling instead of naming one route. Only
+# the letters that look like Latin letters
+# are listed; other Greek letters stay valid.
+_GREEK_LOOKALIKE_LETTERS = (
+    "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a7"
+    "\u03b1\u03b3\u03b5\u03b6\u03b7\u03b9\u03ba\u03bc\u03bd\u03bf\u03c0\u03c1\u03c4\u03c5\u03c7\u03c9"
+)
+
+
 def _contains_fullwidth(value: str) -> bool:
     # A fullwidth letter or digit reads as the ASCII
     # letter or digit in listings yet compares as a
@@ -194,6 +241,32 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain invisible characters"
             )
+        if any(_is_blank_rendering(char) for char in route):
+            # A blank-rendering character shows as
+            # nothing in listings yet compares as a
+            # different route, so it splits one route
+            # into two groups the same way an
+            # invisible character does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain blank-rendering characters"
+            )
+        if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in route):
+            # A Cyrillic lookalike letter reads as the
+            # Latin letter or digit in listings yet
+            # compares as a different route, so it
+            # splits one route into two groups the
+            # same way.
+            raise ValueError(
+                f"Line {line_number}: route must not contain Cyrillic lookalike impersonator characters"
+            )
+        if any(char in _GREEK_LOOKALIKE_LETTERS for char in route):
+            # A Greek lookalike letter reads as the
+            # Latin letter in listings yet compares
+            # as a different route, so it splits one
+            # route into two groups the same way.
+            raise ValueError(
+                f"Line {line_number}: route must not contain Greek lookalike impersonator characters"
+            )
         if _contains_fullwidth(route):
             # A fullwidth letter or digit reads as the
             # ASCII letter or digit in listings yet
@@ -282,6 +355,38 @@ def _fold_route_name(value: Any) -> str:
         # of a fingerprint, dedupe or summary keyed
         # on a route nobody can name.
         raise ValueError("mistake route must not contain invisible characters")
+    if isinstance(value, str) and any(_is_blank_rendering(char) for char in value):
+        # The loader rejects a route carrying a
+        # blank-rendering character because it splits
+        # one route into two indistinguishable groups
+        # the same way: a direct caller gets the same
+        # verdict instead of a fingerprint, dedupe or
+        # summary keyed on a route nobody can name.
+        raise ValueError("mistake route must not contain blank-rendering characters")
+    if isinstance(value, str) and any(
+        char in _CYRILLIC_LOOKALIKE_LETTERS for char in value
+    ):
+        # The loader rejects a route carrying a
+        # Cyrillic lookalike letter because it splits
+        # one route into two indistinguishable groups
+        # the same way: a direct caller gets the same
+        # verdict instead of a fingerprint, dedupe or
+        # summary keyed on a route nobody can name.
+        raise ValueError(
+            "mistake route must not contain Cyrillic lookalike impersonator characters"
+        )
+    if isinstance(value, str) and any(
+        char in _GREEK_LOOKALIKE_LETTERS for char in value
+    ):
+        # The loader rejects a route carrying a Greek
+        # lookalike letter because it splits one route
+        # into two indistinguishable groups the same
+        # way: a direct caller gets the same verdict
+        # instead of a fingerprint, dedupe or summary
+        # keyed on a route nobody can name.
+        raise ValueError(
+            "mistake route must not contain Greek lookalike impersonator characters"
+        )
     if isinstance(value, str) and _contains_fullwidth(value):
         # The loader rejects a route carrying a
         # fullwidth letter or digit because it splits
