@@ -4203,6 +4203,21 @@ class OpenAICompatibleClient:
                     # and a null or omitted stamp, stay
                     # accepted.
                     raise TypeError("response created is not a timestamp")
+                fingerprint = body.get("system_fingerprint")
+                if fingerprint is not None and (
+                    not isinstance(fingerprint, str) or not fingerprint.strip()
+                ):
+                    # A system fingerprint that is present
+                    # but not usable text names a reply
+                    # whose serving configuration cannot be
+                    # read, as a malformed response id does:
+                    # scoring its text files the answer
+                    # under a provenance nobody can trace to
+                    # the configuration that produced it. A
+                    # non-blank fingerprint, and a null or
+                    # omitted one, stay accepted, as
+                    # compatible runtimes may send neither.
+                    raise TypeError("response system_fingerprint is not text")
                 usage = body.get("usage")
                 if usage is not None and not isinstance(usage, dict):
                     # A usage field that is not an object
@@ -4276,6 +4291,80 @@ class OpenAICompatibleClient:
                     # omitted delta stays accepted, as
                     # compatible runtimes may send one.
                     raise TypeError("choice carries a delta beside its message")
+                logprobs = choice.get("logprobs")
+                if logprobs is not None and not isinstance(logprobs, dict):
+                    # A logprobs field that is not an object
+                    # cannot be read as the reply's token
+                    # probabilities: ignoring it beside real
+                    # text scores a reply whose probability
+                    # state is broken as a clean answer. An
+                    # object (even an empty one), and a null
+                    # or omitted field, stay accepted, as
+                    # compatible runtimes may send neither.
+                    raise TypeError("choice logprobs is not an object")
+                if isinstance(logprobs, dict):
+                    for entries_field in ("content", "refusal"):
+                        entries = logprobs.get(entries_field)
+                        if entries is None:
+                            continue
+                        if not isinstance(entries, list) or any(
+                            not isinstance(entry, dict) or not entry
+                            for entry in entries
+                        ):
+                            # Token probability entries that
+                            # are not a list of non-empty
+                            # objects cannot be read, as
+                            # malformed annotations cannot:
+                            # keeping the text would score a
+                            # reply whose probability state
+                            # is broken as a clean answer. A
+                            # list of entry objects, an empty
+                            # list, and a null or omitted
+                            # field stay accepted.
+                            raise TypeError(
+                                f"choice logprobs {entries_field} is not a list"
+                            )
+                        checked = list(entries)
+                        for entry in entries:
+                            top = entry.get("top_logprobs")
+                            if top is None:
+                                continue
+                            if not isinstance(top, list) or any(
+                                not isinstance(item, dict) or not item
+                                for item in top
+                            ):
+                                raise TypeError(
+                                    "choice logprobs top_logprobs is not a list"
+                                )
+                            checked.extend(top)
+                        for entry in checked:
+                            if "token" in entry and not isinstance(
+                                entry["token"], str
+                            ):
+                                # A token that is not text
+                                # names no token at all, so
+                                # the probability beside it
+                                # cannot be read as belonging
+                                # to the reply.
+                                raise TypeError(
+                                    "choice logprobs token is not text"
+                                )
+                            if "logprob" in entry and (
+                                isinstance(entry["logprob"], bool)
+                                or not isinstance(entry["logprob"], (int, float))
+                                or not math.isfinite(entry["logprob"])
+                            ):
+                                # A log probability that is
+                                # not a finite number is broken
+                                # probability state, not a
+                                # zero: ignoring it beside real
+                                # text would file the answer
+                                # with probabilities nobody can
+                                # read. Omitted token and
+                                # logprob fields stay accepted.
+                                raise TypeError(
+                                    "choice logprobs logprob is not a number"
+                                )
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):
                 # A reply cut off by the length limit,

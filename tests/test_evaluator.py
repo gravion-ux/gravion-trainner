@@ -599,6 +599,58 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_system_fingerprint_is_not_scored(self):
+        # A system fingerprint present but not usable
+        # text beside real content was ignored, scoring a
+        # reply whose serving configuration cannot be read
+        # as a clean answer, while a malformed response id
+        # already failed. A non-blank fingerprint and null
+        # or omitted fields stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"index": 0, "finish_reason": "stop", "message": {"content": "answer"}}
+        for value in (123, "", "  ", [], {}, True):
+            self.handler.response_body = {"system_fingerprint": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"system_fingerprint": "fp_abc123", "choices": [choice]},
+            {"system_fingerprint": None, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_choice_logprobs_are_not_dropped(self):
+        # A logprobs field that was not an object of token
+        # probability entries beside real content was
+        # ignored, scoring a reply whose probability state
+        # cannot be read as a clean answer. Valid, empty,
+        # null and omitted logprobs shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for logprobs in (
+            "junk", 123, [], True,
+            {"content": "junk"}, {"content": [123]}, {"content": [{}]},
+            {"refusal": "junk"}, {"refusal": [{}]},
+            {"content": [{"token": 123, "logprob": -0.5}]},
+            {"content": [{"token": "a", "logprob": "high"}]},
+            {"content": [{"token": "a", "logprob": True}]},
+            {"content": [{"token": "a", "top_logprobs": "junk"}]},
+            {"content": [{"token": "a", "top_logprobs": [{"token": "b", "logprob": "high"}]}]},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "logprobs": logprobs, "message": {"content": "answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for choice in (
+            {"finish_reason": "stop", "logprobs": {"content": [{"token": "answer", "logprob": -0.1, "bytes": [97], "top_logprobs": [{"token": "answer", "logprob": -0.1}]}]}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"content": None, "refusal": None}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"content": []}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": None, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "message": {"content": "answer"}},
+        ):
+            self.handler.response_body = {"choices": [choice]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
