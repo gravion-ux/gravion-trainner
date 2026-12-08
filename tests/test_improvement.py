@@ -276,6 +276,43 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("dir/chat support.npy", _npy_bytes("<f8", (2,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 4)
 
+    def test_count_parameters_in_npz_rejects_colon_and_semicolon_impostor_entry_names(self):
+        # A colon-shaped or semicolon-shaped character reads
+        # as the separator in listings yet compares as a
+        # different entry name, so it impersonates the clean
+        # entry and one stored array could be counted twice
+        # behind a clean-looking listing, as a dot impostor
+        # does. The endpoint hostname and path validators
+        # already reject both families; the archive entry
+        # names carried no colon or semicolon check at all.
+        # A plain colon and a plain semicolon in an entry
+        # name stay valid.
+        for bad_name, pattern in (
+            ("chat\uff1asupport.npy", "colon impersonator"),
+            ("chat\u2236support.npy", "colon impersonator"),
+            ("chat\u0589support.npy", "colon impersonator"),
+            ("chat\ufe13support.npy", "colon impersonator"),
+            ("chat\uff1bsupport.npy", "semicolon impersonator"),
+            ("chat\u061bsupport.npy", "semicolon impersonator"),
+            ("chat\u1364support.npy", "semicolon impersonator"),
+            ("chat\u204fsupport.npy", "semicolon impersonator"),
+            ("chat\u236esupport.npy", "semicolon impersonator"),
+            ("chat\u2e35support.npy", "semicolon impersonator"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("chat:support.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("chat;support.npy", _npy_bytes("<f8", (2,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 4)
+
     def test_count_parameters_in_npz_rejects_dash_impostor_entry_names(self):
         # A dash-shaped character reads as the hyphen
         # separator in listings yet compares as a
@@ -1893,6 +1930,69 @@ class ParameterTests(unittest.TestCase):
                     "records.npy",
                     structured_bytes(
                         "[('my weight', '<f4'), ('bias', '<f4')]"
+                    ),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_colon_and_semicolon_impostor_structured_field_names_and_titles(self):
+        # A structured descr field name or title carrying
+        # a colon-shaped or semicolon-shaped character
+        # reads as the separator in listings yet names a
+        # different field, so it impersonates the clean
+        # field name the same way one does in an entry
+        # name. The endpoint hostname and path validators
+        # already reject both families; the structured
+        # descr field names and titles carried no colon
+        # or semicolon check at all. A field name carrying
+        # a plain colon or a plain semicolon stays usable.
+        # The header is version 3.0 so its UTF-8 text can
+        # carry the non-latin1 field names at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\uff1a", "colon impersonator"),
+            ("\u2236", "colon impersonator"),
+            ("\u0589", "colon impersonator"),
+            ("\ufe13", "colon impersonator"),
+            ("\uff1b", "semicolon impersonator"),
+            ("\u061b", "semicolon impersonator"),
+            ("\u1364", "semicolon impersonator"),
+            ("\u204f", "semicolon impersonator"),
+            ("\u236e", "semicolon impersonator"),
+            ("\u2e35", "semicolon impersonator"),
+        ):
+            for descr_repr in (
+                f"[('we{char}ight', '<f4'), ('bias', '<f4')]",
+                f"[(('we{char}ight', 'weight'), '<f4'), ('bias', '<f4')]",
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    weights = Path(tmp) / "weights.npz"
+                    with zipfile.ZipFile(weights, "w") as archive:
+                        archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                        archive.writestr(
+                            "records.npy", structured_bytes(descr_repr)
+                        )
+                    with self.assertRaisesRegex(ValueError, family):
+                        count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes(
+                        "[('we:ight', '<f4'), ('bias;v2', '<f4')]"
                     ),
                 )
             self.assertEqual(count_parameters_in_npz_file(weights), 2)

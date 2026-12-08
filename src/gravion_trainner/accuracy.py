@@ -199,10 +199,40 @@ def _contains_angle_impostor(value: str) -> bool:
     )
 
 
+def _contains_colon_impostor(value: str) -> bool:
+    # A colon-shaped character reads as the colon
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the colon spelling
+    # the same way an angle impostor does. Only the
+    # fullwidth, ratio, Armenian full stop and vertical
+    # forms are listed; the modifier-letter and small-form
+    # colons are already named by the lookalike and
+    # compatibility checks, and the ASCII colon stays
+    # valid.
+    return any(
+        char in "\uff1a\u2236\u0589\ufe13"
+        for char in value
+    )
+
+
+def _contains_semicolon_impostor(value: str) -> bool:
+    # A semicolon-shaped character reads as the
+    # parameter separator in listings yet compares as a
+    # different identity, so it impersonates the
+    # semicolon spelling the same way a colon impostor
+    # does. Only the fullwidth, Arabic, Ethiopic,
+    # reversed, APL and turned forms are listed; the
+    # ASCII semicolon stays valid.
+    return any(
+        char in "\uff1b\u061b\u1364\u204f\u236e\u2e35"
+        for char in value
+    )
+
+
 def _contains_pipe_impostor(value: str) -> bool:
     # A pipe-shaped character reads as the shell pipe separator in
     # listings yet compares as a different identity, so it
-    # impersonates the piped spelling the same way an angle impostor
+    # impersonates the piped spelling the same way a semicolon impostor
     # does. Only the fullwidth, divides, double vertical line, light
     # vertical bar, left vertical box line, dental click and modifier-
     # letter vertical line forms are listed; the ASCII pipe stays
@@ -679,11 +709,23 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # redirected spelling the same way a brace
                 # impostor does.
                 raise ValueError(f"{label} must not contain angle impersonator characters")
+            if _contains_colon_impostor(value):
+                # A colon-shaped character reads as the colon
+                # separator in listings yet compares as a different
+                # intent, so it splits one intent into two groups the
+                # same way an angle impostor does.
+                raise ValueError(f"{label} must not contain colon impersonator characters")
+            if _contains_semicolon_impostor(value):
+                # A semicolon-shaped character reads as the parameter
+                # separator in listings yet compares as a different
+                # intent, so it splits one intent into two groups the
+                # same way a colon impostor does.
+                raise ValueError(f"{label} must not contain semicolon impersonator characters")
             if _contains_pipe_impostor(value):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
                 # identity, so it impersonates the piped spelling the
-                # same way an angle impostor does.
+                # same way a semicolon impostor does.
                 raise ValueError(f"{label} must not contain pipe impersonator characters")
             if _contains_tilde_impostor(value):
                 # A tilde-shaped character reads as the home directory
@@ -1006,11 +1048,29 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain angle impersonator characters"
                 )
+            if _contains_colon_impostor(name):
+                # A colon-shaped character reads as the colon
+                # separator in listings yet never matches the
+                # candidate's clean name, so its regression hides
+                # behind a group the same way an angle impostor
+                # does.
+                raise ValueError(
+                    "baseline intent names must not contain colon impersonator characters"
+                )
+            if _contains_semicolon_impostor(name):
+                # A semicolon-shaped character reads as the
+                # parameter separator in listings yet never matches
+                # the candidate's clean name, so its regression
+                # hides behind a group the same way a colon
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain semicolon impersonator characters"
+                )
             if _contains_pipe_impostor(name):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
                 # identity, so it impersonates the piped spelling the
-                # same way an angle impostor does.
+                # same way a semicolon impostor does.
                 raise ValueError(
                     "baseline intent names must not contain pipe impersonator characters"
                 )
@@ -1304,11 +1364,29 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             raise ValueError(
                 "baseline intent names must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(name):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet never matches the
+            # candidate's clean name, so its regression hides
+            # behind a group the same way an angle impostor
+            # does.
+            raise ValueError(
+                "baseline intent names must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(name):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet never matches the
+            # candidate's clean name, so its regression hides
+            # behind a group the same way an angle impostor
+            # does.
+            raise ValueError(
+                "baseline intent names must not contain semicolon impersonator characters"
+            )
         if _contains_pipe_impostor(name):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
             # identity, so it impersonates the piped spelling the same
-            # way an angle impostor does.
+            # way a semicolon impostor does.
             raise ValueError(
                 "baseline intent names must not contain pipe impersonator characters"
             )
@@ -1810,11 +1888,23 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # redirected spelling the same way a brace
             # impostor does.
             raise ValueError(f"{prefix} intent must not contain angle impersonator characters")
+        if _contains_colon_impostor(name):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the colon spelling
+            # the same way an angle impostor does.
+            raise ValueError(f"{prefix} intent must not contain colon impersonator characters")
+        if _contains_semicolon_impostor(name):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the colon spelling
+            # the same way an angle impostor does.
+            raise ValueError(f"{prefix} intent must not contain semicolon impersonator characters")
         if _contains_pipe_impostor(name):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
             # identity, so it impersonates the piped spelling the same
-            # way an angle impostor does.
+            # way a semicolon impostor does.
             raise ValueError(f"{prefix} intent must not contain pipe impersonator characters")
         if _contains_tilde_impostor(name):
             # A tilde-shaped character reads as the home directory
@@ -2161,11 +2251,27 @@ def _validate_confusion_pairs(
             raise ValueError(
                 "confusion_pairs labels must not contain angle impersonator characters"
             )
+        if any(_contains_colon_impostor(label) for label in (expected, predicted)):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the colon spelling
+            # the same way an angle impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain colon impersonator characters"
+            )
+        if any(_contains_semicolon_impostor(label) for label in (expected, predicted)):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the colon spelling
+            # the same way an angle impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain semicolon impersonator characters"
+            )
         if any(_contains_pipe_impostor(label) for label in (expected, predicted)):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
             # identity, so it impersonates the piped spelling the same
-            # way an angle impostor does.
+            # way a semicolon impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain pipe impersonator characters"
             )
@@ -2828,11 +2934,27 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain angle impersonator characters"
                 )
+            if _contains_colon_impostor(name):
+                # A colon-shaped character reads as the colon
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the colon spelling
+                # the same way an angle impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain colon impersonator characters"
+                )
+            if _contains_semicolon_impostor(name):
+                # A colon-shaped character reads as the colon
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the colon spelling
+                # the same way an angle impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain semicolon impersonator characters"
+                )
             if _contains_pipe_impostor(name):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
                 # identity, so it impersonates the piped spelling the
-                # same way an angle impostor does.
+                # same way a semicolon impostor does.
                 raise ValueError(
                     "per_intent intent names must not contain pipe impersonator characters"
                 )
@@ -3233,11 +3355,27 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "weakest_intents must not contain angle impersonator characters"
                 )
+            if _contains_colon_impostor(item):
+                # A colon-shaped character reads as the colon
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the colon spelling
+                # the same way an angle impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain colon impersonator characters"
+                )
+            if _contains_semicolon_impostor(item):
+                # A colon-shaped character reads as the colon
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the colon spelling
+                # the same way an angle impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain semicolon impersonator characters"
+                )
             if _contains_pipe_impostor(item):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
                 # identity, so it impersonates the piped spelling the
-                # same way an angle impostor does.
+                # same way a semicolon impostor does.
                 raise ValueError(
                     "weakest_intents must not contain pipe impersonator characters"
                 )
@@ -3545,11 +3683,27 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(weakest_route):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the colon spelling
+            # the same way an angle impostor does.
+            raise ValueError(
+                "weakest_route must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(weakest_route):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the colon spelling
+            # the same way an angle impostor does.
+            raise ValueError(
+                "weakest_route must not contain semicolon impersonator characters"
+            )
         if _contains_pipe_impostor(weakest_route):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
             # identity, so it impersonates the piped spelling the same
-            # way an angle impostor does.
+            # way a semicolon impostor does.
             raise ValueError(
                 "weakest_route must not contain pipe impersonator characters"
             )
@@ -3806,11 +3960,27 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(
                         "by_route route names must not contain angle impersonator characters"
                     )
+                if _contains_colon_impostor(route_name):
+                    # A colon-shaped character reads as the colon
+                    # separator in listings yet compares as a different
+                    # identity, so it impersonates the colon spelling
+                    # the same way an angle impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain colon impersonator characters"
+                    )
+                if _contains_semicolon_impostor(route_name):
+                    # A colon-shaped character reads as the colon
+                    # separator in listings yet compares as a different
+                    # identity, so it impersonates the colon spelling
+                    # the same way an angle impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain semicolon impersonator characters"
+                    )
                 if _contains_pipe_impostor(route_name):
                     # A pipe-shaped character reads as the shell pipe
                     # separator in listings yet compares as a
                     # different identity, so it impersonates the piped
-                    # spelling the same way an angle impostor does.
+                    # spelling the same way a semicolon impostor does.
                     raise ValueError(
                         "by_route route names must not contain pipe impersonator characters"
                     )

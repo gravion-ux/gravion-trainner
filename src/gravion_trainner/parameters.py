@@ -238,10 +238,40 @@ def _contains_angle_impostor(value: str) -> bool:
     )
 
 
+def _contains_colon_impostor(value: str) -> bool:
+    # A colon-shaped character reads as the colon
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the colon spelling
+    # the same way an angle impostor does. Only the
+    # fullwidth, ratio, Armenian full stop and vertical
+    # forms are listed; the modifier-letter and small-form
+    # colons are already named by the lookalike and
+    # compatibility checks, and the ASCII colon stays
+    # valid.
+    return any(
+        char in "\uff1a\u2236\u0589\ufe13"
+        for char in value
+    )
+
+
+def _contains_semicolon_impostor(value: str) -> bool:
+    # A semicolon-shaped character reads as the
+    # parameter separator in listings yet compares as a
+    # different identity, so it impersonates the
+    # semicolon spelling the same way a colon impostor
+    # does. Only the fullwidth, Arabic, Ethiopic,
+    # reversed, APL and turned forms are listed; the
+    # ASCII semicolon stays valid.
+    return any(
+        char in "\uff1b\u061b\u1364\u204f\u236e\u2e35"
+        for char in value
+    )
+
+
 def _contains_pipe_impostor(value: str) -> bool:
     # A pipe-shaped character reads as the shell pipe separator in
     # listings yet compares as a different identity, so it
-    # impersonates the piped spelling the same way an angle impostor
+    # impersonates the piped spelling the same way a semicolon impostor
     # does. Only the fullwidth, divides, double vertical line, light
     # vertical bar, left vertical box line, dental click and modifier-
     # letter vertical line forms are listed; the ASCII pipe stays
@@ -775,7 +805,8 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
     # a compatibility-folding form, a lookalike
     # letter, a dot-, slash-, dash-,
     # underscore-, quote-, asterisk-, parenthesis-,
-    # bracket-, brace-, angle-, pipe-, tilde-,
+    # bracket-, brace-, angle-, colon-, semicolon-,
+    # pipe-, tilde-,
     # caret-, hash-, ampersand-, question-,
     # exclamation-, plus-, cross-, division- or
     # grave-shaped character, or a non-plain-space
@@ -895,6 +926,16 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
         raise ValueError(
             "Weights archive entry field name must not contain "
             f"angle impersonator characters: {name}"
+        )
+    if _contains_colon_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"colon impersonator characters: {name}"
+        )
+    if _contains_semicolon_impostor(field_value):
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"semicolon impersonator characters: {name}"
         )
     if _contains_pipe_impostor(field_value):
         raise ValueError(
@@ -1480,11 +1521,31 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain angle impersonator characters: {name}"
                     )
+                if _contains_colon_impostor(name):
+                    # A colon-shaped character reads as the colon
+                    # separator in listings yet compares as a
+                    # different entry name, so it impersonates the
+                    # clean entry the same way an angle impostor
+                    # does. The plain colon stays valid: only its
+                    # lookalike forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain colon impersonator characters: {name}"
+                    )
+                if _contains_semicolon_impostor(name):
+                    # A semicolon-shaped character reads as the
+                    # parameter separator in listings yet compares
+                    # as a different entry name, so it impersonates
+                    # the clean entry the same way a colon impostor
+                    # does. The plain semicolon stays valid: only
+                    # its lookalike forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain semicolon impersonator characters: {name}"
+                    )
                 if _contains_pipe_impostor(name):
                     # A pipe-shaped character reads as the shell pipe
                     # separator in listings yet compares as a
                     # different identity, so it impersonates the piped
-                    # spelling the same way an angle impostor does.
+                    # spelling the same way a semicolon impostor does.
                     raise ValueError(
                         f"Weights archive entry name must not contain pipe impersonator characters: {name}"
                     )
