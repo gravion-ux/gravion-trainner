@@ -4153,7 +4153,33 @@ class OpenAICompatibleClient:
                 # omitted error field stays accepted, as
                 # compatible runtimes may send one.
                 raise RuntimeError("Model endpoint returned an error")
-            choice = body["choices"][0]
+            choices = body["choices"]
+            if isinstance(choices, list) and len(choices) > 1:
+                # The request asks for one completion:
+                # a reply carrying several choices names
+                # no single answer, and returning the
+                # first would score an arbitrary pick as
+                # the model's response while dropping
+                # the rest silently.
+                raise TypeError("response carries more than one choice")
+            choice = choices[0]
+            if isinstance(choice, dict):
+                index = choice.get("index")
+                if index is not None and (
+                    isinstance(index, bool)
+                    or not isinstance(index, int)
+                    or index != 0
+                ):
+                    # The sole choice of a one-completion
+                    # reply is index zero: any other index
+                    # (a later completion with the first
+                    # missing, or a malformed value) names
+                    # a reply whose answer cannot be
+                    # vouched for, so it fails instead of
+                    # being scored. An omitted or null
+                    # index stays accepted, as compatible
+                    # local runtimes may omit the field.
+                    raise TypeError("choice index is not zero")
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):
                 # A reply cut off by the length limit,

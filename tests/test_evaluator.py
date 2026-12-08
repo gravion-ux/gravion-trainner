@@ -442,6 +442,43 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
             self.assertEqual(client.complete("hello"), expected)
 
+    def test_extra_choices_are_not_silently_dropped(self):
+        # The request asks for one completion: a reply
+        # carrying several choices was scored on the
+        # first while the rest dropped silently, naming
+        # no single answer. A single choice beside real
+        # text stays accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        self.handler.response_body = {"choices": [
+            {"index": 0, "finish_reason": "stop", "message": {"content": "first"}},
+            {"index": 1, "finish_reason": "stop", "message": {"content": "second"}},
+        ]}
+        with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+            client.complete("hello")
+        self.handler.response_body = {"choices": [{"index": 0, "finish_reason": "stop", "message": {"content": "answer"}}]}
+        self.assertEqual(client.complete("hello"), "answer")
+
+    def test_non_zero_choice_index_is_not_scored(self):
+        # The sole choice of a one-completion reply is
+        # index zero: a later index, or a malformed one,
+        # was ignored and its text scored even though
+        # the first completion is missing or the reply
+        # shape cannot be read. Index zero, an omitted
+        # index and a null index beside real text stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for index in (1, -1, "0", 0.0, True, [], {}):
+            self.handler.response_body = {"choices": [{"index": index, "finish_reason": "stop", "message": {"content": "answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for choice in (
+            {"index": 0, "finish_reason": "stop", "message": {"content": "answer"}},
+            {"index": None, "finish_reason": "stop", "message": {"content": "answer"}},
+            {"finish_reason": "stop", "message": {"content": "answer"}},
+        ):
+            self.handler.response_body = {"choices": [choice]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
