@@ -446,6 +446,82 @@ def _contains_grave_impostor(value: str) -> bool:
         char in "\uff40\u2035"
         for char in value
     )
+
+
+def _contains_dollar_impostor(value: str) -> bool:
+    # A dollar-shaped character reads as the currency
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the dollar spelling
+    # the same way a grave impostor does. Only the
+    # fullwidth form is listed; the small dollar is
+    # already named by the compatibility check, and
+    # the ASCII dollar sign stays valid.
+    return any(
+        char in "\uff04"
+        for char in value
+    )
+
+
+def _contains_percent_impostor(value: str) -> bool:
+    # A percent-shaped character reads as the format
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the percent spelling
+    # the same way a dollar impostor does. Only the
+    # fullwidth, Arabic percent, per mille and per ten
+    # thousand forms are listed; the small percent is
+    # already named by the compatibility check, and
+    # the ASCII percent sign stays valid.
+    return any(
+        char in "\uff05\u066a\u2030\u2031"
+        for char in value
+    )
+
+
+def _contains_equals_impostor(value: str) -> bool:
+    # An equals-shaped character reads as the assignment
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the assigned spelling
+    # the same way a percent impostor does. Only the
+    # fullwidth, almost equal, identical and double
+    # horizontal forms are listed; the small equals is
+    # already named by the compatibility check, and
+    # the ASCII equals sign stays valid.
+    return any(
+        char in "\uff1d\u2248\u2261\u2550"
+        for char in value
+    )
+
+
+def _contains_at_impostor(value: str) -> bool:
+    # An at-shaped character reads as the mention
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the mentioned spelling
+    # the same way an equals impostor does. Only the
+    # fullwidth form is listed; the small commercial at
+    # is already named by the compatibility check, and
+    # the ASCII commercial at stays valid.
+    return any(
+        char in "\uff20"
+        for char in value
+    )
+
+
+def _contains_backslash_impostor(value: str) -> bool:
+    # A backslash-shaped character reads as the path
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the pathed spelling
+    # the same way an at-sign impostor does. Only the
+    # fullwidth and set minus forms are listed; the small
+    # reverse solidus is already named by the
+    # compatibility check and the reverse solidus operator
+    # and box diagonal by the slash check, and the ASCII
+    # backslash stays valid.
+    return any(
+        char in "\uff3c\u2216"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -988,6 +1064,46 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain grave impersonator characters"
             )
+        if _contains_dollar_impostor(route):
+            # A dollar-shaped character reads as the currency
+            # marker in listings yet compares as a different
+            # route, so it splits one route into two groups the
+            # same way a grave impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(route):
+            # A percent-shaped character reads as the format
+            # marker in listings yet compares as a different
+            # route, so it splits one route into two groups the
+            # same way a dollar impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(route):
+            # An equals-shaped character reads as the assignment
+            # separator in listings yet compares as a different
+            # route, so it splits one route into two groups the
+            # same way a percent impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(route):
+            # An at-shaped character reads as the mention
+            # marker in listings yet compares as a different
+            # route, so it splits one route into two groups the
+            # same way an equals impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(route):
+            # A backslash-shaped character reads as the path
+            # separator in listings yet compares as a different
+            # route, so it splits one route into two groups the
+            # same way an at-sign impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain backslash impersonator characters"
+            )
         if any(char.isspace() and char != " " for char in route):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -1348,6 +1464,46 @@ def _fold_route_name(value: Any) -> str:
             # same way a division impostor does.
             raise ValueError(
                 "mistake route must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(value):
+            # A dollar-shaped character reads as the currency
+            # marker in listings yet compares as a different
+            # identity, so it impersonates the dollar spelling
+            # the same way a grave impostor does.
+            raise ValueError(
+                "mistake route must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(value):
+            # A percent-shaped character reads as the format
+            # marker in listings yet compares as a different
+            # identity, so it impersonates the percent spelling
+            # the same way a dollar impostor does.
+            raise ValueError(
+                "mistake route must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(value):
+            # An equals-shaped character reads as the assignment
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the assigned spelling
+            # the same way a percent impostor does.
+            raise ValueError(
+                "mistake route must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(value):
+            # An at-shaped character reads as the mention
+            # marker in listings yet compares as a different
+            # identity, so it impersonates the mentioned spelling
+            # the same way an equals impostor does.
+            raise ValueError(
+                "mistake route must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(value):
+            # A backslash-shaped character reads as the path
+            # separator in listings yet compares as a different
+            # identity, so it impersonates the pathed spelling
+            # the same way an at-sign impostor does.
+            raise ValueError(
+                "mistake route must not contain backslash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in value):
             # The loader rejects a route carrying a
@@ -2474,6 +2630,46 @@ def dialogue_cross_check(
             # same way a division impostor does.
             raise ValueError(
                 "Responder names must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(responder_name):
+            # A dollar-shaped character reads as the currency
+            # marker in listings yet compares as a different
+            # responder, so it reports one responder as two the
+            # same way a grave impostor does.
+            raise ValueError(
+                "Responder names must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(responder_name):
+            # A percent-shaped character reads as the format
+            # marker in listings yet compares as a different
+            # responder, so it reports one responder as two the
+            # same way a dollar impostor does.
+            raise ValueError(
+                "Responder names must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(responder_name):
+            # An equals-shaped character reads as the assignment
+            # separator in listings yet compares as a different
+            # responder, so it reports one responder as two the
+            # same way a percent impostor does.
+            raise ValueError(
+                "Responder names must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(responder_name):
+            # An at-shaped character reads as the mention
+            # marker in listings yet compares as a different
+            # responder, so it reports one responder as two the
+            # same way an equals impostor does.
+            raise ValueError(
+                "Responder names must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(responder_name):
+            # A backslash-shaped character reads as the path
+            # separator in listings yet compares as a different
+            # responder, so it reports one responder as two the
+            # same way an at-sign impostor does.
+            raise ValueError(
+                "Responder names must not contain backslash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in responder_name):
             # A non-plain-space whitespace character

@@ -313,6 +313,50 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("chat;support.npy", _npy_bytes("<f8", (2,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 4)
 
+    def test_count_parameters_in_npz_rejects_dollar_percent_equals_at_and_backslash_impostor_entry_names(self):
+        # A dollar-, percent-, equals-, at-sign- or
+        # backslash-shaped character reads as the marker
+        # or separator in listings yet compares as a
+        # different entry name, so it impersonates the clean
+        # entry and one stored array could be counted twice
+        # behind a clean-looking listing, as a colon impostor
+        # does. The project identities already rejected the
+        # percent and equals families; the archive entry
+        # names carried no dollar, percent, equals, at-sign
+        # or backslash check at all. A plain dollar sign,
+        # percent sign, equals sign, commercial at or
+        # backslash in an entry name stays valid.
+        for bad_name, pattern in (
+            ("chat\uff04support.npy", "dollar impersonator"),
+            ("chat\uff05support.npy", "percent impersonator"),
+            ("chat\u066asupport.npy", "percent impersonator"),
+            ("chat\u2030support.npy", "percent impersonator"),
+            ("chat\u2031support.npy", "percent impersonator"),
+            ("chat\uff1dsupport.npy", "equals impersonator"),
+            ("chat\u2248support.npy", "equals impersonator"),
+            ("chat\u2261support.npy", "equals impersonator"),
+            ("chat\u2550support.npy", "equals impersonator"),
+            ("chat\uff20support.npy", "at-sign impersonator"),
+            ("chat\uff3csupport.npy", "backslash impersonator"),
+            ("chat\u2216support.npy", "backslash impersonator"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("chat$support.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("chat%support.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("chat=support.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("chat@support.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("chat\\support.npy", _npy_bytes("<f8", (2,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 10)
+
     def test_count_parameters_in_npz_rejects_dash_impostor_entry_names(self):
         # A dash-shaped character reads as the hyphen
         # separator in listings yet compares as a
@@ -1013,6 +1057,64 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, pattern):
                     load_mistakes(log)
         for plain_route in ("chat:support", "chat;support", "chat,support"):
+            clean = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": plain_route,
+            }
+            self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
+    def test_dollar_percent_equals_at_and_backslash_impostor_mistake_routes_rejected(self):
+        # A dollar-, percent-, equals-, at-sign- or
+        # backslash-shaped character reads as the marker
+        # or separator in listings yet compares as a
+        # different route, so it splits one route into
+        # two groups nobody can tell apart in listings:
+        # the loader and the direct-caller paths all
+        # reject it, while a route carrying a plain
+        # dollar sign, percent sign, equals sign,
+        # commercial at or backslash fingerprints as
+        # before. The project identities already rejected
+        # the percent and equals families, but the mistake
+        # routes carried no dollar, percent, equals,
+        # at-sign or backslash check at all.
+        for bad_char, pattern in (
+            ("\uff04", "dollar impersonator"),
+            ("\uff05", "percent impersonator"),
+            ("\u066a", "percent impersonator"),
+            ("\u2030", "percent impersonator"),
+            ("\u2031", "percent impersonator"),
+            ("\uff1d", "equals impersonator"),
+            ("\u2248", "equals impersonator"),
+            ("\u2261", "equals impersonator"),
+            ("\u2550", "equals impersonator"),
+            ("\uff20", "at-sign impersonator"),
+            ("\uff3c", "backslash impersonator"),
+            ("\u2216", "backslash impersonator"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "chat" + bad_char + "support",
+            }
+            with self.assertRaisesRegex(ValueError, pattern):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, pattern):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_mistakes(log)
+        for plain_route in (
+            "chat$support",
+            "chat%support",
+            "chat=support",
+            "chat@support",
+            "chat\\support",
+        ):
             clean = {
                 "prompt": "hi",
                 "rejected": "bad",
@@ -3183,6 +3285,50 @@ class ParameterTests(unittest.TestCase):
                     },
                 )
         for plain_name in ("r:s", "r;s", "r,s"):
+            report = dialogue_cross_check(
+                cases, {"a": lambda _p: "hi", plain_name: lambda _p: "hi"}
+            )
+            self.assertEqual(report["disagreements"], [])
+
+    def test_dialogue_cross_check_rejects_dollar_percent_equals_at_and_backslash_impostor_responder_names(self):
+        # A responder name carrying a dollar-, percent-,
+        # equals-, at-sign- or backslash-shaped character
+        # reads as the plain spelling in the report yet
+        # keys scores separately, so it reports one
+        # responder as two the same way a fullwidth
+        # letter does. The project identities already
+        # rejected the percent and equals families, but
+        # the responder names carried no dollar, percent,
+        # equals, at-sign or backslash check at all, while
+        # a name carrying a plain dollar sign, percent
+        # sign, equals sign, commercial at or backslash
+        # still cross-checks.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["hi"])]
+        for bad_char, family in (
+            ("\uff04", "dollar impersonator"),
+            ("\uff05", "percent impersonator"),
+            ("\u066a", "percent impersonator"),
+            ("\u2030", "percent impersonator"),
+            ("\u2031", "percent impersonator"),
+            ("\uff1d", "equals impersonator"),
+            ("\u2248", "equals impersonator"),
+            ("\u2261", "equals impersonator"),
+            ("\u2550", "equals impersonator"),
+            ("\uff20", "at-sign impersonator"),
+            ("\uff3c", "backslash impersonator"),
+            ("\u2216", "backslash impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    cases,
+                    {
+                        "a": lambda _p: "hi",
+                        "r" + bad_char + "s": lambda _p: "hi",
+                    },
+                )
+        for plain_name in ("r$s", "r%s", "r=s", "r@s", "r\\s"):
             report = dialogue_cross_check(
                 cases, {"a": lambda _p: "hi", plain_name: lambda _p: "hi"}
             )

@@ -413,6 +413,82 @@ def _contains_grave_impostor(value: str) -> bool:
         char in "\uff40\u2035"
         for char in value
     )
+
+
+def _contains_dollar_impostor(value: str) -> bool:
+    # A dollar-shaped character reads as the currency
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the dollar spelling
+    # the same way a grave impostor does. Only the
+    # fullwidth form is listed; the small dollar is
+    # already named by the compatibility check, and
+    # the ASCII dollar sign stays valid.
+    return any(
+        char in "\uff04"
+        for char in value
+    )
+
+
+def _contains_percent_impostor(value: str) -> bool:
+    # A percent-shaped character reads as the format
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the percent spelling
+    # the same way a dollar impostor does. Only the
+    # fullwidth, Arabic percent, per mille and per ten
+    # thousand forms are listed; the small percent is
+    # already named by the compatibility check, and
+    # the ASCII percent sign stays valid.
+    return any(
+        char in "\uff05\u066a\u2030\u2031"
+        for char in value
+    )
+
+
+def _contains_equals_impostor(value: str) -> bool:
+    # An equals-shaped character reads as the assignment
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the assigned spelling
+    # the same way a percent impostor does. Only the
+    # fullwidth, almost equal, identical and double
+    # horizontal forms are listed; the small equals is
+    # already named by the compatibility check, and
+    # the ASCII equals sign stays valid.
+    return any(
+        char in "\uff1d\u2248\u2261\u2550"
+        for char in value
+    )
+
+
+def _contains_at_impostor(value: str) -> bool:
+    # An at-shaped character reads as the mention
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the mentioned spelling
+    # the same way an equals impostor does. Only the
+    # fullwidth form is listed; the small commercial at
+    # is already named by the compatibility check, and
+    # the ASCII commercial at stays valid.
+    return any(
+        char in "\uff20"
+        for char in value
+    )
+
+
+def _contains_backslash_impostor(value: str) -> bool:
+    # A backslash-shaped character reads as the path
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the pathed spelling
+    # the same way an at-sign impostor does. Only the
+    # fullwidth and set minus forms are listed; the small
+    # reverse solidus is already named by the
+    # compatibility check and the reverse solidus operator
+    # and box diagonal by the slash check, and the ASCII
+    # backslash stays valid.
+    return any(
+        char in "\uff3c\u2216"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -1635,6 +1711,56 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     # does.
                     raise ValueError(
                         f"Weights archive entry name must not contain grave impersonator characters: {name}"
+                    )
+                if _contains_dollar_impostor(name):
+                    # A dollar-shaped character reads as the currency
+                    # marker in listings yet compares as a different
+                    # entry name, so it impersonates the clean entry
+                    # the same way a grave impostor does. The plain
+                    # dollar sign stays valid: only its lookalike
+                    # forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain dollar impersonator characters: {name}"
+                    )
+                if _contains_percent_impostor(name):
+                    # A percent-shaped character reads as the format
+                    # marker in listings yet compares as a different
+                    # entry name, so it impersonates the clean entry
+                    # the same way a dollar impostor does. The plain
+                    # percent sign stays valid: only its lookalike
+                    # forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain percent impersonator characters: {name}"
+                    )
+                if _contains_equals_impostor(name):
+                    # An equals-shaped character reads as the
+                    # assignment separator in listings yet compares
+                    # as a different entry name, so it impersonates
+                    # the clean entry the same way a percent impostor
+                    # does. The plain equals sign stays valid: only
+                    # its lookalike forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain equals impersonator characters: {name}"
+                    )
+                if _contains_at_impostor(name):
+                    # An at-shaped character reads as the mention
+                    # marker in listings yet compares as a different
+                    # entry name, so it impersonates the clean entry
+                    # the same way an equals impostor does. The plain
+                    # commercial at stays valid: only its lookalike
+                    # forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain at-sign impersonator characters: {name}"
+                    )
+                if _contains_backslash_impostor(name):
+                    # A backslash-shaped character reads as the path
+                    # separator in listings yet compares as a
+                    # different entry name, so it impersonates the
+                    # clean entry the same way an at-sign impostor
+                    # does. The plain backslash stays valid: only its
+                    # lookalike forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain backslash impersonator characters: {name}"
                     )
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
