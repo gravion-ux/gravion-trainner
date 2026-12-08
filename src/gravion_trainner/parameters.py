@@ -2245,6 +2245,24 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                     raise ValueError(
                         "Catalog model id must not contain angle impersonator characters"
                     )
+                if _contains_colon_impostor(entry_id):
+                    # A colon-shaped character reads as the port
+                    # separator in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # colon spelling the same way an angle impostor
+                    # does.
+                    raise ValueError(
+                        "Catalog model id must not contain colon impersonator characters"
+                    )
+                if _contains_semicolon_impostor(entry_id):
+                    # A semicolon-shaped character reads as the
+                    # parameter separator in listings yet compares
+                    # as a different identity, so it impersonates
+                    # the semicolon spelling the same way a colon
+                    # impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain semicolon impersonator characters"
+                    )
                 if _contains_comma_impostor(entry_id):
                     # A comma-shaped character reads as the list
                     # separator in listings yet compares as a

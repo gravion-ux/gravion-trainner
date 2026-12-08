@@ -2747,6 +2747,56 @@ class ParameterTests(unittest.TestCase):
                 count_catalog_parameters(catalog)["catalog_parameters"], 56
             )
 
+    def test_count_catalog_parameters_rejects_colon_and_semicolon_impostor_ids(self):
+        # A colon- or semicolon-shaped character
+        # reads as the port or parameter separator
+        # in listings yet compares as a different
+        # id, so it impersonates the clean id and
+        # double-counts its parameters, as a comma
+        # impostor does; the weights archive entry
+        # names already rejected both families, but
+        # the catalog ids carried neither. A plain
+        # colon or semicolon stays valid:
+        # punctuated ids use them.
+        for bad_id, family in (
+            ("gravion\uff1achat", "colon"),
+            ("gravion\u2236chat", "colon"),
+            ("gravion\u0589chat", "colon"),
+            ("gravion\ufe13chat", "colon"),
+            ("gravion\uff1bchat", "semicolon"),
+            ("gravion\u061bchat", "semicolon"),
+            ("gravion\u1364chat", "semicolon"),
+            ("gravion\u204fchat", "semicolon"),
+            ("gravion\u236echat", "semicolon"),
+            ("gravion\u2e35chat", "semicolon"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": bad_id, "parameter_count": 3}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion:chat", "parameter_count": 3},
+                            {"id": "gravion;chat", "parameter_count": 5},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                count_catalog_parameters(catalog)["catalog_parameters"], 8
+            )
+
     def test_count_catalog_parameters_rejects_underscore_quote_and_asterisk_ids(self):
         # A non-ASCII underscore, typographic quote
         # or asterisk-shaped symbol reads as the

@@ -932,6 +932,22 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(case_id):
+            # A colon-shaped character reads as the port separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the colon spelling the same way an angle impostor
+            # does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(case_id):
+            # A semicolon-shaped character reads as the parameter
+            # separator in listings yet compares as a different identity,
+            # so it impersonates the semicolon spelling the same way a
+            # colon impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain semicolon impersonator characters"
+            )
         if _contains_comma_impostor(case_id):
             # A comma-shaped character reads as the list separator in
             # listings yet compares as a different identity, so it
@@ -1275,6 +1291,22 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain angle impersonator characters"
                     )
+                if _contains_colon_impostor(value):
+                    # A colon-shaped character reads as the port separator in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the colon spelling the same way an angle impostor
+                    # does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain colon impersonator characters"
+                    )
+                if _contains_semicolon_impostor(value):
+                    # A semicolon-shaped character reads as the parameter
+                    # separator in listings yet compares as a different identity,
+                    # so it impersonates the semicolon spelling the same way a
+                    # colon impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain semicolon impersonator characters"
+                    )
                 if _contains_comma_impostor(value):
                     # A comma-shaped character reads as the list separator in
                     # listings yet compares as a different identity, so it
@@ -1591,6 +1623,18 @@ def case_fingerprint(case: EvalCase) -> str:
         # redirected spelling the same way a brace
         # impostor does.
         raise ValueError("case intent must not contain angle impersonator characters")
+    if _contains_colon_impostor(case.intent):
+        # A colon-shaped character reads as the port separator in
+        # listings yet compares as a different identity, so it
+        # impersonates the colon spelling the same way an angle impostor
+        # does.
+        raise ValueError("case intent must not contain colon impersonator characters")
+    if _contains_semicolon_impostor(case.intent):
+        # A semicolon-shaped character reads as the parameter
+        # separator in listings yet compares as a different identity,
+        # so it impersonates the semicolon spelling the same way a
+        # colon impostor does.
+        raise ValueError("case intent must not contain semicolon impersonator characters")
     if _contains_comma_impostor(case.intent):
         # A comma-shaped character reads as the list separator in
         # listings yet compares as a different identity, so it
@@ -1968,6 +2012,22 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(case.case_id):
+            # A colon-shaped character reads as the port separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the colon spelling the same way an angle impostor
+            # does.
+            raise ValueError(
+                "case id must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(case.case_id):
+            # A semicolon-shaped character reads as the parameter
+            # separator in listings yet compares as a different identity,
+            # so it impersonates the semicolon spelling the same way a
+            # colon impostor does.
+            raise ValueError(
+                "case id must not contain semicolon impersonator characters"
+            )
         if _contains_comma_impostor(case.case_id):
             # A comma-shaped character reads as the list separator in
             # listings yet compares as a different identity, so it
@@ -2265,6 +2325,22 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # impostor does.
             raise ValueError(
                 f"Case {case.case_id} intent must not contain angle impersonator characters"
+            )
+        if _contains_colon_impostor(case.intent):
+            # A colon-shaped character reads as the port separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the colon spelling the same way an angle impostor
+            # does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(case.intent):
+            # A semicolon-shaped character reads as the parameter
+            # separator in listings yet compares as a different identity,
+            # so it impersonates the semicolon spelling the same way a
+            # colon impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain semicolon impersonator characters"
             )
         if _contains_comma_impostor(case.intent):
             # A comma-shaped character reads as the list separator in
@@ -2742,6 +2818,22 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(self.model):
+            # A colon-shaped character reads as the port separator in
+            # listings yet names a different model at the endpoint, so it
+            # files results under a model nobody can match to the endpoint,
+            # as an angle impostor does.
+            raise ValueError(
+                "model must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(self.model):
+            # A semicolon-shaped character reads as the parameter
+            # separator in listings yet names a different model at the
+            # endpoint, so it files results under a model nobody can
+            # match to the endpoint, as a colon impostor does.
+            raise ValueError(
+                "model must not contain semicolon impersonator characters"
+            )
         if _contains_comma_impostor(self.model):
             # A comma-shaped character reads as the list separator in
             # listings yet names a different model at the endpoint, so it
@@ -3132,6 +3224,14 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain semicolon impersonator characters"
             )
+        if _contains_comma_impostor(hostname):
+            # A comma-shaped character in the host reads as the list separator
+            # in listings yet names a different host, so the API key
+            # would travel to an endpoint nobody can match to the one
+            # stated, as a semicolon impostor does.
+            raise ValueError(
+                "base_url hostname must not contain comma impersonator characters"
+            )
         if ";" in hostname:
             # An ASCII semicolon in the host reads as the
             # parameter separator in listings yet names a different
@@ -3274,6 +3374,49 @@ class OpenAICompatibleClient:
             # can match to the one stated, as a division impostor does.
             raise ValueError(
                 "base_url hostname must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(hostname):
+            # A dollar-shaped character in the host reads as the currency marker
+            # in listings yet names a different host, so the API key
+            # would travel to an endpoint nobody can match to the one
+            # stated, as a grave impostor does.
+            raise ValueError(
+                "base_url hostname must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(hostname):
+            # A percent-shaped character in the host reads as the format marker
+            # in listings yet names a different host, so the API key
+            # would travel to an endpoint nobody can match to the one
+            # stated, as a dollar impostor does.
+            raise ValueError(
+                "base_url hostname must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(hostname):
+            # A equals-shaped character in the host reads as the assignment separator
+            # in listings yet names a different host, so the API key
+            # would travel to an endpoint nobody can match to the one
+            # stated, as a percent impostor does.
+            raise ValueError(
+                "base_url hostname must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(hostname):
+            # An at-sign-shaped character in the host reads as the
+            # mention marker in listings yet names a different host,
+            # so the API key would travel to an endpoint nobody can
+            # match to the one stated, as an equals impostor does.
+            # The fullwidth form already fails the endpoint parse in
+            # the host; the check keeps the verdict named if that
+            # parse ever lets it through.
+            raise ValueError(
+                "base_url hostname must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(hostname):
+            # A backslash-shaped character in the host reads as the path separator
+            # in listings yet names a different host, so the API key
+            # would travel to an endpoint nobody can match to the one
+            # stated, as an at-sign impostor does.
+            raise ValueError(
+                "base_url hostname must not contain backslash impersonator characters"
             )
         # The path is the other half of the endpoint
         # identity: the hostname checks above cover
@@ -3456,6 +3599,14 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url path must not contain semicolon impersonator characters"
             )
+        if _contains_comma_impostor(path):
+            # A comma-shaped character in the path reads as the list separator
+            # in listings yet routes the request to a different path, so
+            # the API key would travel to an endpoint nobody can match to
+            # the one stated, as a semicolon impostor does.
+            raise ValueError(
+                "base_url path must not contain comma impersonator characters"
+            )
         if "|" in path:
             # An ASCII pipe in the path reads as the shell
             # pipe separator in listings yet routes the request to a
@@ -3599,6 +3750,46 @@ class OpenAICompatibleClient:
             # division impostor does.
             raise ValueError(
                 "base_url path must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(path):
+            # A dollar-shaped character in the path reads as the currency marker
+            # in listings yet routes the request to a different path, so
+            # the API key would travel to an endpoint nobody can match to
+            # the one stated, as a grave impostor does.
+            raise ValueError(
+                "base_url path must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(path):
+            # A percent-shaped character in the path reads as the format marker
+            # in listings yet routes the request to a different path, so
+            # the API key would travel to an endpoint nobody can match to
+            # the one stated, as a dollar impostor does.
+            raise ValueError(
+                "base_url path must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(path):
+            # A equals-shaped character in the path reads as the assignment separator
+            # in listings yet routes the request to a different path, so
+            # the API key would travel to an endpoint nobody can match to
+            # the one stated, as a percent impostor does.
+            raise ValueError(
+                "base_url path must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(path):
+            # A at-sign-shaped character in the path reads as the mention marker
+            # in listings yet routes the request to a different path, so
+            # the API key would travel to an endpoint nobody can match to
+            # the one stated, as an equals impostor does.
+            raise ValueError(
+                "base_url path must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(path):
+            # A backslash-shaped character in the path reads as the path separator
+            # in listings yet routes the request to a different path, so
+            # the API key would travel to an endpoint nobody can match to
+            # the one stated, as an at-sign impostor does.
+            raise ValueError(
+                "base_url path must not contain backslash impersonator characters"
             )
         if parsed.scheme == "http":
             hostname = parsed.hostname.lower().rstrip(".")
@@ -3862,6 +4053,18 @@ def evaluate(
         # redirected spelling the same way a brace
         # impostor does.
         raise ValueError("Client model name must not contain angle impersonator characters")
+    if isinstance(model_name, str) and _contains_colon_impostor(model_name):
+        # A colon-shaped character in the model name reads as the port
+        # separator in the report yet files the results under a
+        # different model, so it fails here the same way as an angle
+        # impostor does.
+        raise ValueError("Client model name must not contain colon impersonator characters")
+    if isinstance(model_name, str) and _contains_semicolon_impostor(model_name):
+        # A semicolon-shaped character in the model name reads as the
+        # parameter separator in the report yet files the results
+        # under a different model, so it fails here the same way as
+        # a colon impostor does.
+        raise ValueError("Client model name must not contain semicolon impersonator characters")
     if isinstance(model_name, str) and _contains_comma_impostor(model_name):
         # A comma-shaped character in the model name reads as the list
         # separator in the report yet files the results under a

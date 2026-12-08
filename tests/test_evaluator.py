@@ -1188,6 +1188,64 @@ class LookalikeIdentityTests(unittest.TestCase):
             path.write_text(rows, encoding="utf-8")
             self.assertEqual(len(load_dataset(path)), 6)
 
+    def test_dataset_fingerprint_and_dedupe_reject_colon_and_semicolon_impostor_identities(self):
+        # A colon- or semicolon-shaped character in a
+        # case id, intent or dataset text field reads
+        # as the port or parameter separator in
+        # listings yet compares as a different
+        # identity, so it impersonates the clean
+        # spelling the same way a comma impostor
+        # does; the endpoint checks already rejected
+        # both families, but the identity checks
+        # carried neither. A plain colon or
+        # semicolon stays valid in every site.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\uff1a", "colon"), ("\u2236", "colon"),
+            ("\u0589", "colon"), ("\ufe13", "colon"),
+            ("\uff1b", "semicolon"), ("\u061b", "semicolon"),
+            ("\u1364", "semicolon"), ("\u204f", "semicolon"),
+            ("\u236e", "semicolon"), ("\u2e35", "semicolon"),
+        ):
+            bad_id = "case" + bad_char + "2"
+            bad_intent = "chat" + bad_char + "support"
+            for rows in (
+                '{"id": "' + bad_id + '", "prompt": "p", '
+                '"expected_contains": ["x"]}\n',
+                '{"id": "case-1", "prompt": "p", '
+                '"expected_contains": ["x"], "route": "'
+                + bad_intent + '"}\n',
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "dataset.jsonl"
+                    path.write_text(rows, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, family):
+                        load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], bad_intent))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase(bad_id, "p", ["x"], "chat")])
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("a", "p", ["x"], bad_intent)])
+        rows = (
+            '{"id": "case:1", "prompt": "p", "expected_contains": ["x"], '
+            '"intent": "chat:support", "route": "chat:support"}\n'
+            '{"id": "case;2", "prompt": "q", "expected_contains": ["y"], '
+            '"intent": "chat;support", "route": "chat;support"}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            self.assertEqual(len(load_dataset(path)), 2)
+        self.assertTrue(
+            case_fingerprint(EvalCase("a", "p", ["x"], "chat:support"))
+        )
+        kept, _ = dedupe_cases(
+            [EvalCase("case;1", "p", ["x"], "chat;support")]
+        )
+        self.assertEqual(len(kept), 1)
+
     def test_client_and_evaluate_reject_new_compatibility_and_lookalike_model_names(self):
         # A model name carrying a Roman numeral,
         # superscript, ordinal indicator, ligature,
@@ -2142,6 +2200,114 @@ class EvaluateClientModelTests(unittest.TestCase):
             api_key="key",
         )
         self.assertEqual(client.base_url, "https://api.example.com/v1;x")
+
+    def test_client_and_evaluate_reject_colon_and_semicolon_impostor_model_names(self):
+        # A colon- or semicolon-shaped character in
+        # the model name reads as the port or
+        # parameter separator in listings yet names
+        # a different model at the endpoint, so the
+        # endpoint client and the evaluate guard
+        # both reject it before any case runs, as a
+        # comma impostor does. A plain colon or
+        # semicolon stays a usable model name.
+        calls = []
+
+        class ImpostorModelClient:
+            def __init__(self, model):
+                self.model = model
+
+            def complete(self, prompt):
+                calls.append(prompt)
+                return "x"
+
+        case = EvalCase("c1", "say the word", ["x"], "chat")
+        for bad_char, family in (
+            ("\uff1a", "colon"), ("\u2236", "colon"),
+            ("\u0589", "colon"), ("\ufe13", "colon"),
+            ("\uff1b", "semicolon"), ("\u061b", "semicolon"),
+            ("\u1364", "semicolon"), ("\u204f", "semicolon"),
+            ("\u236e", "semicolon"), ("\u2e35", "semicolon"),
+        ):
+            bad_model = "gpt" + bad_char + "4"
+            with self.assertRaisesRegex(ValueError, family):
+                evaluate([case], ImpostorModelClient(bad_model))
+            with self.assertRaisesRegex(ValueError, family):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1", model=bad_model
+                )
+        self.assertEqual(calls, [])
+        for plain_model in ("gpt:4", "gpt;4"):
+            client = OpenAICompatibleClient(
+                base_url="http://localhost:9/v1", model=plain_model
+            )
+            self.assertEqual(client.model, plain_model)
+            report = evaluate([case], ImpostorModelClient(plain_model))
+            self.assertEqual(report["model"], plain_model)
+
+    def test_client_rejects_comma_dollar_percent_equals_at_and_backslash_impostor_base_url_host_and_path(self):
+        # A comma-, dollar-, percent-, equals-,
+        # at-sign- or backslash-shaped character in
+        # the host or path reads as the list
+        # separator, currency marker, format marker,
+        # assignment separator, mention marker or
+        # path separator in listings yet names a
+        # different host or routes the request to a
+        # different path, so the API key would travel
+        # to an endpoint nobody can match to the one
+        # stated, as a semicolon or grave impostor
+        # does; the identity checks already rejected
+        # all six families, but the endpoint checks
+        # carried none of them. The fullwidth
+        # commercial at already fails the endpoint
+        # parse in the host, so it is named as an
+        # at-sign only in the path. A plain comma,
+        # dollar sign, percent sign or equals sign
+        # stays usable in host and path, and a plain
+        # commercial at, colon or semicolon stays
+        # usable in the path.
+        for bad_char, family in (
+            ("\uff0c", "comma"), ("\u3001", "comma"),
+            ("\u060c", "comma"), ("\uff64", "comma"),
+            ("\u2e32", "comma"), ("\u2e34", "comma"),
+            ("\uff04", "dollar"),
+            ("\uff05", "percent"), ("\u066a", "percent"),
+            ("\u2030", "percent"), ("\u2031", "percent"),
+            ("\uff1d", "equals"), ("\u2248", "equals"),
+            ("\u2261", "equals"), ("\u2550", "equals"),
+            ("\u2a75", "equals"),
+            ("\uff20", "at-sign"),
+            ("\uff3c", "backslash"), ("\u2216", "backslash"),
+        ):
+            bad_urls = [
+                "https://api.example.com/v" + bad_char + "1"
+            ]
+            if bad_char == "\uff20":
+                bad_urls.append(
+                    "https://api" + bad_char + "example.com/v1"
+                )
+                families = ("at-sign impersonator", "hostname is invalid")
+            else:
+                bad_urls.append(
+                    "https://api" + bad_char + "example.com/v1"
+                )
+                families = (family + " impersonator",) * 2
+            for bad_url, pattern in zip(bad_urls, families):
+                with self.assertRaisesRegex(ValueError, pattern):
+                    OpenAICompatibleClient(
+                        base_url=bad_url, model="plain-model"
+                    )
+        for plain_url in (
+            "https://api,example.com/v,1",
+            "https://api$example.com/v$1",
+            "https://api%example.com/v%1",
+            "https://api=example.com/v=1",
+            "https://api.example.com/v@1",
+            "https://api.example.com:8080/v:1;x",
+        ):
+            client = OpenAICompatibleClient(
+                base_url=plain_url, model="plain-model"
+            )
+            self.assertEqual(client.base_url, plain_url)
 
     def test_client_rejects_pipe_tilde_caret_hash_ampersand_question_exclamation_plus_cross_division_grave_impostor_base_url_host_and_path(self):
         # A pipe-, tilde-, caret-, hash-, ampersand-,
