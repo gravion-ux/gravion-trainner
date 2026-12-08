@@ -4252,6 +4252,60 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"response usage {count_field} is not a count"
                             )
+                    for details_field, detail_counts in (
+                        (
+                            "prompt_tokens_details",
+                            ("cached_tokens", "audio_tokens"),
+                        ),
+                        (
+                            "completion_tokens_details",
+                            (
+                                "reasoning_tokens",
+                                "audio_tokens",
+                                "accepted_prediction_tokens",
+                                "rejected_prediction_tokens",
+                            ),
+                        ),
+                    ):
+                        details = usage.get(details_field)
+                        if details is None:
+                            continue
+                        if not isinstance(details, dict):
+                            # A token-details field that is
+                            # not an object cannot be read
+                            # as the reply's detailed token
+                            # accounting, as a malformed
+                            # usage field cannot: ignoring
+                            # it beside real text scores a
+                            # reply whose cost breakdown is
+                            # broken as a clean answer. An
+                            # object (even an empty one),
+                            # and a null or omitted field,
+                            # stay accepted.
+                            raise TypeError(
+                                f"response usage {details_field} is not an object"
+                            )
+                        for count_field in detail_counts:
+                            if count_field not in details:
+                                continue
+                            count = details[count_field]
+                            if (
+                                isinstance(count, bool)
+                                or not isinstance(count, int)
+                                or count < 0
+                            ):
+                                # A detailed token count
+                                # that is not a non-negative
+                                # integer is broken
+                                # accounting, not a zero, as
+                                # a malformed top-level count
+                                # is. Omitted counts and
+                                # other detail fields stay
+                                # accepted.
+                                raise TypeError(
+                                    f"response usage {details_field} "
+                                    f"{count_field} is not a count"
+                                )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
                 # The request asks for one completion:
@@ -4364,6 +4418,30 @@ class OpenAICompatibleClient:
                                 # logprob fields stay accepted.
                                 raise TypeError(
                                     "choice logprobs logprob is not a number"
+                                )
+                            token_bytes = entry.get("bytes")
+                            if token_bytes is not None and (
+                                not isinstance(token_bytes, list)
+                                or any(
+                                    isinstance(value, bool)
+                                    or not isinstance(value, int)
+                                    or not 0 <= value <= 255
+                                    for value in token_bytes
+                                )
+                            ):
+                                # A token bytes field that
+                                # is not a list of byte
+                                # values names no token
+                                # encoding at all, so the
+                                # probability beside it
+                                # cannot be read as belonging
+                                # to the reply, as a non-text
+                                # token cannot. A list of
+                                # byte values (even an empty
+                                # one), and a null or omitted
+                                # field, stay accepted.
+                                raise TypeError(
+                                    "choice logprobs bytes is not a byte list"
                                 )
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):

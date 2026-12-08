@@ -651,6 +651,73 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [choice]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_logprob_bytes_are_not_dropped(self):
+        # A logprob entry whose bytes field was not a list
+        # of byte values beside real content was ignored,
+        # scoring a reply whose token encoding cannot be
+        # read as a clean answer. Valid, empty, null and
+        # omitted bytes shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for logprobs in (
+            {"content": [{"token": "a", "logprob": -0.1, "bytes": "junk"}]},
+            {"content": [{"token": "a", "bytes": 123}]},
+            {"content": [{"token": "a", "bytes": True}]},
+            {"content": [{"token": "a", "bytes": {}}]},
+            {"content": [{"token": "a", "bytes": [256]}]},
+            {"content": [{"token": "a", "bytes": [-1]}]},
+            {"content": [{"token": "a", "bytes": [True]}]},
+            {"content": [{"token": "a", "bytes": [97.0]}]},
+            {"content": [{"token": "a", "bytes": ["a"]}]},
+            {"content": [{"token": "a", "bytes": [None]}]},
+            {"refusal": [{"token": "a", "bytes": "junk"}]},
+            {"content": [{"token": "a", "top_logprobs": [{"token": "b", "bytes": "junk"}]}]},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "logprobs": logprobs, "message": {"content": "answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for choice in (
+            {"finish_reason": "stop", "logprobs": {"content": [{"token": "a", "logprob": -0.1, "bytes": [97, 0, 255], "top_logprobs": [{"token": "a", "bytes": [97]}]}]}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"content": [{"token": "a", "bytes": []}]}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"content": [{"token": "a", "bytes": None}]}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"content": [{"token": "a"}]}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "message": {"content": "answer"}},
+        ):
+            self.handler.response_body = {"choices": [choice]}
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_usage_token_details_are_not_dropped(self):
+        # Usage token-detail fields that were not objects
+        # of non-negative counts beside real content were
+        # ignored, scoring a reply whose detailed token
+        # accounting cannot be read as a clean answer.
+        # Valid, empty, null and omitted detail shapes
+        # stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"index": 0, "finish_reason": "stop", "message": {"content": "answer"}}
+        for usage in (
+            {"prompt_tokens_details": "junk"},
+            {"prompt_tokens_details": []},
+            {"completion_tokens_details": 123},
+            {"prompt_tokens_details": {"cached_tokens": "3"}},
+            {"prompt_tokens_details": {"cached_tokens": -1}},
+            {"prompt_tokens_details": {"audio_tokens": True}},
+            {"completion_tokens_details": {"reasoning_tokens": 1.5}},
+            {"completion_tokens_details": {"audio_tokens": -1}},
+            {"completion_tokens_details": {"accepted_prediction_tokens": -2}},
+            {"completion_tokens_details": {"rejected_prediction_tokens": "0"}},
+        ):
+            self.handler.response_body = {"usage": usage, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"usage": {"prompt_tokens": 3, "prompt_tokens_details": {"cached_tokens": 2, "audio_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 1, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0}}, "choices": [choice]},
+            {"usage": {"prompt_tokens_details": {}, "completion_tokens_details": None}, "choices": [choice]},
+            {"usage": {}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
