@@ -820,6 +820,116 @@ class AccuracyReportTests(unittest.TestCase):
         )
         self.assertEqual(clean["accuracy"], 1.0)
 
+    def test_accuracy_report_rejects_comma_dollar_percent_equals_at_and_backslash_impostor_labels_and_baselines(self):
+        # A comma-shaped, dollar-shaped, percent-shaped,
+        # equals-shaped, at-shaped or backslash-shaped
+        # character reads as the separator or marker in
+        # listings yet compares as a different intent, so
+        # it splits one intent into two groups nobody can
+        # tell apart: the record labels, both baseline
+        # spellings, the gate regressions and the confusion
+        # pairs all reject it, while a clean label with a
+        # plain comma, dollar sign, percent sign, equals
+        # sign, commercial at or backslash still reports.
+        # The accuracy labels carried no comma, dollar,
+        # percent, equals, at-sign or backslash check at
+        # all; the two consecutive equals sign U+2A75 was
+        # not listed in the equals family anywhere.
+        for bad_char, pattern in (
+            ("\uff0c", "comma impersonator"),
+            ("\u3001", "comma impersonator"),
+            ("\u060c", "comma impersonator"),
+            ("\uff64", "comma impersonator"),
+            ("\u2e32", "comma impersonator"),
+            ("\u2e34", "comma impersonator"),
+            ("\uff04", "dollar impersonator"),
+            ("\uff05", "percent impersonator"),
+            ("\u066a", "percent impersonator"),
+            ("\u2030", "percent impersonator"),
+            ("\u2031", "percent impersonator"),
+            ("\uff1d", "equals impersonator"),
+            ("\u2248", "equals impersonator"),
+            ("\u2261", "equals impersonator"),
+            ("\u2550", "equals impersonator"),
+            ("\u2a75", "equals impersonator"),
+            ("\uff20", "at-sign impersonator"),
+            ("\uff3c", "backslash impersonator"),
+            ("\u2216", "backslash impersonator"),
+        ):
+            bad_label = "chat" + bad_char + "support"
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": bad_label,
+                            "predicted_intent": bad_label,
+                            "correct": True,
+                        }
+                    ]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": "chat",
+                            "predicted_intent": bad_label,
+                            "correct": False,
+                        }
+                    ]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": "chat",
+                            "predicted_intent": "chat",
+                            "correct": True,
+                        }
+                    ],
+                    baseline={
+                        "per_intent": {
+                            bad_label: {"accuracy": 1.0, "support": 1, "correct": 1}
+                        }
+                    },
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [
+                        {
+                            "expected_intent": "chat",
+                            "predicted_intent": "chat",
+                            "correct": True,
+                        }
+                    ],
+                    baseline={bad_label: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "gate": {
+                            "accepted": False,
+                            "regressions": [{"intent": bad_label}],
+                        }
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {
+                                "expected": bad_label,
+                                "predicted": "support",
+                                "count": 1,
+                            }
+                        ]
+                    }
+                )
+        clean = accuracy_report(
+            [{"expected_intent": "chat,support$v2%w=x@y\\z", "predicted_intent": "chat,support$v2%w=x@y\\z", "correct": True}],
+            baseline={"chat,support$v2%w=x@y\\z": 1.0},
+        )
+        self.assertEqual(clean["accuracy"], 1.0)
+
     def test_compact_report_validates_weakest_ranking(self):
         # The weakest ranking is quoted in logs: a
         # non-string entry or route must fail loudly,

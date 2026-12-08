@@ -268,6 +268,24 @@ def _contains_semicolon_impostor(value: str) -> bool:
     )
 
 
+def _contains_comma_impostor(value: str) -> bool:
+    # A comma-shaped character reads as the list
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the comma spelling
+    # the same way a semicolon impostor does. Only the
+    # fullwidth, ideographic, Arabic, halfwidth
+    # ideographic, turned and raised forms are listed;
+    # the small-form commas are already named by the
+    # compatibility check and the single low-9 quote by
+    # the quote check, the vertical presentation forms
+    # are vertical variants rather than comma shapes in
+    # listings, and the ASCII comma stays valid.
+    return any(
+        char in "\uff0c\u3001\u060c\uff64\u2e32\u2e34"
+        for char in value
+    )
+
+
 def _contains_pipe_impostor(value: str) -> bool:
     # A pipe-shaped character reads as the shell pipe separator in
     # listings yet compares as a different identity, so it
@@ -449,12 +467,13 @@ def _contains_equals_impostor(value: str) -> bool:
     # separator in listings yet compares as a different
     # identity, so it impersonates the assigned spelling
     # the same way a percent impostor does. Only the
-    # fullwidth, almost equal, identical and double
-    # horizontal forms are listed; the small equals is
-    # already named by the compatibility check, and
-    # the ASCII equals sign stays valid.
+    # fullwidth, almost equal, identical, double
+    # horizontal and two consecutive equals forms are
+    # listed; the small equals is already named by the
+    # compatibility check, and the ASCII equals sign
+    # stays valid.
     return any(
-        char in "\uff1d\u2248\u2261\u2550"
+        char in "\uff1d\u2248\u2261\u2550\u2a75"
         for char in value
     )
 
@@ -882,10 +901,11 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
     # letter, a dot-, slash-, dash-,
     # underscore-, quote-, asterisk-, parenthesis-,
     # bracket-, brace-, angle-, colon-, semicolon-,
-    # pipe-, tilde-,
+    # comma-, pipe-, tilde-,
     # caret-, hash-, ampersand-, question-,
-    # exclamation-, plus-, cross-, division- or
-    # grave-shaped character, or a non-plain-space
+    # exclamation-, plus-, cross-, division-, grave-,
+    # dollar-, percent-, equals-, at-sign- or
+    # backslash-shaped character, or a non-plain-space
     # whitespace character in a field name reads
     # as nothing, as the plain letter, or as the
     # ASCII separator or marker in listings yet
@@ -1013,6 +1033,17 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
             "Weights archive entry field name must not contain "
             f"semicolon impersonator characters: {name}"
         )
+    if _contains_comma_impostor(field_value):
+        # A comma-shaped character reads as the list
+        # separator in listings yet compares as a
+        # different field, so it impersonates the clean
+        # field name the same way a semicolon impostor
+        # does. The plain comma stays valid: only its
+        # lookalike forms are rejected.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"comma impersonator characters: {name}"
+        )
     if _contains_pipe_impostor(field_value):
         raise ValueError(
             "Weights archive entry field name must not contain "
@@ -1067,6 +1098,61 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
         raise ValueError(
             "Weights archive entry field name must not contain "
             f"grave impersonator characters: {name}"
+        )
+    if _contains_dollar_impostor(field_value):
+        # A dollar-shaped character reads as the currency
+        # marker in listings yet compares as a different
+        # field, so it impersonates the clean field name
+        # the same way a grave impostor does. The plain
+        # dollar sign stays valid: only its lookalike
+        # forms are rejected.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"dollar impersonator characters: {name}"
+        )
+    if _contains_percent_impostor(field_value):
+        # A percent-shaped character reads as the format
+        # marker in listings yet compares as a different
+        # field, so it impersonates the clean field name
+        # the same way a dollar impostor does. The plain
+        # percent sign stays valid: only its lookalike
+        # forms are rejected.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"percent impersonator characters: {name}"
+        )
+    if _contains_equals_impostor(field_value):
+        # An equals-shaped character reads as the
+        # assignment separator in listings yet compares
+        # as a different field, so it impersonates the
+        # clean field name the same way a percent impostor
+        # does. The plain equals sign stays valid: only
+        # its lookalike forms are rejected.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"equals impersonator characters: {name}"
+        )
+    if _contains_at_impostor(field_value):
+        # An at-shaped character reads as the mention
+        # marker in listings yet compares as a different
+        # field, so it impersonates the clean field name
+        # the same way an equals impostor does. The plain
+        # commercial at stays valid: only its lookalike
+        # forms are rejected.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"at-sign impersonator characters: {name}"
+        )
+    if _contains_backslash_impostor(field_value):
+        # A backslash-shaped character reads as the path
+        # separator in listings yet compares as a
+        # different field, so it impersonates the clean
+        # field name the same way an at-sign impostor
+        # does. The plain backslash stays valid: only its
+        # lookalike forms are rejected.
+        raise ValueError(
+            "Weights archive entry field name must not contain "
+            f"backslash impersonator characters: {name}"
         )
     if any(char.isspace() and char != " " for char in field_value):
         # A non-plain-space whitespace character
@@ -1616,6 +1702,16 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     # its lookalike forms are rejected.
                     raise ValueError(
                         f"Weights archive entry name must not contain semicolon impersonator characters: {name}"
+                    )
+                if _contains_comma_impostor(name):
+                    # A comma-shaped character reads as the list
+                    # separator in listings yet compares as a
+                    # different entry name, so it impersonates the
+                    # clean entry the same way a semicolon impostor
+                    # does. The plain comma stays valid: only its
+                    # lookalike forms are rejected.
+                    raise ValueError(
+                        f"Weights archive entry name must not contain comma impersonator characters: {name}"
                     )
                 if _contains_pipe_impostor(name):
                     # A pipe-shaped character reads as the shell pipe

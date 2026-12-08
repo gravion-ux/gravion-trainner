@@ -482,12 +482,13 @@ def _contains_equals_impostor(value: str) -> bool:
     # separator in listings yet compares as a different
     # identity, so it impersonates the assigned spelling
     # the same way a percent impostor does. Only the
-    # fullwidth, almost equal, identical and double
-    # horizontal forms are listed; the small equals is
-    # already named by the compatibility check, and
-    # the ASCII equals sign stays valid.
+    # fullwidth, almost equal, identical, double
+    # horizontal and two consecutive equals forms are
+    # listed; the small equals is already named by the
+    # compatibility check, and the ASCII equals sign
+    # stays valid.
     return any(
-        char in "\uff1d\u2248\u2261\u2550"
+        char in "\uff1d\u2248\u2261\u2550\u2a75"
         for char in value
     )
 

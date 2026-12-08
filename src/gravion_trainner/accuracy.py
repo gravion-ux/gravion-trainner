@@ -229,6 +229,24 @@ def _contains_semicolon_impostor(value: str) -> bool:
     )
 
 
+def _contains_comma_impostor(value: str) -> bool:
+    # A comma-shaped character reads as the list
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the comma spelling
+    # the same way a semicolon impostor does. Only the
+    # fullwidth, ideographic, Arabic, halfwidth
+    # ideographic, turned and raised forms are listed;
+    # the small-form commas are already named by the
+    # compatibility check and the single low-9 quote by
+    # the quote check, the vertical presentation forms
+    # are vertical variants rather than comma shapes in
+    # listings, and the ASCII comma stays valid.
+    return any(
+        char in "\uff0c\u3001\u060c\uff64\u2e32\u2e34"
+        for char in value
+    )
+
+
 def _contains_pipe_impostor(value: str) -> bool:
     # A pipe-shaped character reads as the shell pipe separator in
     # listings yet compares as a different identity, so it
@@ -374,6 +392,83 @@ def _contains_grave_impostor(value: str) -> bool:
         char in "\uff40\u2035"
         for char in value
     )
+
+
+def _contains_dollar_impostor(value: str) -> bool:
+    # A dollar-shaped character reads as the currency
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the dollar spelling
+    # the same way a grave impostor does. Only the
+    # fullwidth form is listed; the small dollar is
+    # already named by the compatibility check, and
+    # the ASCII dollar sign stays valid.
+    return any(
+        char in "\uff04"
+        for char in value
+    )
+
+
+def _contains_percent_impostor(value: str) -> bool:
+    # A percent-shaped character reads as the format
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the percent spelling
+    # the same way a dollar impostor does. Only the
+    # fullwidth, Arabic percent, per mille and per ten
+    # thousand forms are listed; the small percent is
+    # already named by the compatibility check, and
+    # the ASCII percent sign stays valid.
+    return any(
+        char in "\uff05\u066a\u2030\u2031"
+        for char in value
+    )
+
+
+def _contains_equals_impostor(value: str) -> bool:
+    # An equals-shaped character reads as the assignment
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the assigned spelling
+    # the same way a percent impostor does. Only the
+    # fullwidth, almost equal, identical, double
+    # horizontal and two consecutive equals forms are
+    # listed; the small equals is already named by the
+    # compatibility check, and the ASCII equals sign
+    # stays valid.
+    return any(
+        char in "\uff1d\u2248\u2261\u2550\u2a75"
+        for char in value
+    )
+
+
+def _contains_at_impostor(value: str) -> bool:
+    # An at-shaped character reads as the mention
+    # marker in listings yet compares as a different
+    # identity, so it impersonates the mentioned spelling
+    # the same way an equals impostor does. Only the
+    # fullwidth form is listed; the small commercial at
+    # is already named by the compatibility check, and
+    # the ASCII commercial at stays valid.
+    return any(
+        char in "\uff20"
+        for char in value
+    )
+
+
+def _contains_backslash_impostor(value: str) -> bool:
+    # A backslash-shaped character reads as the path
+    # separator in listings yet compares as a different
+    # identity, so it impersonates the pathed spelling
+    # the same way an at-sign impostor does. Only the
+    # fullwidth and set minus forms are listed; the small
+    # reverse solidus is already named by the
+    # compatibility check and the reverse solidus operator
+    # and box diagonal by the slash check, and the ASCII
+    # backslash stays valid.
+    return any(
+        char in "\uff3c\u2216"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -721,6 +816,12 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # intent, so it splits one intent into two groups the
                 # same way a colon impostor does.
                 raise ValueError(f"{label} must not contain semicolon impersonator characters")
+            if _contains_comma_impostor(value):
+                # A comma-shaped character reads as the list separator in
+                # listings yet compares as a different intent, so it splits
+                # one intent into two groups the same way a semicolon
+                # impostor does.
+                raise ValueError(f"{label} must not contain comma impersonator characters")
             if _contains_pipe_impostor(value):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
@@ -787,6 +888,36 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # different identity, so it impersonates the quoted
                 # spelling the same way a division impostor does.
                 raise ValueError(f"{label} must not contain grave impersonator characters")
+            if _contains_dollar_impostor(value):
+                # A dollar-shaped character reads as the currency marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the dollar spelling the same way a grave
+                # impostor does.
+                raise ValueError(f"{label} must not contain dollar impersonator characters")
+            if _contains_percent_impostor(value):
+                # A percent-shaped character reads as the format marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the percent spelling the same way a dollar
+                # impostor does.
+                raise ValueError(f"{label} must not contain percent impersonator characters")
+            if _contains_equals_impostor(value):
+                # An equals-shaped character reads as the assignment
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the assigned spelling the
+                # same way a percent impostor does.
+                raise ValueError(f"{label} must not contain equals impersonator characters")
+            if _contains_at_impostor(value):
+                # An at-shaped character reads as the mention marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the mentioned spelling the same way an equals
+                # impostor does.
+                raise ValueError(f"{label} must not contain at-sign impersonator characters")
+            if _contains_backslash_impostor(value):
+                # A backslash-shaped character reads as the path separator
+                # in listings yet compares as a different identity, so it
+                # impersonates the pathed spelling the same way an at-sign
+                # impostor does.
+                raise ValueError(f"{label} must not contain backslash impersonator characters")
             if any(char.isspace() and char != " " for char in value):
                 # A non-plain-space whitespace character
                 # renders as a plain space in listings yet
@@ -1066,6 +1197,14 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain semicolon impersonator characters"
                 )
+            if _contains_comma_impostor(name):
+                # A comma-shaped character reads as the list separator in
+                # listings yet never matches the candidate's clean name, so
+                # its regression hides behind a group the same way a
+                # semicolon impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain comma impersonator characters"
+                )
             if _contains_pipe_impostor(name):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
@@ -1153,6 +1292,46 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 # spelling the same way a division impostor does.
                 raise ValueError(
                     "baseline intent names must not contain grave impersonator characters"
+                )
+            if _contains_dollar_impostor(name):
+                # A dollar-shaped character reads as the currency marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the dollar spelling the same way a grave
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain dollar impersonator characters"
+                )
+            if _contains_percent_impostor(name):
+                # A percent-shaped character reads as the format marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the percent spelling the same way a dollar
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain percent impersonator characters"
+                )
+            if _contains_equals_impostor(name):
+                # An equals-shaped character reads as the assignment
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the assigned spelling the
+                # same way a percent impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain equals impersonator characters"
+                )
+            if _contains_at_impostor(name):
+                # An at-shaped character reads as the mention marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the mentioned spelling the same way an equals
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain at-sign impersonator characters"
+                )
+            if _contains_backslash_impostor(name):
+                # A backslash-shaped character reads as the path separator
+                # in listings yet compares as a different identity, so it
+                # impersonates the pathed spelling the same way an at-sign
+                # impostor does.
+                raise ValueError(
+                    "baseline intent names must not contain backslash impersonator characters"
                 )
             if any(char.isspace() and char != " " for char in name):
                 # A non-plain-space whitespace character
@@ -1382,6 +1561,14 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             raise ValueError(
                 "baseline intent names must not contain semicolon impersonator characters"
             )
+        if _contains_comma_impostor(name):
+            # A comma-shaped character reads as the list separator in
+            # listings yet never matches the candidate's clean name, so its
+            # regression hides behind a group the same way a semicolon
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(name):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
@@ -1469,6 +1656,45 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             # same way a division impostor does.
             raise ValueError(
                 "baseline intent names must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(name):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the dollar spelling the same way a grave impostor
+            # does.
+            raise ValueError(
+                "baseline intent names must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(name):
+            # A percent-shaped character reads as the format marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the percent spelling the same way a dollar
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(name):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the assigned spelling the same way a percent
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(name):
+            # An at-shaped character reads as the mention marker in listings
+            # yet compares as a different identity, so it impersonates the
+            # mentioned spelling the same way an equals impostor does.
+            raise ValueError(
+                "baseline intent names must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(name):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the pathed spelling the same way an at-sign
+            # impostor does.
+            raise ValueError(
+                "baseline intent names must not contain backslash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
@@ -1900,6 +2126,12 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # identity, so it impersonates the colon spelling
             # the same way an angle impostor does.
             raise ValueError(f"{prefix} intent must not contain semicolon impersonator characters")
+        if _contains_comma_impostor(name):
+            # A comma-shaped character reads as the list separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the comma spelling the same way a semicolon
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain comma impersonator characters")
         if _contains_pipe_impostor(name):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
@@ -1966,6 +2198,35 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # identity, so it impersonates the quoted spelling the
             # same way a division impostor does.
             raise ValueError(f"{prefix} intent must not contain grave impersonator characters")
+        if _contains_dollar_impostor(name):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the dollar spelling the same way a grave impostor
+            # does.
+            raise ValueError(f"{prefix} intent must not contain dollar impersonator characters")
+        if _contains_percent_impostor(name):
+            # A percent-shaped character reads as the format marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the percent spelling the same way a dollar
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain percent impersonator characters")
+        if _contains_equals_impostor(name):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the assigned spelling the same way a percent
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain equals impersonator characters")
+        if _contains_at_impostor(name):
+            # An at-shaped character reads as the mention marker in listings
+            # yet compares as a different identity, so it impersonates the
+            # mentioned spelling the same way an equals impostor does.
+            raise ValueError(f"{prefix} intent must not contain at-sign impersonator characters")
+        if _contains_backslash_impostor(name):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the pathed spelling the same way an at-sign
+            # impostor does.
+            raise ValueError(f"{prefix} intent must not contain backslash impersonator characters")
         if any(char.isspace() and char != " " for char in name):
             # A non-plain-space whitespace character
             # renders as a plain space in listings yet
@@ -2267,6 +2528,14 @@ def _validate_confusion_pairs(
             raise ValueError(
                 "confusion_pairs labels must not contain semicolon impersonator characters"
             )
+        if any(_contains_comma_impostor(label) for label in (expected, predicted)):
+            # A comma-shaped character reads as the list separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the comma spelling the same way a semicolon
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain comma impersonator characters"
+            )
         if any(_contains_pipe_impostor(label) for label in (expected, predicted)):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
@@ -2354,6 +2623,45 @@ def _validate_confusion_pairs(
             # same way a division impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain grave impersonator characters"
+            )
+        if any(_contains_dollar_impostor(label) for label in (expected, predicted)):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the dollar spelling the same way a grave impostor
+            # does.
+            raise ValueError(
+                "confusion_pairs labels must not contain dollar impersonator characters"
+            )
+        if any(_contains_percent_impostor(label) for label in (expected, predicted)):
+            # A percent-shaped character reads as the format marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the percent spelling the same way a dollar
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain percent impersonator characters"
+            )
+        if any(_contains_equals_impostor(label) for label in (expected, predicted)):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the assigned spelling the same way a percent
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain equals impersonator characters"
+            )
+        if any(_contains_at_impostor(label) for label in (expected, predicted)):
+            # An at-shaped character reads as the mention marker in listings
+            # yet compares as a different identity, so it impersonates the
+            # mentioned spelling the same way an equals impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain at-sign impersonator characters"
+            )
+        if any(_contains_backslash_impostor(label) for label in (expected, predicted)):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the pathed spelling the same way an at-sign
+            # impostor does.
+            raise ValueError(
+                "confusion_pairs labels must not contain backslash impersonator characters"
             )
         if any(
             char.isspace() and char != " "
@@ -2950,6 +3258,14 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain semicolon impersonator characters"
                 )
+            if _contains_comma_impostor(name):
+                # A comma-shaped character reads as the list separator in
+                # listings yet compares as a different identity, so it
+                # impersonates the comma spelling the same way a semicolon
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain comma impersonator characters"
+                )
             if _contains_pipe_impostor(name):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
@@ -3037,6 +3353,46 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 # spelling the same way a division impostor does.
                 raise ValueError(
                     "per_intent intent names must not contain grave impersonator characters"
+                )
+            if _contains_dollar_impostor(name):
+                # A dollar-shaped character reads as the currency marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the dollar spelling the same way a grave
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain dollar impersonator characters"
+                )
+            if _contains_percent_impostor(name):
+                # A percent-shaped character reads as the format marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the percent spelling the same way a dollar
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain percent impersonator characters"
+                )
+            if _contains_equals_impostor(name):
+                # An equals-shaped character reads as the assignment
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the assigned spelling the
+                # same way a percent impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain equals impersonator characters"
+                )
+            if _contains_at_impostor(name):
+                # An at-shaped character reads as the mention marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the mentioned spelling the same way an equals
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain at-sign impersonator characters"
+                )
+            if _contains_backslash_impostor(name):
+                # A backslash-shaped character reads as the path separator
+                # in listings yet compares as a different identity, so it
+                # impersonates the pathed spelling the same way an at-sign
+                # impostor does.
+                raise ValueError(
+                    "per_intent intent names must not contain backslash impersonator characters"
                 )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
@@ -3371,6 +3727,14 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "weakest_intents must not contain semicolon impersonator characters"
                 )
+            if _contains_comma_impostor(item):
+                # A comma-shaped character reads as the list separator in
+                # listings yet compares as a different identity, so it
+                # impersonates the comma spelling the same way a semicolon
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain comma impersonator characters"
+                )
             if _contains_pipe_impostor(item):
                 # A pipe-shaped character reads as the shell pipe
                 # separator in listings yet compares as a different
@@ -3458,6 +3822,46 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 # spelling the same way a division impostor does.
                 raise ValueError(
                     "weakest_intents must not contain grave impersonator characters"
+                )
+            if _contains_dollar_impostor(item):
+                # A dollar-shaped character reads as the currency marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the dollar spelling the same way a grave
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain dollar impersonator characters"
+                )
+            if _contains_percent_impostor(item):
+                # A percent-shaped character reads as the format marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the percent spelling the same way a dollar
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain percent impersonator characters"
+                )
+            if _contains_equals_impostor(item):
+                # An equals-shaped character reads as the assignment
+                # separator in listings yet compares as a different
+                # identity, so it impersonates the assigned spelling the
+                # same way a percent impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain equals impersonator characters"
+                )
+            if _contains_at_impostor(item):
+                # An at-shaped character reads as the mention marker in
+                # listings yet compares as a different identity, so it
+                # impersonates the mentioned spelling the same way an equals
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain at-sign impersonator characters"
+                )
+            if _contains_backslash_impostor(item):
+                # A backslash-shaped character reads as the path separator
+                # in listings yet compares as a different identity, so it
+                # impersonates the pathed spelling the same way an at-sign
+                # impostor does.
+                raise ValueError(
+                    "weakest_intents must not contain backslash impersonator characters"
                 )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
@@ -3699,6 +4103,14 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain semicolon impersonator characters"
             )
+        if _contains_comma_impostor(weakest_route):
+            # A comma-shaped character reads as the list separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the comma spelling the same way a semicolon
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(weakest_route):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
@@ -3786,6 +4198,45 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             # same way a division impostor does.
             raise ValueError(
                 "weakest_route must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(weakest_route):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the dollar spelling the same way a grave impostor
+            # does.
+            raise ValueError(
+                "weakest_route must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(weakest_route):
+            # A percent-shaped character reads as the format marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the percent spelling the same way a dollar
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(weakest_route):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the assigned spelling the same way a percent
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(weakest_route):
+            # An at-shaped character reads as the mention marker in listings
+            # yet compares as a different identity, so it impersonates the
+            # mentioned spelling the same way an equals impostor does.
+            raise ValueError(
+                "weakest_route must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(weakest_route):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the pathed spelling the same way an at-sign
+            # impostor does.
+            raise ValueError(
+                "weakest_route must not contain backslash impersonator characters"
             )
         if "by_route" in report:
             # The route ranking ranks the report's route
@@ -3976,6 +4427,14 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(
                         "by_route route names must not contain semicolon impersonator characters"
                     )
+                if _contains_comma_impostor(route_name):
+                    # A comma-shaped character reads as the list separator
+                    # in listings yet compares as a different identity, so
+                    # it impersonates the comma spelling the same way a
+                    # semicolon impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain comma impersonator characters"
+                    )
                 if _contains_pipe_impostor(route_name):
                     # A pipe-shaped character reads as the shell pipe
                     # separator in listings yet compares as a
@@ -4070,6 +4529,46 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # does.
                     raise ValueError(
                         "by_route route names must not contain grave impersonator characters"
+                    )
+                if _contains_dollar_impostor(route_name):
+                    # A dollar-shaped character reads as the currency marker
+                    # in listings yet compares as a different identity, so
+                    # it impersonates the dollar spelling the same way a
+                    # grave impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain dollar impersonator characters"
+                    )
+                if _contains_percent_impostor(route_name):
+                    # A percent-shaped character reads as the format marker
+                    # in listings yet compares as a different identity, so
+                    # it impersonates the percent spelling the same way a
+                    # dollar impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain percent impersonator characters"
+                    )
+                if _contains_equals_impostor(route_name):
+                    # An equals-shaped character reads as the assignment
+                    # separator in listings yet compares as a different
+                    # identity, so it impersonates the assigned spelling the
+                    # same way a percent impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain equals impersonator characters"
+                    )
+                if _contains_at_impostor(route_name):
+                    # An at-shaped character reads as the mention marker in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the mentioned spelling the same way an
+                    # equals impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain at-sign impersonator characters"
+                    )
+                if _contains_backslash_impostor(route_name):
+                    # A backslash-shaped character reads as the path
+                    # separator in listings yet compares as a different
+                    # identity, so it impersonates the pathed spelling the
+                    # same way an at-sign impostor does.
+                    raise ValueError(
+                        "by_route route names must not contain backslash impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")

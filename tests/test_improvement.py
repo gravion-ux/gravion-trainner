@@ -357,6 +357,38 @@ class ParameterTests(unittest.TestCase):
                 archive.writestr("chat\\support.npy", _npy_bytes("<f8", (2,)))
             self.assertEqual(count_parameters_in_npz_file(weights), 10)
 
+    def test_count_parameters_in_npz_rejects_comma_impostor_entry_names(self):
+        # A comma-shaped character reads as the list
+        # separator in listings yet compares as a
+        # different entry name, so it impersonates the clean
+        # entry and one stored array could be counted twice
+        # behind a clean-looking listing, as a semicolon
+        # impostor does. The archive entry names carried
+        # no comma check at all, while the small-form
+        # commas and the single low-9 quote were already
+        # named by the compatibility and quote checks. A
+        # plain comma in an entry name stays valid.
+        for bad_name, pattern in (
+            ("chat\uff0csupport.npy", "comma impersonator"),
+            ("chat\u3001support.npy", "comma impersonator"),
+            ("chat\u060csupport.npy", "comma impersonator"),
+            ("chat\uff64support.npy", "comma impersonator"),
+            ("chat\u2e32support.npy", "comma impersonator"),
+            ("chat\u2e34support.npy", "comma impersonator"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad_name, _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("chat,support.npy", _npy_bytes("<f8", (2,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
     def test_count_parameters_in_npz_rejects_dash_impostor_entry_names(self):
         # A dash-shaped character reads as the hyphen
         # separator in listings yet compares as a
@@ -2148,6 +2180,82 @@ class ParameterTests(unittest.TestCase):
                     "records.npy",
                     structured_bytes(
                         "[('we:ight', '<f4'), ('bias;v2', '<f4')]"
+                    ),
+                )
+            self.assertEqual(count_parameters_in_npz_file(weights), 2)
+
+    def test_count_parameters_in_npz_rejects_comma_dollar_percent_equals_at_and_backslash_impostor_structured_field_names_and_titles(self):
+        # A structured descr field name or title carrying
+        # a comma-shaped, dollar-shaped, percent-shaped,
+        # equals-shaped, at-shaped or backslash-shaped
+        # character reads as the separator or marker in
+        # listings yet names a different field, so it
+        # impersonates the clean field name the same way
+        # one does in an entry name. The structured descr
+        # field names and titles carried no comma, dollar,
+        # percent, equals, at-sign or backslash check at
+        # all; the two consecutive equals sign U+2A75 was
+        # not listed in the equals family anywhere. A field
+        # name carrying a plain comma, dollar sign, percent
+        # sign, equals sign, commercial at or backslash
+        # stays usable. The header is version 3.0 so its
+        # UTF-8 text can carry the non-latin1 field names
+        # at all.
+        def structured_bytes(descr_repr, payload_bytes=8):
+            header = (
+                f"{{'descr': {descr_repr}, 'fortran_order': False, 'shape': (1,), }}"
+            ).encode("utf-8")
+            padding = 64 - ((12 + len(header) + 1) % 64)
+            header = header + b" " * padding + b"\n"
+            return (
+                b"\x93NUMPY\x03\x00"
+                + struct.pack("<I", len(header))
+                + header
+                + b"\x00" * payload_bytes
+            )
+
+        for char, family in (
+            ("\\uff0c", "comma impersonator"),
+            ("\\u3001", "comma impersonator"),
+            ("\\u060c", "comma impersonator"),
+            ("\\uff64", "comma impersonator"),
+            ("\\u2e32", "comma impersonator"),
+            ("\\u2e34", "comma impersonator"),
+            ("\\uff04", "dollar impersonator"),
+            ("\\uff05", "percent impersonator"),
+            ("\\u066a", "percent impersonator"),
+            ("\\u2030", "percent impersonator"),
+            ("\\u2031", "percent impersonator"),
+            ("\\uff1d", "equals impersonator"),
+            ("\\u2248", "equals impersonator"),
+            ("\\u2261", "equals impersonator"),
+            ("\\u2550", "equals impersonator"),
+            ("\\u2a75", "equals impersonator"),
+            ("\\uff20", "at-sign impersonator"),
+            ("\\uff3c", "backslash impersonator"),
+            ("\\u2216", "backslash impersonator"),
+        ):
+            for descr_repr in (
+                f"[('we{char}ight', '<f4'), ('bias', '<f4')]",
+                f"[(('we{char}ight', 'weight'), '<f4'), ('bias', '<f4')]",
+            ):
+                with tempfile.TemporaryDirectory() as tmp:
+                    weights = Path(tmp) / "weights.npz"
+                    with zipfile.ZipFile(weights, "w") as archive:
+                        archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                        archive.writestr(
+                            "records.npy", structured_bytes(descr_repr)
+                        )
+                    with self.assertRaisesRegex(ValueError, family):
+                        count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr(
+                    "records.npy",
+                    structured_bytes(
+                        "[('we,ight', '<f4'), ('bia$s%v2=x@y\\\\z', '<f4')]"
                     ),
                 )
             self.assertEqual(count_parameters_in_npz_file(weights), 2)
