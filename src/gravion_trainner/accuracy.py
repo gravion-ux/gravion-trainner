@@ -1553,7 +1553,7 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 "baseline intent names must not contain colon impersonator characters"
             )
         if _contains_semicolon_impostor(name):
-            # A colon-shaped character reads as the colon
+            # A semicolon-shaped character reads as the semicolon
             # separator in listings yet never matches the
             # candidate's clean name, so its regression hides
             # behind a group the same way an angle impostor
@@ -2121,9 +2121,9 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # the same way an angle impostor does.
             raise ValueError(f"{prefix} intent must not contain colon impersonator characters")
         if _contains_semicolon_impostor(name):
-            # A colon-shaped character reads as the colon
+            # A semicolon-shaped character reads as the semicolon
             # separator in listings yet compares as a different
-            # identity, so it impersonates the colon spelling
+            # identity, so it impersonates the semicolon spelling
             # the same way an angle impostor does.
             raise ValueError(f"{prefix} intent must not contain semicolon impersonator characters")
         if _contains_comma_impostor(name):
@@ -2521,9 +2521,9 @@ def _validate_confusion_pairs(
                 "confusion_pairs labels must not contain colon impersonator characters"
             )
         if any(_contains_semicolon_impostor(label) for label in (expected, predicted)):
-            # A colon-shaped character reads as the colon
+            # A semicolon-shaped character reads as the semicolon
             # separator in listings yet compares as a different
-            # identity, so it impersonates the colon spelling
+            # identity, so it impersonates the semicolon spelling
             # the same way an angle impostor does.
             raise ValueError(
                 "confusion_pairs labels must not contain semicolon impersonator characters"
@@ -3251,9 +3251,9 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     "per_intent intent names must not contain colon impersonator characters"
                 )
             if _contains_semicolon_impostor(name):
-                # A colon-shaped character reads as the colon
+                # A semicolon-shaped character reads as the semicolon
                 # separator in listings yet compares as a different
-                # identity, so it impersonates the colon spelling
+                # identity, so it impersonates the semicolon spelling
                 # the same way an angle impostor does.
                 raise ValueError(
                     "per_intent intent names must not contain semicolon impersonator characters"
@@ -3720,9 +3720,9 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     "weakest_intents must not contain colon impersonator characters"
                 )
             if _contains_semicolon_impostor(item):
-                # A colon-shaped character reads as the colon
+                # A semicolon-shaped character reads as the semicolon
                 # separator in listings yet compares as a different
-                # identity, so it impersonates the colon spelling
+                # identity, so it impersonates the semicolon spelling
                 # the same way an angle impostor does.
                 raise ValueError(
                     "weakest_intents must not contain semicolon impersonator characters"
@@ -4096,9 +4096,9 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 "weakest_route must not contain colon impersonator characters"
             )
         if _contains_semicolon_impostor(weakest_route):
-            # A colon-shaped character reads as the colon
+            # A semicolon-shaped character reads as the semicolon
             # separator in listings yet compares as a different
-            # identity, so it impersonates the colon spelling
+            # identity, so it impersonates the semicolon spelling
             # the same way an angle impostor does.
             raise ValueError(
                 "weakest_route must not contain semicolon impersonator characters"
@@ -4420,9 +4420,9 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                         "by_route route names must not contain colon impersonator characters"
                     )
                 if _contains_semicolon_impostor(route_name):
-                    # A colon-shaped character reads as the colon
+                    # A semicolon-shaped character reads as the semicolon
                     # separator in listings yet compares as a different
-                    # identity, so it impersonates the colon spelling
+                    # identity, so it impersonates the semicolon spelling
                     # the same way an angle impostor does.
                     raise ValueError(
                         "by_route route names must not contain semicolon impersonator characters"

@@ -1073,6 +1073,25 @@ class LookalikeIdentityTests(unittest.TestCase):
             ("\u27cc", "division impersonator"),
             ("\uff40", "grave impersonator"),
             ("\u2035", "grave impersonator"),
+            ("\uff0c", "comma impersonator"),
+            ("\u3001", "comma impersonator"),
+            ("\u060c", "comma impersonator"),
+            ("\uff64", "comma impersonator"),
+            ("\u2e32", "comma impersonator"),
+            ("\u2e34", "comma impersonator"),
+            ("\uff04", "dollar impersonator"),
+            ("\uff05", "percent impersonator"),
+            ("\u066a", "percent impersonator"),
+            ("\u2030", "percent impersonator"),
+            ("\u2031", "percent impersonator"),
+            ("\uff1d", "equals impersonator"),
+            ("\u2248", "equals impersonator"),
+            ("\u2261", "equals impersonator"),
+            ("\u2550", "equals impersonator"),
+            ("\u2a75", "equals impersonator"),
+            ("\uff20", "at-sign impersonator"),
+            ("\uff3c", "backslash impersonator"),
+            ("\u2216", "backslash impersonator"),
         ):
             bad_id = "case" + bad_char + "2"
             bad_intent = "chat" + bad_char + "support"
@@ -1108,6 +1127,66 @@ class LookalikeIdentityTests(unittest.TestCase):
             path = Path(tmp) / "dataset.jsonl"
             path.write_text(rows, encoding="utf-8")
             self.assertEqual(len(load_dataset(path)), 1)
+
+    def test_dataset_rejects_comma_dollar_percent_equals_at_and_backslash_impostor_field_text(self):
+        # A comma-, dollar-, percent-, equals-,
+        # at-sign- or backslash-shaped character in a
+        # dataset text field (intent, module, route,
+        # expected intent or expected route) reads as
+        # the separator or marker in listings yet
+        # compares as a different identity, so it splits
+        # one intent into two groups the same way a
+        # grave impostor does. A plain comma, dollar
+        # sign, percent sign, equals sign, commercial
+        # at or backslash stays valid in a field.
+        for bad_char, family in (
+            ("\uff0c", "comma"),
+            ("\u3001", "comma"),
+            ("\u060c", "comma"),
+            ("\uff64", "comma"),
+            ("\u2e32", "comma"),
+            ("\u2e34", "comma"),
+            ("\uff04", "dollar"),
+            ("\uff05", "percent"),
+            ("\u066a", "percent"),
+            ("\u2030", "percent"),
+            ("\u2031", "percent"),
+            ("\uff1d", "equals"),
+            ("\u2248", "equals"),
+            ("\u2261", "equals"),
+            ("\u2550", "equals"),
+            ("\u2a75", "equals"),
+            ("\uff20", "at-sign"),
+            ("\uff3c", "backslash"),
+            ("\u2216", "backslash"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+                '"route": "chat' + bad_char + 'support"}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+        rows = (
+            '{"id": "case-1", "prompt": "p", "expected_contains": ["x"], '
+            '"route": "chat,support"}\n'
+            '{"id": "case-2", "prompt": "q", "expected_contains": ["y"], '
+            '"route": "chat$support"}\n'
+            '{"id": "case-3", "prompt": "r", "expected_contains": ["z"], '
+            '"route": "chat%support"}\n'
+            '{"id": "case-4", "prompt": "s", "expected_contains": ["w"], '
+            '"route": "chat=support"}\n'
+            '{"id": "case-5", "prompt": "t", "expected_contains": ["v"], '
+            '"route": "chat@support"}\n'
+            '{"id": "case-6", "prompt": "u", "expected_contains": ["u"], '
+            '"route": "chat\\\\support"}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dataset.jsonl"
+            path.write_text(rows, encoding="utf-8")
+            self.assertEqual(len(load_dataset(path)), 6)
 
     def test_client_and_evaluate_reject_new_compatibility_and_lookalike_model_names(self):
         # A model name carrying a Roman numeral,
@@ -1764,6 +1843,25 @@ class EvaluateClientModelTests(unittest.TestCase):
             ("gpt\u27cc4", "division impersonator"),
             ("gpt\uff404", "grave impersonator"),
             ("gpt\u20354", "grave impersonator"),
+            ("gpt\uff0c4", "comma impersonator"),
+            ("gpt\u30014", "comma impersonator"),
+            ("gpt\u060c4", "comma impersonator"),
+            ("gpt\uff644", "comma impersonator"),
+            ("gpt\u2e324", "comma impersonator"),
+            ("gpt\u2e344", "comma impersonator"),
+            ("gpt\uff044", "dollar impersonator"),
+            ("gpt\uff054", "percent impersonator"),
+            ("gpt\u066a4", "percent impersonator"),
+            ("gpt\u20304", "percent impersonator"),
+            ("gpt\u20314", "percent impersonator"),
+            ("gpt\uff1d4", "equals impersonator"),
+            ("gpt\u22484", "equals impersonator"),
+            ("gpt\u22614", "equals impersonator"),
+            ("gpt\u25504", "equals impersonator"),
+            ("gpt\u2a754", "equals impersonator"),
+            ("gpt\uff204", "at-sign impersonator"),
+            ("gpt\uff3c4", "backslash impersonator"),
+            ("gpt\u22164", "backslash impersonator"),
         ):
             with self.assertRaisesRegex(ValueError, family):
                 evaluate([case], PipeImpostorModelClient(bad_model))

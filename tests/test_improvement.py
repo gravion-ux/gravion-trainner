@@ -2683,6 +2683,70 @@ class ParameterTests(unittest.TestCase):
                 count_catalog_parameters(catalog)["catalog_parameters"], 3
             )
 
+    def test_count_catalog_parameters_rejects_comma_dollar_percent_equals_at_and_backslash_impostor_ids(self):
+        # A comma-, dollar-, percent-, equals-,
+        # at-sign- or backslash-shaped character reads
+        # as the list separator, currency marker,
+        # format marker, assignment separator, mention
+        # marker or path separator in listings yet
+        # compares as a different id, so it impersonates
+        # the clean id and double-counts its parameters,
+        # as a grave impostor does. A plain comma,
+        # dollar sign, percent sign, equals sign,
+        # commercial at or backslash stays valid:
+        # punctuated ids use them.
+        for bad_id, family in (
+            ("gravion\uff0cchat", "comma"),
+            ("gravion\u3001chat", "comma"),
+            ("gravion\u060cchat", "comma"),
+            ("gravion\uff64chat", "comma"),
+            ("gravion\u2e32chat", "comma"),
+            ("gravion\u2e34chat", "comma"),
+            ("gravion\uff04chat", "dollar"),
+            ("gravion\uff05chat", "percent"),
+            ("gravion\u066achat", "percent"),
+            ("gravion\u2030chat", "percent"),
+            ("gravion\u2031chat", "percent"),
+            ("gravion\uff1dchat", "equals"),
+            ("gravion\u2248chat", "equals"),
+            ("gravion\u2261chat", "equals"),
+            ("gravion\u2550chat", "equals"),
+            ("gravion\u2a75chat", "equals"),
+            ("gravion\uff20chat", "at-sign"),
+            ("gravion\uff3cchat", "backslash"),
+            ("gravion\u2216chat", "backslash"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": bad_id, "parameter_count": 3}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "gravion,chat", "parameter_count": 3},
+                            {"id": "gravion$chat", "parameter_count": 5},
+                            {"id": "gravion%chat", "parameter_count": 7},
+                            {"id": "gravion=chat", "parameter_count": 11},
+                            {"id": "gravion@chat", "parameter_count": 13},
+                            {"id": "gravion\\chat", "parameter_count": 17},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                count_catalog_parameters(catalog)["catalog_parameters"], 56
+            )
+
     def test_count_catalog_parameters_rejects_underscore_quote_and_asterisk_ids(self):
         # A non-ASCII underscore, typographic quote
         # or asterisk-shaped symbol reads as the

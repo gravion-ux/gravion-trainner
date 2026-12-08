@@ -461,6 +461,104 @@ def _contains_grave_impostor(value: str) -> bool:
     )
 
 
+def _contains_comma_impostor(value: str) -> bool:
+    # A comma-shaped character reads as the list
+    # separator in listings yet routes the request
+    # to a different endpoint, so it impersonates
+    # the stated endpoint the same way a semicolon
+    # impostor does. Only the fullwidth,
+    # ideographic, Arabic, halfwidth ideographic,
+    # turned and raised forms are listed; the
+    # small-form commas are already named by the
+    # compatibility check and the single low-9
+    # quote by the quote check, the vertical
+    # presentation forms are vertical variants
+    # rather than comma shapes in listings, and
+    # the ASCII comma stays valid.
+    return any(
+        char in "\uff0c\u3001\u060c\uff64\u2e32\u2e34"
+        for char in value
+    )
+
+
+def _contains_dollar_impostor(value: str) -> bool:
+    # A dollar-shaped character reads as the currency
+    # marker in listings yet routes the request to a
+    # different endpoint, so it impersonates the
+    # stated endpoint the same way a grave impostor
+    # does. Only the fullwidth form is listed; the
+    # small dollar is already named by the
+    # compatibility check, and the ASCII dollar sign
+    # stays valid.
+    return any(
+        char in "\uff04"
+        for char in value
+    )
+
+
+def _contains_percent_impostor(value: str) -> bool:
+    # A percent-shaped character reads as the format
+    # marker in listings yet routes the request to a
+    # different endpoint, so it impersonates the
+    # stated endpoint the same way a dollar impostor
+    # does. Only the fullwidth, Arabic percent, per
+    # mille and per ten thousand forms are listed;
+    # the small percent is already named by the
+    # compatibility check, and the ASCII percent sign
+    # stays valid.
+    return any(
+        char in "\uff05\u066a\u2030\u2031"
+        for char in value
+    )
+
+
+def _contains_equals_impostor(value: str) -> bool:
+    # An equals-shaped character reads as the assignment
+    # separator in listings yet routes the request to a
+    # different endpoint, so it impersonates the stated
+    # endpoint the same way a percent impostor does.
+    # Only the fullwidth, almost equal, identical,
+    # double horizontal and two consecutive equals
+    # forms are listed; the small equals is already
+    # named by the compatibility check, and the ASCII
+    # equals sign stays valid.
+    return any(
+        char in "\uff1d\u2248\u2261\u2550\u2a75"
+        for char in value
+    )
+
+
+def _contains_at_impostor(value: str) -> bool:
+    # An at-shaped character reads as the mention
+    # marker in listings yet routes the request to a
+    # different endpoint, so it impersonates the
+    # stated endpoint the same way an equals impostor
+    # does. Only the fullwidth form is listed; the
+    # small commercial at is already named by the
+    # compatibility check, and the ASCII commercial
+    # at stays valid.
+    return any(
+        char in "\uff20"
+        for char in value
+    )
+
+
+def _contains_backslash_impostor(value: str) -> bool:
+    # A backslash-shaped character reads as the path
+    # separator in listings yet routes the request
+    # to a different endpoint, so it impersonates the
+    # stated endpoint the same way an at-sign impostor
+    # does. Only the fullwidth and set minus forms are
+    # listed; the small reverse solidus is already
+    # named by the compatibility check and the reverse
+    # solidus operator and box diagonal by the slash
+    # check, and the ASCII backslash stays valid.
+    return any(
+        char in "\uff3c\u2216"
+        for char in value
+    )
+
+
 def _contains_decomposed(value: str) -> bool:
     # A decomposed spelling (a base letter beside
     # its combining mark) renders as the composed
@@ -834,6 +932,14 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain angle impersonator characters"
             )
+        if _contains_comma_impostor(case_id):
+            # A comma-shaped character reads as the list separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the comma spelling the same way an angle impostor
+            # does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(case_id):
             # A pipe-shaped character reads as the shell pipe separator
             # in listings yet compares as a different identity, so it
@@ -921,6 +1027,46 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             # division impostor does.
             raise ValueError(
                 f"Line {line_number}: id must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(case_id):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the dollar spelling the same way a grave impostor
+            # does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(case_id):
+            # A percent-shaped character reads as the format marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the percent spelling the same way a dollar
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(case_id):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the assigned spelling the same way a percent
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(case_id):
+            # An at-sign-shaped character reads as the mention marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the mentioned spelling the same way an equals
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(case_id):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the pathed spelling the same way an at-sign
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: id must not contain backslash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in case_id):
             # A non-plain-space whitespace character
@@ -1129,6 +1275,14 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain angle impersonator characters"
                     )
+                if _contains_comma_impostor(value):
+                    # A comma-shaped character reads as the list separator in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the comma spelling the same way an angle impostor
+                    # does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain comma impersonator characters"
+                    )
                 if _contains_pipe_impostor(value):
                     # A pipe-shaped character reads as the shell pipe
                     # separator in listings yet compares as a different
@@ -1218,6 +1372,46 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     # does.
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain grave impersonator characters"
+                    )
+                if _contains_dollar_impostor(value):
+                    # A dollar-shaped character reads as the currency marker in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the dollar spelling the same way a grave impostor
+                    # does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain dollar impersonator characters"
+                    )
+                if _contains_percent_impostor(value):
+                    # A percent-shaped character reads as the format marker in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the percent spelling the same way a dollar
+                    # impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain percent impersonator characters"
+                    )
+                if _contains_equals_impostor(value):
+                    # An equals-shaped character reads as the assignment separator in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the assigned spelling the same way a percent
+                    # impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain equals impersonator characters"
+                    )
+                if _contains_at_impostor(value):
+                    # An at-sign-shaped character reads as the mention marker in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the mentioned spelling the same way an equals
+                    # impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain at-sign impersonator characters"
+                    )
+                if _contains_backslash_impostor(value):
+                    # A backslash-shaped character reads as the path separator in
+                    # listings yet compares as a different identity, so it
+                    # impersonates the pathed spelling the same way an at-sign
+                    # impostor does.
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain backslash impersonator characters"
                     )
                 if any(char.isspace() and char != " " for char in value):
                     # A non-plain-space whitespace character
@@ -1397,6 +1591,12 @@ def case_fingerprint(case: EvalCase) -> str:
         # redirected spelling the same way a brace
         # impostor does.
         raise ValueError("case intent must not contain angle impersonator characters")
+    if _contains_comma_impostor(case.intent):
+        # A comma-shaped character reads as the list separator in
+        # listings yet compares as a different identity, so it
+        # impersonates the comma spelling the same way an angle impostor
+        # does.
+        raise ValueError("case intent must not contain comma impersonator characters")
     if _contains_pipe_impostor(case.intent):
         # A pipe-shaped character reads as the shell pipe separator in
         # listings yet compares as a different identity, so it
@@ -1462,6 +1662,36 @@ def case_fingerprint(case: EvalCase) -> str:
         # it impersonates the quoted spelling the same way a division
         # impostor does.
         raise ValueError("case intent must not contain grave impersonator characters")
+    if _contains_dollar_impostor(case.intent):
+        # A dollar-shaped character reads as the currency marker in
+        # listings yet compares as a different identity, so it
+        # impersonates the dollar spelling the same way a grave impostor
+        # does.
+        raise ValueError("case intent must not contain dollar impersonator characters")
+    if _contains_percent_impostor(case.intent):
+        # A percent-shaped character reads as the format marker in
+        # listings yet compares as a different identity, so it
+        # impersonates the percent spelling the same way a dollar
+        # impostor does.
+        raise ValueError("case intent must not contain percent impersonator characters")
+    if _contains_equals_impostor(case.intent):
+        # An equals-shaped character reads as the assignment separator in
+        # listings yet compares as a different identity, so it
+        # impersonates the assigned spelling the same way a percent
+        # impostor does.
+        raise ValueError("case intent must not contain equals impersonator characters")
+    if _contains_at_impostor(case.intent):
+        # An at-sign-shaped character reads as the mention marker in
+        # listings yet compares as a different identity, so it
+        # impersonates the mentioned spelling the same way an equals
+        # impostor does.
+        raise ValueError("case intent must not contain at-sign impersonator characters")
+    if _contains_backslash_impostor(case.intent):
+        # A backslash-shaped character reads as the path separator in
+        # listings yet compares as a different identity, so it
+        # impersonates the pathed spelling the same way an at-sign
+        # impostor does.
+        raise ValueError("case intent must not contain backslash impersonator characters")
     if any(char.isspace() and char != " " for char in case.intent):
         # The loader rejects a non-plain-space
         # whitespace character in an intent for the
@@ -1738,6 +1968,14 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain angle impersonator characters"
             )
+        if _contains_comma_impostor(case.case_id):
+            # A comma-shaped character reads as the list separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the comma spelling the same way an angle impostor
+            # does.
+            raise ValueError(
+                "case id must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(case.case_id):
             # A pipe-shaped character reads as the shell pipe separator
             # in listings yet compares as a different identity, so it
@@ -1825,6 +2063,46 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # division impostor does.
             raise ValueError(
                 "case id must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(case.case_id):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the dollar spelling the same way a grave impostor
+            # does.
+            raise ValueError(
+                "case id must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(case.case_id):
+            # A percent-shaped character reads as the format marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the percent spelling the same way a dollar
+            # impostor does.
+            raise ValueError(
+                "case id must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(case.case_id):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the assigned spelling the same way a percent
+            # impostor does.
+            raise ValueError(
+                "case id must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(case.case_id):
+            # An at-sign-shaped character reads as the mention marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the mentioned spelling the same way an equals
+            # impostor does.
+            raise ValueError(
+                "case id must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(case.case_id):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the pathed spelling the same way an at-sign
+            # impostor does.
+            raise ValueError(
+                "case id must not contain backslash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in case.case_id):
             # The loader rejects a non-plain-space
@@ -1988,6 +2266,14 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 f"Case {case.case_id} intent must not contain angle impersonator characters"
             )
+        if _contains_comma_impostor(case.intent):
+            # A comma-shaped character reads as the list separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the comma spelling the same way an angle impostor
+            # does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(case.intent):
             # A pipe-shaped character reads as the shell pipe separator
             # in listings yet compares as a different identity, so it
@@ -2075,6 +2361,46 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             # division impostor does.
             raise ValueError(
                 f"Case {case.case_id} intent must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(case.intent):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the dollar spelling the same way a grave impostor
+            # does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(case.intent):
+            # A percent-shaped character reads as the format marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the percent spelling the same way a dollar
+            # impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(case.intent):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the assigned spelling the same way a percent
+            # impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(case.intent):
+            # An at-sign-shaped character reads as the mention marker in
+            # listings yet compares as a different identity, so it
+            # impersonates the mentioned spelling the same way an equals
+            # impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(case.intent):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet compares as a different identity, so it
+            # impersonates the pathed spelling the same way an at-sign
+            # impostor does.
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain backslash impersonator characters"
             )
         if any(char.isspace() and char != " " for char in case.intent):
             # The loader rejects a non-plain-space
@@ -2416,6 +2742,14 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain angle impersonator characters"
             )
+        if _contains_comma_impostor(self.model):
+            # A comma-shaped character reads as the list separator in
+            # listings yet names a different model at the endpoint, so it
+            # files results under a model nobody can match to the endpoint,
+            # as an angle impostor does.
+            raise ValueError(
+                "model must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(self.model):
             # A pipe-shaped character reads as the shell pipe separator
             # in listings yet names a different model at the endpoint,
@@ -2503,6 +2837,46 @@ class OpenAICompatibleClient:
             # match to the endpoint, as a division impostor does.
             raise ValueError(
                 "model must not contain grave impersonator characters"
+            )
+        if _contains_dollar_impostor(self.model):
+            # A dollar-shaped character reads as the currency marker in
+            # listings yet names a different model at the endpoint, so it
+            # files results under a model nobody can match to the endpoint,
+            # as a grave impostor does.
+            raise ValueError(
+                "model must not contain dollar impersonator characters"
+            )
+        if _contains_percent_impostor(self.model):
+            # A percent-shaped character reads as the format marker in
+            # listings yet names a different model at the endpoint, so it
+            # files results under a model nobody can match to the endpoint,
+            # as a dollar impostor does.
+            raise ValueError(
+                "model must not contain percent impersonator characters"
+            )
+        if _contains_equals_impostor(self.model):
+            # An equals-shaped character reads as the assignment separator in
+            # listings yet names a different model at the endpoint, so it
+            # files results under a model nobody can match to the endpoint,
+            # as a percent impostor does.
+            raise ValueError(
+                "model must not contain equals impersonator characters"
+            )
+        if _contains_at_impostor(self.model):
+            # An at-sign-shaped character reads as the mention marker in
+            # listings yet names a different model at the endpoint, so it
+            # files results under a model nobody can match to the endpoint,
+            # as an equals impostor does.
+            raise ValueError(
+                "model must not contain at-sign impersonator characters"
+            )
+        if _contains_backslash_impostor(self.model):
+            # A backslash-shaped character reads as the path separator in
+            # listings yet names a different model at the endpoint, so it
+            # files results under a model nobody can match to the endpoint,
+            # as an at-sign impostor does.
+            raise ValueError(
+                "model must not contain backslash impersonator characters"
             )
 
         if _contains_decomposed(self.model):
@@ -3488,6 +3862,12 @@ def evaluate(
         # redirected spelling the same way a brace
         # impostor does.
         raise ValueError("Client model name must not contain angle impersonator characters")
+    if isinstance(model_name, str) and _contains_comma_impostor(model_name):
+        # A comma-shaped character in the model name reads as the list
+        # separator in the report yet files the results under a
+        # different model, so it fails here the same way as an angle
+        # impostor does.
+        raise ValueError("Client model name must not contain comma impersonator characters")
     if isinstance(model_name, str) and _contains_pipe_impostor(model_name):
         # A pipe-shaped character in the model name reads as the shell
         # pipe separator in the report yet files the results under a
@@ -3554,6 +3934,36 @@ def evaluate(
         # under a different model, so it fails here the same way as a
         # division impostor does.
         raise ValueError("Client model name must not contain grave impersonator characters")
+    if isinstance(model_name, str) and _contains_dollar_impostor(model_name):
+        # A dollar-shaped character in the model name reads as the
+        # currency marker in the report yet files the results under a
+        # different model, so it fails here the same way as a grave
+        # impostor does.
+        raise ValueError("Client model name must not contain dollar impersonator characters")
+    if isinstance(model_name, str) and _contains_percent_impostor(model_name):
+        # A percent-shaped character in the model name reads as the
+        # format marker in the report yet files the results under a
+        # different model, so it fails here the same way as a dollar
+        # impostor does.
+        raise ValueError("Client model name must not contain percent impersonator characters")
+    if isinstance(model_name, str) and _contains_equals_impostor(model_name):
+        # An equals-shaped character in the model name reads as the
+        # assignment separator in the report yet files the results under
+        # a different model, so it fails here the same way as a percent
+        # impostor does.
+        raise ValueError("Client model name must not contain equals impersonator characters")
+    if isinstance(model_name, str) and _contains_at_impostor(model_name):
+        # An at-sign-shaped character in the model name reads as the
+        # mention marker in the report yet files the results under a
+        # different model, so it fails here the same way as an equals
+        # impostor does.
+        raise ValueError("Client model name must not contain at-sign impersonator characters")
+    if isinstance(model_name, str) and _contains_backslash_impostor(model_name):
+        # A backslash-shaped character in the model name reads as the
+        # path separator in the report yet files the results under a
+        # different model, so it fails here the same way as an at-sign
+        # impostor does.
+        raise ValueError("Client model name must not contain backslash impersonator characters")
 
     if isinstance(model_name, str) and _contains_decomposed(model_name):
         # A decomposed spelling in the model name

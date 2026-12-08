@@ -2245,6 +2245,15 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                     raise ValueError(
                         "Catalog model id must not contain angle impersonator characters"
                     )
+                if _contains_comma_impostor(entry_id):
+                    # A comma-shaped character reads as the list
+                    # separator in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # comma spelling the same way an angle impostor
+                    # does.
+                    raise ValueError(
+                        "Catalog model id must not contain comma impersonator characters"
+                    )
                 if _contains_pipe_impostor(entry_id):
                     # A pipe-shaped character reads as the shell pipe
                     # separator in listings yet compares as a
@@ -2339,6 +2348,48 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                     # does.
                     raise ValueError(
                         "Catalog model id must not contain grave impersonator characters"
+                    )
+                if _contains_dollar_impostor(entry_id):
+                    # A dollar-shaped character reads as the currency
+                    # marker in listings yet compares as a different
+                    # identity, so it impersonates the dollar spelling
+                    # the same way a grave impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain dollar impersonator characters"
+                    )
+                if _contains_percent_impostor(entry_id):
+                    # A percent-shaped character reads as the format
+                    # marker in listings yet compares as a different
+                    # identity, so it impersonates the percent spelling
+                    # the same way a dollar impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain percent impersonator characters"
+                    )
+                if _contains_equals_impostor(entry_id):
+                    # An equals-shaped character reads as the
+                    # assignment separator in listings yet compares as
+                    # a different identity, so it impersonates the
+                    # assigned spelling the same way a percent
+                    # impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain equals impersonator characters"
+                    )
+                if _contains_at_impostor(entry_id):
+                    # An at-shaped character reads as the mention
+                    # marker in listings yet compares as a different
+                    # identity, so it impersonates the mentioned
+                    # spelling the same way an equals impostor does.
+                    raise ValueError(
+                        "Catalog model id must not contain at-sign impersonator characters"
+                    )
+                if _contains_backslash_impostor(entry_id):
+                    # A backslash-shaped character reads as the path
+                    # separator in listings yet compares as a
+                    # different identity, so it impersonates the
+                    # pathed spelling the same way an at-sign impostor
+                    # does.
+                    raise ValueError(
+                        "Catalog model id must not contain backslash impersonator characters"
                     )
                 if any(char.isspace() and char != " " for char in entry_id):
                     # A non-plain-space whitespace character
