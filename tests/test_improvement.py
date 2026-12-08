@@ -3500,6 +3500,47 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, family):
                     count_catalog_parameters(catalog)
 
+    def test_responder_and_catalog_reject_enclosing_digit_and_symbol_markers(self):
+        # A combining enclosing mark, a
+        # non-ASCII decimal digit or a bullet,
+        # star, check, arrow, geometric, heart
+        # or fullwidth currency marker keys
+        # scores or catalog totals under a
+        # spelling nobody can match to the
+        # stated one: responder names and
+        # catalog model ids reject each, and
+        # plain ASCII names stay valid.
+        case = EvalCase("c1", "hi", ["hi"], "chat")
+        for bad_char, family in (
+            ("\u20e3", "enclosing mark"),
+            ("\u0660", "non-ASCII digit"),
+            ("\u0966", "non-ASCII digit"),
+            ("\u00b7", "bullet"),
+            ("\u2022", "bullet"),
+            ("\u2605", "star"),
+            ("\u2713", "check"),
+            ("\u2190", "arrow"),
+            ("\u25a0", "geometric"),
+            ("\u2764", "heart"),
+            ("\uffe0", "currency"),
+            ("\uffe5", "currency"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    [case],
+                    {"resp" + bad_char + "one": lambda prompt: "hi", "other": lambda prompt: "hi"},
+                )
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": "chat" + bad_char + "support", "parameter_count": 10}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
     def test_responder_and_catalog_reject_negative_enclosed_fraction_and_presentation_forms(self):
         # A dingbat circled digit, negative circled
         # or squared letter, squared word, regional

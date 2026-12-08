@@ -2508,6 +2508,73 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_enclosing_marks_and_non_ascii_digits_in_intent_names_rejected(self):
+        # A combining enclosing mark or a
+        # non-ASCII decimal digit splits one
+        # intent into two groups nobody can
+        # tell apart: record labels and quoted
+        # summaries reject each, fullwidth and
+        # mathematical digits keep their own
+        # reasons, and plain ASCII scores as
+        # before.
+        for bad_char, family in (
+            ("\u20e3", "enclosing mark"),
+            ("\u0488", "enclosing mark"),
+            ("\u0660", "non-ASCII digit"),
+            ("\u0966", "non-ASCII digit"),
+            ("\uff11", "fullwidth"),
+            ("\U0001d7ce", "mathematical"),
+        ):
+            bad_intent = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+        report = accuracy_report(
+            [{"expected_intent": "chat1", "predicted_intent": "chat1"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
+    def test_symbol_markers_in_intent_names_rejected(self):
+        # A bullet, star, check, arrow,
+        # geometric, heart or fullwidth
+        # currency marker splits one intent
+        # into two groups nobody can tell
+        # apart: record labels and quoted
+        # summaries reject each, the fullwidth
+        # dollar still fails as a dollar, and
+        # plain ASCII scores as before.
+        for bad_char, family in (
+            ("\u00b7", "bullet"),
+            ("\u2022", "bullet"),
+            ("\u2605", "star"),
+            ("\u2610", "check"),
+            ("\u2713", "check"),
+            ("\u2190", "arrow"),
+            ("\u21d2", "arrow"),
+            ("\u25a0", "geometric"),
+            ("\u25cf", "geometric"),
+            ("\u2661", "heart"),
+            ("\u2764", "heart"),
+            ("\uffe0", "currency"),
+            ("\uffe5", "currency"),
+            ("\uff04", "dollar"),
+            ("\u2717", "cross"),
+        ):
+            bad_intent = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_negative_enclosed_fraction_and_presentation_forms_in_intent_names_rejected(self):
         # A dingbat circled digit, negative circled
         # or squared letter, squared word, regional

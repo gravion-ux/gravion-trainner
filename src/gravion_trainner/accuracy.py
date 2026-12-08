@@ -736,6 +736,80 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # byte order mark U+FEFF still fails
             # as invisible, not as this family.
             return "arabic presentation form"
+        if unicodedata.category(char) == "Me":
+            # A combining enclosing mark wraps
+            # the letter or digit before it in a
+            # circle, square or keycap, so the
+            # pair reads as the enclosed spelling
+            # yet compares as a different
+            # identity, as project identities
+            # already reject it.
+            return "enclosing mark"
+        if unicodedata.category(char) == "Nd" and char not in "0123456789":
+            # A non-ASCII decimal digit reads as
+            # the plain digit in listings yet
+            # compares as a different identity,
+            # and the fullwidth and mathematical
+            # checks above name their own digits
+            # first, as project identities
+            # already reject the rest. The ASCII
+            # digits stay valid.
+            return "non-ASCII digit"
+        if char in "\u00b7\u2022\u2027\u22c5\u30fb":
+            # A bullet-shaped symbol reads as the
+            # dot separator in listings yet
+            # compares as a different identity,
+            # and the dot check never sees a
+            # spelling with no ASCII dot, as
+            # project identities already reject
+            # it.
+            return "bullet"
+        if char in "\u2605\u2606\u2726\u2727\u2732\u2733\u2734\u2735":
+            # A star-shaped symbol reads as the
+            # asterisk glob wildcard in listings
+            # yet compares as a different
+            # identity, as project identities
+            # already reject it.
+            return "star"
+        if char in "\u2610\u2611\u2612\u2713\u2714\u2717\u2718" and not _contains_cross_impostor(char):
+            # A check-shaped symbol reads as a
+            # passed or failed status marker in
+            # listings yet compares as a
+            # different identity, as project
+            # identities already reject it. The
+            # ballot crosses keep the cross
+            # reason the site check names.
+            return "check"
+        if char in "\u2190\u2191\u2192\u2193\u21d0\u21d2":
+            # An arrow-shaped symbol reads as a
+            # flow or redirect marker in
+            # listings yet compares as a
+            # different identity, as project
+            # identities already reject it.
+            return "arrow"
+        if char in "\u25a0\u25b2\u25cf\u25c6":
+            # A geometric shape reads as a
+            # decorative badge in listings yet
+            # compares as a different identity,
+            # as project identities already
+            # reject it.
+            return "geometric"
+        if char in "\u2661\u2665\u2764":
+            # A heart-shaped symbol reads as an
+            # endorsement marker in listings yet
+            # compares as a different identity,
+            # as project identities already
+            # reject it.
+            return "heart"
+        if char in "\uffe0\uffe1\uffe5":
+            # A fullwidth currency sign reads as
+            # the plain sign in listings yet
+            # compares as a different identity,
+            # past the fullwidth range the site
+            # check names, as project identities
+            # already reject it. The fullwidth
+            # dollar still fails as a dollar.
+            return "currency"
     return None
 
 

@@ -859,6 +859,76 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
 
+    def test_dataset_fingerprint_and_dedupe_reject_enclosing_and_non_ascii_digits(self):
+        # A combining enclosing mark or a
+        # non-ASCII decimal digit reads as the
+        # plain spelling in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id; project
+        # identities already rejected both
+        # families, while plain ASCII stays
+        # valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\u20e3", "enclosing mark"),
+            ("\u0488", "enclosing mark"),
+            ("\u0660", "non-ASCII digit"),
+            ("\u0966", "non-ASCII digit"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
+    def test_dataset_fingerprint_and_dedupe_reject_symbol_markers(self):
+        # A bullet, star, check, arrow,
+        # geometric, heart or fullwidth
+        # currency marker reads as a separator
+        # or status badge in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id; project
+        # identities already rejected all of
+        # these families, while plain ASCII
+        # stays valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\u00b7", "bullet"),
+            ("\u2022", "bullet"),
+            ("\u2605", "star"),
+            ("\u2610", "check"),
+            ("\u2713", "check"),
+            ("\u2190", "arrow"),
+            ("\u25a0", "geometric"),
+            ("\u2661", "heart"),
+            ("\u2764", "heart"),
+            ("\uffe0", "currency"),
+            ("\uffe5", "currency"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
     def test_dataset_fingerprint_and_dedupe_reject_negative_enclosed_and_regional_forms(self):
         # A dingbat circled digit, negative circled
         # or squared letter, squared word or
