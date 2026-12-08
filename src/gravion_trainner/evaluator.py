@@ -4153,6 +4153,27 @@ class OpenAICompatibleClient:
                 # omitted error field stays accepted, as
                 # compatible runtimes may send one.
                 raise RuntimeError("Model endpoint returned an error")
+            if isinstance(body, dict):
+                for identity_field in ("model", "object"):
+                    identity = body.get(identity_field)
+                    if identity is not None and (
+                        not isinstance(identity, str) or not identity.strip()
+                    ):
+                        # A response identity field that is
+                        # present but not usable text names a
+                        # reply whose provenance cannot be
+                        # read: scoring its text files the
+                        # answer under the requested model on
+                        # no evidence. Any non-blank identity
+                        # string stays accepted, as endpoints
+                        # canonicalise model aliases and may
+                        # spell the object type their own way;
+                        # omitted and null fields stay accepted
+                        # too, as compatible runtimes may send
+                        # neither.
+                        raise TypeError(
+                            f"response {identity_field} identity is not text"
+                        )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
                 # The request asks for one completion:
@@ -4264,6 +4285,19 @@ class OpenAICompatibleClient:
                     raise TypeError("message function_call is not an object")
                 if isinstance(function_call, dict) and not function_call:
                     raise TypeError("message function_call is empty")
+                audio = message.get("audio")
+                if audio is not None and (
+                    not isinstance(audio, dict) or not audio
+                ):
+                    # An audio field that is not a non-empty
+                    # object is a broken response shape, as a
+                    # malformed call field already is: ignoring
+                    # it beside real text would score a reply
+                    # whose audio state cannot be read as a
+                    # clean answer. A non-empty audio object
+                    # beside text, and a null or omitted audio
+                    # field, stay accepted.
+                    raise TypeError("message audio is not an object")
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
