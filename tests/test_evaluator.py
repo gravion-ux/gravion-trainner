@@ -718,6 +718,70 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_audio_inner_fields_are_not_dropped(self):
+        # Audio inner fields that were malformed beside
+        # real content were ignored, scoring a reply whose
+        # audio state cannot be read as a clean answer.
+        # Valid, null and omitted inner fields stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for audio in (
+            {"id": 123}, {"id": "  "}, {"data": 123}, {"data": ""},
+            {"transcript": 123}, {"transcript": []},
+            {"expires_at": "soon"}, {"expires_at": -1},
+            {"expires_at": True}, {"expires_at": 1.5},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "audio": audio}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for message in (
+            {"content": "answer", "audio": {"id": "a1", "data": "AA==", "transcript": "answer", "expires_at": 1700000000}},
+            {"content": "answer", "audio": {"id": None, "data": None, "transcript": None, "expires_at": None}},
+            {"content": "answer", "audio": {"transcript": ""}},
+            {"content": "answer", "audio": None},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_annotation_inner_fields_are_not_dropped(self):
+        # Annotation inner fields that were malformed
+        # beside real content (message-level and text
+        # part-level) were ignored, scoring a reply whose
+        # citation state cannot be read as a clean answer.
+        # Valid, null and omitted inner fields stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for annotations in (
+            [{"type": 123}], [{"type": "  "}],
+            [{"type": "url_citation", "url_citation": "junk"}],
+            [{"type": "url_citation", "url_citation": {}}],
+            [{"type": "url_citation", "url_citation": {"url": 123}}],
+            [{"type": "url_citation", "url_citation": {"url": "https://example.com", "title": 123}}],
+            [{"type": "url_citation", "url_citation": {"url": "https://example.com", "start_index": -1}}],
+            [{"type": "url_citation", "url_citation": {"url": "https://example.com", "end_index": True}}],
+            [{"type": "file_citation", "file_citation": {"file_id": 123}}],
+            [{"type": "file_citation", "file_citation": {"file_id": "f1", "index": "0"}}],
+            [{"type": "file_path", "file_path": []}],
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "annotations": annotations}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": [{"type": "output_text", "text": "answer", "annotations": [{"type": "url_citation", "url_citation": {"url": "https://example.com", "start_index": -1}}]}]}}]}
+        with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+            client.complete("hello")
+        for message in (
+            {"content": "answer", "annotations": [{"type": "url_citation", "url_citation": {"url": "https://example.com", "title": "Example", "start_index": 0, "end_index": 6}}]},
+            {"content": "answer", "annotations": [{"type": "file_citation", "file_citation": {"file_id": "f1", "filename": "a.txt", "index": 0}}]},
+            {"content": "answer", "annotations": [{"type": None, "url_citation": None}]},
+            {"content": [{"type": "text", "text": "answer", "annotations": [{"type": "url_citation"}]}]},
+            {"content": "answer", "annotations": []},
+            {"content": "answer", "annotations": None},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

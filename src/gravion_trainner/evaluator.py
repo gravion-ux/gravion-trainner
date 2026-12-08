@@ -2868,6 +2868,49 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
     }
 
 
+def _validate_annotation_inner_fields(annotations: Any, where: str) -> None:
+    # Annotation objects whose inner fields are malformed
+    # carry citations that cannot be read: a non-text type,
+    # a citation carrier that is not a non-empty object, or
+    # citation text/index fields of the wrong shape name a
+    # broken citation state, as a malformed annotations
+    # list itself does. Valid, null and omitted inner
+    # fields stay accepted, as compatible runtimes may
+    # send any of those shapes.
+    if not isinstance(annotations, list):
+        return
+    for annotation in annotations:
+        if not isinstance(annotation, dict):
+            continue
+        carriers = [annotation]
+        for carrier_field in ("url_citation", "file_citation", "file_path"):
+            carrier = annotation.get(carrier_field)
+            if carrier is None:
+                continue
+            if not isinstance(carrier, dict) or not carrier:
+                raise TypeError(f"{where} annotation {carrier_field} is not an object")
+            carriers.append(carrier)
+        for carrier in carriers:
+            for text_field in ("type", "url", "file_id"):
+                value = carrier.get(text_field)
+                if value is not None and (
+                    not isinstance(value, str) or not value.strip()
+                ):
+                    raise TypeError(f"{where} annotation {text_field} is not text")
+            for text_field in ("title", "filename"):
+                value = carrier.get(text_field)
+                if value is not None and not isinstance(value, str):
+                    raise TypeError(f"{where} annotation {text_field} is not text")
+            for index_field in ("start_index", "end_index", "index"):
+                value = carrier.get(index_field)
+                if value is not None and (
+                    isinstance(value, bool)
+                    or not isinstance(value, int)
+                    or value < 0
+                ):
+                    raise TypeError(f"{where} annotation {index_field} is not an index")
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Do not forward model API credentials to redirected destinations."""
 
@@ -4540,6 +4583,34 @@ class OpenAICompatibleClient:
                     # beside text, and a null or omitted audio
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
+                if isinstance(audio, dict):
+                    for text_field in ("id", "data"):
+                        value = audio.get(text_field)
+                        if value is not None and (
+                            not isinstance(value, str) or not value.strip()
+                        ):
+                            # An audio identity or payload
+                            # that is not usable text names
+                            # audio nobody can read back, as
+                            # a malformed audio field does:
+                            # ignoring it beside real text
+                            # scores a reply whose audio
+                            # state is broken as clean. A
+                            # non-blank value, and a null or
+                            # omitted field, stay accepted.
+                            raise TypeError(
+                                f"message audio {text_field} is not text"
+                            )
+                    transcript = audio.get("transcript")
+                    if transcript is not None and not isinstance(transcript, str):
+                        raise TypeError("message audio transcript is not text")
+                    expires_at = audio.get("expires_at")
+                    if expires_at is not None and (
+                        isinstance(expires_at, bool)
+                        or not isinstance(expires_at, int)
+                        or expires_at < 0
+                    ):
+                        raise TypeError("message audio expires_at is not a timestamp")
                 annotations = message.get("annotations")
                 if annotations is not None and (
                     not isinstance(annotations, list)
@@ -4557,6 +4628,7 @@ class OpenAICompatibleClient:
                     # objects, an empty list, and a null or
                     # omitted field stay accepted.
                     raise TypeError("message annotations are not a list")
+                _validate_annotation_inner_fields(annotations, "message")
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
@@ -4643,6 +4715,9 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 "message content part annotations are not a list"
                             )
+                        _validate_annotation_inner_fields(
+                            part_annotations, "message content part"
+                        )
                         parts.append(part["text"])
                     # Other part types (image and similar
                     # modalities) carry no answer text and
