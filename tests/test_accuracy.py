@@ -2451,6 +2451,32 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_enclosed_cjk_squared_latin_and_vertical_forms_in_intent_names_rejected(self):
+        # An enclosed CJK form, squared Latin
+        # abbreviation or vertical presentation form
+        # splits one intent into two groups nobody can
+        # tell apart: record labels and quoted
+        # summaries reject each, the vertical colon
+        # still fails as a colon, and clean names
+        # score as before.
+        for bad_char, family in (
+            ("\u3251", "enclosed CJK"),
+            ("\u3371", "squared Latin abbreviation"),
+            ("\ufe10", "vertical presentation form"),
+            ("\ufe13", "colon"),
+        ):
+            bad_intent = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_cyrillic_and_greek_lookalikes_in_intent_names_rejected(self):
         # An intent name is matched across records and
         # reports, so a lookalike letter splits one

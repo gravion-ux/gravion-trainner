@@ -3432,6 +3432,37 @@ class ParameterTests(unittest.TestCase):
         )
         self.assertEqual(report["disagreements"], ["c1"])
 
+    def test_responder_and_catalog_reject_enclosed_cjk_squared_latin_and_vertical_forms(self):
+        # An enclosed CJK form, squared Latin
+        # abbreviation or vertical presentation form
+        # keys scores or catalog totals under a
+        # spelling nobody can match to the stated one:
+        # responder names and catalog model ids reject
+        # each, the vertical colon still fails as a
+        # colon, and plain ASCII names stay valid.
+        case = EvalCase("c1", "hi", ["hi"], "chat")
+        for bad_char, family in (
+            ("\u3251", "enclosed CJK"),
+            ("\u3371", "squared Latin abbreviation"),
+            ("\ufe10", "vertical presentation form"),
+            ("\ufe13", "colon"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    [case],
+                    {"resp" + bad_char + "one": lambda prompt: "hi", "other": lambda prompt: "hi"},
+                )
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": "chat" + bad_char + "support", "parameter_count": 10}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
     def test_dialogue_cross_check_rejects_new_compatibility_and_lookalike_responder_names(self):
         # A responder name carrying a Roman numeral,
         # superscript or subscript, ordinal indicator,

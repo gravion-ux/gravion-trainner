@@ -524,7 +524,9 @@ def _contains_decomposed(value: str) -> bool:
 def _compatibility_impostor_family(value: str) -> str | None:
     # A halfwidth Katakana form, small form variant,
     # CJK radical, Kangxi radical, enclosed letter or
-    # digit, mathematical alphanumeric, Roman numeral,
+    # digit, enclosed CJK form, squared Latin
+    # abbreviation, vertical presentation form,
+    # mathematical alphanumeric, Roman numeral,
     # superscript or subscript, ordinal indicator,
     # ligature, letterlike symbol or squared letter
     # reads as the plain spelling in listings yet
@@ -560,6 +562,15 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # the wrong reason, the way it already
             # skips the small-form dashes and dots.
             continue
+        if _contains_colon_impostor(char):
+            # A vertical colon (U+FE13) is both a
+            # vertical presentation form and a colon:
+            # the colon check below names it as a
+            # colon, so this check skips it here
+            # instead of claiming it first with the
+            # wrong reason, the way it already skips
+            # the small-form dashes and dots.
+            continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
         if "\ufe50" <= char <= "\ufe6b":
@@ -593,6 +604,33 @@ def _compatibility_impostor_family(value: str) -> str | None:
             or char == "\U0001f190"
         ):
             return "squared"
+        if "\u3200" <= char <= "\u32ff":
+            # The enclosed check above stops at the
+            # enclosed alphanumerics block, and circled
+            # numbers past twenty fold only to digits,
+            # so no other check here ever sees them, as
+            # project identities already reject them.
+            return "enclosed CJK"
+        if (
+            "\u3371" <= char <= "\u337a"
+            or "\u3380" <= char <= "\u33df"
+            or char == "\u33ff"
+        ):
+            # A squared Latin abbreviation folds only
+            # to plain letters or digits, and the
+            # squared checks above stop at the enclosed
+            # supplement ranges, as project identities
+            # already reject them.
+            return "squared Latin abbreviation"
+        if "\ufe10" <= char <= "\ufe19":
+            # A vertical presentation form folds only
+            # to ideographic punctuation, lenticular
+            # brackets or dots, so no other check here
+            # ever sees it, as project identities
+            # already reject them. The vertical colon
+            # is skipped above so the colon check
+            # names it as a colon.
+            return "vertical presentation form"
     return None
 
 

@@ -736,6 +736,66 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
 
+    def test_dataset_fingerprint_and_dedupe_reject_enclosed_cjk_and_squared_latin_abbreviations(self):
+        # An enclosed CJK form or squared Latin
+        # abbreviation reads as the plain digits or
+        # letters in listings yet compares as a
+        # different case, so each impersonates the
+        # clean id the same way an enclosed letter
+        # does; project identities already rejected
+        # both families, while plain ASCII stays valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\u3251", "enclosed CJK"),
+            ("\u32bf", "enclosed CJK"),
+            ("\u3371", "squared Latin abbreviation"),
+            ("\u33ff", "squared Latin abbreviation"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
+    def test_dataset_fingerprint_and_dedupe_reject_vertical_presentation_forms(self):
+        # A vertical presentation form reads as the
+        # plain punctuation in listings yet compares
+        # as a different case, so it impersonates the
+        # clean id; project identities already
+        # rejected the family, the vertical colon
+        # still fails as a colon, and plain ASCII
+        # punctuation stays valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\ufe10", "vertical presentation form"),
+            ("\ufe15", "vertical presentation form"),
+            ("\ufe19", "vertical presentation form"),
+            ("\ufe13", "colon"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
     def test_dataset_fingerprint_and_dedupe_reject_lookalike_letters(self):
         # A small capital, IPA extension, spacing
         # modifier or Latin Extended letter reads as the
