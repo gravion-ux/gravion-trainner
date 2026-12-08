@@ -859,6 +859,37 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
 
+    def test_dataset_fingerprint_and_dedupe_reject_fullwidth_angle_equals_rupee(self):
+        # A fullwidth angle bracket, a
+        # double-colon-equal or three
+        # consecutive equals sign, or the
+        # rupee sign folds to the plain ASCII
+        # spelling yet compares as a different
+        # case, so it impersonates the clean
+        # id, while plain ASCII stays valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\uff1c", "angle"),
+            ("\uff1e", "angle"),
+            ("\u2a74", "equals"),
+            ("\u2a76", "equals"),
+            ("\u20a8", "currency"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
     def test_dataset_fingerprint_and_dedupe_reject_enclosing_and_non_ascii_digits(self):
         # A combining enclosing mark or a
         # non-ASCII decimal digit reads as the

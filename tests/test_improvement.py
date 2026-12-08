@@ -3500,6 +3500,41 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, family):
                     count_catalog_parameters(catalog)
 
+    def test_responder_and_catalog_reject_fullwidth_angle_equals_rupee(self):
+        # A fullwidth angle bracket, a
+        # double-colon-equal or three
+        # consecutive equals sign, or the
+        # rupee sign folds to the plain ASCII
+        # spelling yet keys scores or catalog
+        # totals under a spelling nobody can
+        # match to the stated one: responder
+        # names and catalog model ids reject
+        # each, and plain ASCII names stay
+        # valid.
+        case = EvalCase("c1", "hi", ["hi"], "chat")
+        for bad_char, family in (
+            ("\uff1c", "angle"),
+            ("\uff1e", "angle"),
+            ("\u2a74", "equals"),
+            ("\u2a76", "equals"),
+            ("\u20a8", "currency"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    [case],
+                    {"resp" + bad_char + "one": lambda prompt: "hi", "other": lambda prompt: "hi"},
+                )
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": "chat" + bad_char + "support", "parameter_count": 10}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
     def test_responder_and_catalog_reject_enclosing_digit_and_symbol_markers(self):
         # A combining enclosing mark, a
         # non-ASCII decimal digit or a bullet,

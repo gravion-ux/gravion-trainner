@@ -192,9 +192,11 @@ def _contains_angle_impostor(value: str) -> bool:
     # identity, so it impersonates the redirected
     # spelling the same way a brace impostor does. Only
     # the ornament, CJK and mathematical forms are
-    # listed; the ASCII angle brackets stay valid.
+    # listed, with the fullwidth angle brackets
+    # that fold to the ASCII brackets; the ASCII
+    # angle brackets stay valid.
     return any(
-        char in "\u2039\u203a\u02c2\u02c3\u276e\u276f\u3008\u3009\u300a\u300b\u27e8\u27e9\u29fc\u29fd"
+        char in "\u2039\u203a\u02c2\u02c3\u276e\u276f\u3008\u3009\u300a\u300b\u27e8\u27e9\u29fc\u29fd\uff1c\uff1e"
         for char in value
     )
 
@@ -429,12 +431,13 @@ def _contains_equals_impostor(value: str) -> bool:
     # identity, so it impersonates the assigned spelling
     # the same way a percent impostor does. Only the
     # fullwidth, almost equal, identical, double
-    # horizontal and two consecutive equals forms are
+    # horizontal, double-colon-equal and two or
+    # three consecutive equals forms are
     # listed; the small equals is already named by the
     # compatibility check, and the ASCII equals sign
     # stays valid.
     return any(
-        char in "\uff1d\u2248\u2261\u2550\u2a75"
+        char in "\uff1d\u2248\u2261\u2550\u2a74\u2a75\u2a76"
         for char in value
     )
 
@@ -801,14 +804,17 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # as project identities already
             # reject it.
             return "heart"
-        if char in "\uffe0\uffe1\uffe5":
+        if char in "\uffe0\uffe1\uffe5\u20a8":
             # A fullwidth currency sign reads as
             # the plain sign in listings yet
             # compares as a different identity,
             # past the fullwidth range the site
             # check names, as project identities
-            # already reject it. The fullwidth
-            # dollar still fails as a dollar.
+            # already reject it; the rupee sign
+            # folds to the plain letters Rs, so
+            # no letter check ever sees it. The
+            # fullwidth dollar still fails as a
+            # dollar.
             return "currency"
     return None
 

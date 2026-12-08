@@ -2508,6 +2508,35 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_fullwidth_angle_operator_equals_and_rupee_in_intent_names_rejected(self):
+        # A fullwidth angle bracket, a
+        # double-colon-equal or three
+        # consecutive equals sign, or the
+        # rupee sign folds to the plain ASCII
+        # spelling yet splits one intent into
+        # two groups nobody can tell apart:
+        # record labels and quoted summaries
+        # reject each, and plain ASCII scores
+        # as before.
+        for bad_char, family in (
+            ("\uff1c", "angle"),
+            ("\uff1e", "angle"),
+            ("\u2a74", "equals"),
+            ("\u2a76", "equals"),
+            ("\u20a8", "currency"),
+        ):
+            bad_intent = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+        report = accuracy_report(
+            [{"expected_intent": "chat<1>=2", "predicted_intent": "chat<1>=2"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_enclosing_marks_and_non_ascii_digits_in_intent_names_rejected(self):
         # A combining enclosing mark or a
         # non-ASCII decimal digit splits one

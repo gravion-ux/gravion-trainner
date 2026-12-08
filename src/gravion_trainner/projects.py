@@ -971,12 +971,12 @@ class ProjectSpec:
                 # different identity, so it
                 # impersonates the priced
                 # spelling instead of naming one
-                # project. These spellings never
-                # fold to an ASCII letter, so the
-                # letter and compatibility checks
-                # above never see them.
+                # project; the rupee sign folds to
+                # the plain letters Rs, with no
+                # separator for the compatibility
+                # check below to name.
                 if any(
-                    char in "\uff04\ufe69\uffe0\uffe1\uffe5"
+                    char in "\uff04\ufe69\uffe0\uffe1\uffe5\u20a8"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -2703,7 +2703,7 @@ class ProjectSpec:
         # capability, as with the identity
         # fields above.
         if any(
-            char in "\uff04\ufe69\uffe0\uffe1\uffe5"
+            char in "\uff04\ufe69\uffe0\uffe1\uffe5\u20a8"
             for capability in capabilities
             for char in capability
         ):

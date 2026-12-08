@@ -1178,6 +1178,25 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         )
         self.assertEqual(valid.name, "gravion-ai")
 
+    def test_rupee_sign_impersonator_identities_rejected(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # The rupee sign folds to the plain
+        # letters Rs with no separator, so it
+        # impersonates the letter spelling in
+        # identity fields and capabilities;
+        # the free-text description keeps it.
+        with self.assertRaisesRegex(ValueError, "currency"):
+            ProjectSpec("gravion\u20a8ai", "core", "Platform.", ("chat",))
+        with self.assertRaisesRegex(ValueError, "currency"):
+            ProjectSpec("gravion", "core\u20a8ai", "Platform.", ("chat",))
+        with self.assertRaisesRegex(ValueError, "currency"):
+            ProjectSpec("gravion", "core", "Platform.", ("web\u20a8search",))
+        valid = ProjectSpec(
+            "gravion-ai", "core_ai", "Platform \u20a8 notes.", ("chat",)
+        )
+        self.assertEqual(valid.name, "gravion-ai")
+
     def test_currency_and_at_sign_impersonator_identities_rejected(self):
         from gravion_trainner.projects import ProjectSpec
 
