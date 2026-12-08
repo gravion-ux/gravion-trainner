@@ -4196,6 +4196,16 @@ class OpenAICompatibleClient:
                     # the field.
                     raise TypeError("message role is not assistant")
             refusal = message.get("refusal") if isinstance(message, dict) else None
+            if refusal is not None and not isinstance(refusal, str):
+                # A refusal field that is not text is a
+                # broken response shape, as a refusal part
+                # without text already is: ignoring it
+                # beside real content would score a reply
+                # whose refusal state cannot be read as a
+                # clean answer. A null or omitted refusal
+                # stays accepted, as compatible runtimes
+                # may send one.
+                raise TypeError("message refusal is not text")
             if isinstance(refusal, str) and refusal.strip():
                 # A refusal carries no answer even when
                 # the content beside it is empty text:
@@ -4249,6 +4259,16 @@ class OpenAICompatibleClient:
                         # beside real text would score a
                         # partial reply as the full answer.
                         raise TypeError("message content part is not an object")
+                    part_type = part.get("type")
+                    if not isinstance(part_type, str) or not part_type.strip():
+                        # A part with no usable type names no
+                        # modality at all: dropping it beside
+                        # real text would score a partial
+                        # reply as the full answer, exactly
+                        # as dropping a non-object part
+                        # would. A named non-text modality
+                        # part stays ignored beside text.
+                        raise TypeError("message content part has no type")
                     if part.get("type") == "refusal":
                         part_refusal = part.get("refusal")
                         if isinstance(part_refusal, str) and part_refusal.strip():

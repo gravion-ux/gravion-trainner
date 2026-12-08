@@ -310,6 +310,35 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
                 client.complete("hello")
 
+    def test_non_text_refusal_field_and_typeless_parts_are_not_dropped(self):
+        # A refusal field that is not text beside real
+        # content was ignored, scoring a reply whose
+        # refusal state cannot be read as a clean
+        # answer, while a refusal part without text
+        # already failed. A content part with a missing,
+        # non-text or blank type beside text was dropped
+        # the same way. Null or blank refusal fields and
+        # named non-text modality parts stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for refusal in (123, {}, [], True, 0):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "refusal": refusal}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for message in (
+            {"content": "answer", "refusal": None},
+            {"content": "answer", "refusal": ""},
+            {"content": "answer", "refusal": "  "},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+        for part in ({"text": "two"}, {"type": 123, "text": "two"}, {"type": None, "text": "two"}, {"type": "", "text": "two"}, {"type": "  ", "text": "two"}):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": [{"type": "text", "text": "one"}, part]}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": [{"type": "text", "text": "one"}, {"type": "audio", "audio": "x"}, {"type": "text", "text": "two"}]}}]}
+        self.assertEqual(client.complete("hello"), "onetwo")
+
     def test_tool_call_message_is_named_not_scored(self):
         # A message carrying tool_calls or a legacy
         # function_call is tool-bound even when
