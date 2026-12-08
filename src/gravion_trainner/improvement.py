@@ -710,6 +710,86 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # project identities already reject
             # it.
             return "ellipsis"
+        if "\u2776" <= char <= "\u2793":
+            # A dingbat circled digit reads as the
+            # plain digit in listings yet compares
+            # as a different identity, and the
+            # enclosed check above stops at the
+            # enclosed alphanumerics block, as
+            # project identities already reject it.
+            return "dingbat circled"
+        if "\U0001f150" <= char <= "\U0001f169":
+            # A negative circled letter reads as
+            # the plain letter in listings yet
+            # compares as a different identity,
+            # and the squared check above ends
+            # before this range, as project
+            # identities already reject it.
+            return "negative circled"
+        if "\U0001f170" <= char <= "\U0001f189":
+            # A negative squared letter reads as
+            # the plain letter in listings yet
+            # compares as a different identity,
+            # past the negative circled range
+            # above, as project identities
+            # already reject it.
+            return "negative squared"
+        if "\U0001f18a" <= char <= "\U0001f18f":
+            # A negative squared abbreviation
+            # reads as the plain letters it
+            # stands for, past the negative
+            # squared range above, as project
+            # identities already reject it.
+            return "negative squared abbreviation"
+        if "\U0001f191" <= char <= "\U0001f1ac":
+            # A squared word reads as the plain
+            # letters it stands for, past the
+            # negative squared abbreviation range
+            # above (the squared check above names
+            # only U+1F190 from this block), as
+            # project identities already reject it.
+            return "squared word"
+        if "\U0001f1e6" <= char <= "\U0001f1ff":
+            # A regional indicator letter reads
+            # as the plain letter in listings yet
+            # compares as a different identity,
+            # past the squared word range above,
+            # as project identities already
+            # reject it.
+            return "regional indicator"
+        if char == "\U0001f12a":
+            # A tortoise shell bracketed letter
+            # reads as the plain letter, and the
+            # squared check above starts at
+            # U+1F12B, one past it, as project
+            # identities already reject it.
+            return "enclosed supplement letter"
+        if char in "\u00bc\u00bd\u00be" or "\u2150" <= char <= "\u215e":
+            # A vulgar fraction reads as the
+            # plain digit slash digit spelling
+            # in listings yet compares as a
+            # different identity, and no other
+            # check here names it, as project
+            # identities already reject it.
+            return "fraction"
+        if "\ufb13" <= char <= "\ufb4f":
+            # A presentation form reads as the
+            # plain letters it stands for, and
+            # the ligature check above stops at
+            # the Latin forms, as project
+            # identities already reject it.
+            return "presentation form"
+        if "\ufb50" <= char <= "\ufdff" or "\ufe70" <= char <= "\ufeff":
+            # An Arabic presentation form reads
+            # as the plain Arabic letter or
+            # ligature it stands for, past the
+            # presentation form range above, as
+            # project identities already reject
+            # it. The invisible check at each
+            # identity site runs first, so the
+            # byte order mark U+FEFF still fails
+            # as invisible, not as this family.
+            return "arabic presentation form"
     return None
 
 

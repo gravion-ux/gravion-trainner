@@ -3500,6 +3500,49 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, family):
                     count_catalog_parameters(catalog)
 
+    def test_responder_and_catalog_reject_negative_enclosed_fraction_and_presentation_forms(self):
+        # A dingbat circled digit, negative circled
+        # or squared letter, squared word, regional
+        # indicator, fraction or presentation form
+        # keys scores or catalog totals under a
+        # spelling nobody can match to the stated
+        # one: responder names and catalog model
+        # ids reject each, the byte order mark
+        # still fails as invisible, and plain ASCII
+        # names stay valid.
+        case = EvalCase("c1", "hi", ["hi"], "chat")
+        for bad_char, family in (
+            ("\u2776", "dingbat circled"),
+            ("\u2793", "dingbat circled"),
+            ("\U0001f150", "negative circled"),
+            ("\U0001f170", "negative squared"),
+            ("\U0001f18a", "negative squared abbreviation"),
+            ("\U0001f191", "squared word"),
+            ("\U0001f1e6", "regional indicator"),
+            ("\U0001f12a", "enclosed supplement letter"),
+            ("\u00bc", "fraction"),
+            ("\u2150", "fraction"),
+            ("\ufb13", "presentation form"),
+            ("\ufb50", "arabic presentation form"),
+            ("\ufe70", "arabic presentation form"),
+            ("\ufeff", "invisible"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    [case],
+                    {"resp" + bad_char + "one": lambda prompt: "hi", "other": lambda prompt: "hi"},
+                )
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": "chat" + bad_char + "support", "parameter_count": 10}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
     def test_dialogue_cross_check_rejects_new_compatibility_and_lookalike_responder_names(self):
         # A responder name carrying a Roman numeral,
         # superscript or subscript, ordinal indicator,

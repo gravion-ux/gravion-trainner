@@ -2508,6 +2508,43 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_negative_enclosed_fraction_and_presentation_forms_in_intent_names_rejected(self):
+        # A dingbat circled digit, negative circled
+        # or squared letter, squared word, regional
+        # indicator, fraction or presentation form
+        # splits one intent into two groups nobody
+        # can tell apart: record labels and quoted
+        # summaries reject each, the byte order mark
+        # still fails as invisible, and clean names
+        # score as before.
+        for bad_char, family in (
+            ("\u2776", "dingbat circled"),
+            ("\u2793", "dingbat circled"),
+            ("\U0001f150", "negative circled"),
+            ("\U0001f170", "negative squared"),
+            ("\U0001f18a", "negative squared abbreviation"),
+            ("\U0001f191", "squared word"),
+            ("\U0001f1e6", "regional indicator"),
+            ("\U0001f12a", "enclosed supplement letter"),
+            ("\u00bc", "fraction"),
+            ("\u2150", "fraction"),
+            ("\ufb13", "presentation form"),
+            ("\ufb50", "arabic presentation form"),
+            ("\ufe70", "arabic presentation form"),
+            ("\ufeff", "invisible"),
+        ):
+            bad_intent = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_cyrillic_and_greek_lookalikes_in_intent_names_rejected(self):
         # An intent name is matched across records and
         # reports, so a lookalike letter splits one

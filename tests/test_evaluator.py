@@ -859,6 +859,74 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
 
+    def test_dataset_fingerprint_and_dedupe_reject_negative_enclosed_and_regional_forms(self):
+        # A dingbat circled digit, negative circled
+        # or squared letter, squared word or
+        # regional indicator reads as the plain
+        # digit or letters in listings yet compares
+        # as a different case, so each impersonates
+        # the clean id; project identities already
+        # rejected all of these families, while
+        # plain ASCII stays valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\u2776", "dingbat circled"),
+            ("\u2793", "dingbat circled"),
+            ("\U0001f150", "negative circled"),
+            ("\U0001f170", "negative squared"),
+            ("\U0001f18a", "negative squared abbreviation"),
+            ("\U0001f191", "squared word"),
+            ("\U0001f1e6", "regional indicator"),
+            ("\U0001f12a", "enclosed supplement letter"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
+    def test_dataset_fingerprint_and_dedupe_reject_fraction_and_presentation_forms(self):
+        # A vulgar fraction or presentation form
+        # reads as the plain spelling in listings
+        # yet compares as a different case, so it
+        # impersonates the clean id; project
+        # identities already rejected both
+        # families, the byte order mark still
+        # fails as invisible, and plain ASCII
+        # stays valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\u00bc", "fraction"),
+            ("\u2150", "fraction"),
+            ("\ufb13", "presentation form"),
+            ("\ufb50", "arabic presentation form"),
+            ("\ufe70", "arabic presentation form"),
+            ("\ufeff", "invisible"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
     def test_dataset_fingerprint_and_dedupe_reject_lookalike_letters(self):
         # A small capital, IPA extension, spacing
         # modifier or Latin Extended letter reads as the
