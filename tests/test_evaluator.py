@@ -349,6 +349,31 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
                 client.complete("hello")
 
+    def test_error_payload_is_named_not_scored(self):
+        # A reply carrying an error payload is a failed
+        # request even when choices and text sit beside
+        # it: returning that text scored the failure as
+        # a clean answer, and an error-only reply failed
+        # as a generic broken shape. The error payload
+        # is not echoed, and a null or omitted error
+        # field beside real text stays accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for body in (
+            {"error": {"message": "secret failure detail"}, "choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+            {"error": {"message": "secret failure detail"}},
+            {"error": "secret failure detail", "choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+        ):
+            self.handler.response_body = body
+            with self.assertRaisesRegex(RuntimeError, "returned an error") as caught:
+                client.complete("hello")
+            self.assertNotIn("secret failure detail", str(caught.exception))
+        for body in (
+            {"error": None, "choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+            {"choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

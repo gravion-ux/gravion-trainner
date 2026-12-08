@@ -3080,6 +3080,21 @@ def dialogue_cross_check(
     # applies first, so one id never names two cases.
     unique_cases, dedup = dedupe_cases(cases)
 
+    # Order responders and every per-case map on the
+    # folded responder name, as duplicate names are
+    # rejected on it: the caller spelling is display
+    # only, so ordering on it would list "Bravo"
+    # before "alpha" on letter case alone. Fold and
+    # sort once here instead of refolding every name
+    # for every case, which grew the fold count with
+    # the case count for the same order.
+    folded_order = sorted(
+        responders,
+        key=lambda name: " ".join(
+            unicodedata.normalize("NFC", name).split()
+        ).casefold(),
+    )
+
     results = []
     disagreements = []
     consensus_total = Fraction(0)
@@ -3130,17 +3145,6 @@ def dialogue_cross_check(
         # to 0.5 yet is under the 0.5 disagreement
         # threshold.
         disagreement = (best - worst) >= Fraction(1, 2)
-        # Order per-case maps on the folded responder
-        # name, as the responders list is ordered: the
-        # caller spelling is display only, so keying the
-        # maps in caller order would let dict order or
-        # letter case move a responder in the report.
-        folded_order = sorted(
-            responders,
-            key=lambda name: " ".join(
-                unicodedata.normalize("NFC", name).split()
-            ).casefold(),
-        )
         entry = {
             "id": case.case_id,
             "scores": {name: scores[name] for name in folded_order},
@@ -3172,17 +3176,7 @@ def dialogue_cross_check(
 
     return {
         "case_count": len(unique_cases),
-        # Order responders on the folded name, as
-        # duplicate names are rejected on it: the
-        # caller spelling is display only, so ordering
-        # on it would list "Bravo" before "alpha" on
-        # letter case alone.
-        "responders": sorted(
-            responders,
-            key=lambda name: " ".join(
-                unicodedata.normalize("NFC", name).split()
-            ).casefold(),
-        ),
+        "responders": folded_order,
         "average_consensus_score": round(float(consensus_total / len(unique_cases)), 4),
         "dedup": dedup,
         "disagreements": disagreements,

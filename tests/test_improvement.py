@@ -5636,6 +5636,45 @@ class ImprovementTests(unittest.TestCase):
 
 
 class DialogueTests(unittest.TestCase):
+    def test_dialogue_cross_check_folds_responder_names_once(self):
+        # The folded responder order was recomputed for
+        # every case, refolding every name each time:
+        # 40 cases with 3 responders folded names 129
+        # times for one order. The order now folds
+        # once, while the responders list and per-case
+        # maps keep the same folded order.
+        import unicodedata
+        from unittest.mock import patch
+
+        cases = [
+            EvalCase(f"c{i}", f"unique prompt {i} alpha{i}", [f"term{i}"], "chat")
+            for i in range(40)
+        ]
+        responders = {
+            "Bravo": lambda prompt: "term0",
+            "alpha": lambda prompt: "nope",
+            "Charlie": lambda prompt: "term1",
+        }
+        real_normalize = unicodedata.normalize
+        name_folds = []
+
+        def counting(form, value, *args, **kwargs):
+            if value in responders:
+                name_folds.append(value)
+            return real_normalize(form, value, *args, **kwargs)
+
+        with patch.object(unicodedata, "normalize", counting):
+            report = dialogue_cross_check(cases, responders)
+        self.assertLess(len(name_folds), 30)
+        self.assertEqual(report["responders"], ["alpha", "Bravo", "Charlie"])
+        self.assertEqual(
+            list(report["results"][0]["scores"]), ["alpha", "Bravo", "Charlie"]
+        )
+        self.assertEqual(
+            list(report["results"][-1]["outputs"]), ["alpha", "Bravo", "Charlie"]
+        )
+        self.assertEqual(report["case_count"], 40)
+
     def test_dialogue_cross_check_flags_disagreement(self):
         cases = [EvalCase("tls", "Explain TLS", ["encryption", "authentication"])]
         report = dialogue_cross_check(

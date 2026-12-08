@@ -4141,6 +4141,18 @@ class OpenAICompatibleClient:
             raise RuntimeError(f"Model endpoint request failed: {exc.__class__.__name__}") from exc
 
         try:
+            if isinstance(body, dict) and body.get("error") is not None:
+                # A reply carrying an error payload is a
+                # failed request even when choices and
+                # text sit beside it: returning that text
+                # scores the failure as a clean answer,
+                # and an error-only reply otherwise fails
+                # as a generic broken shape that hides the
+                # endpoint reported an error. The error
+                # payload itself is not echoed. A null or
+                # omitted error field stays accepted, as
+                # compatible runtimes may send one.
+                raise RuntimeError("Model endpoint returned an error")
             choice = body["choices"][0]
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):
