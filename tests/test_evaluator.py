@@ -184,6 +184,62 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "full answer")
 
+    def test_tool_or_unknown_finish_is_named_not_scored(self):
+        # A reply ending in a tool or function call, or
+        # carrying an unknown, miscased, blank or
+        # non-string finish value, is not a completed
+        # answer even when text sits beside it: returning
+        # that text scored it as the model's full
+        # response. Stop, null and an omitted finish
+        # reason stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for finish_reason in ("tool_calls", "function_call"):
+            self.handler.response_body = {"choices": [{"finish_reason": finish_reason, "message": {"content": "text answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, f"finish_reason {finish_reason}"):
+                client.complete("hello")
+        for finish_reason in ("error", "STOP", "", 123):
+            self.handler.response_body = {"choices": [{"finish_reason": finish_reason, "message": {"content": "text answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected finish_reason"):
+                client.complete("hello")
+        for body in (
+            {"choices": [{"finish_reason": "stop", "message": {"content": "full answer"}}]},
+            {"choices": [{"finish_reason": None, "message": {"content": "full answer"}}]},
+            {"choices": [{"message": {"content": "full answer"}}]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "full answer")
+
+    def test_dedupe_cases_folds_each_intent_once(self):
+        # The near-duplicate intent gate refolded both
+        # intents for every kept/candidate pair, so the
+        # fold count grew with the square of the case
+        # count. Each intent now folds once, while a
+        # whitespace/case variant of one intent still
+        # merges as a near-duplicate and a different
+        # intent still keeps its case.
+        import unicodedata
+        from gravion_trainner.evaluator import dedupe_cases
+        cases = [
+            EvalCase(f"c{i}", f"unique prompt number {i} alpha{i} beta{i}", [f"term{i}"], "Chat Intent")
+            for i in range(60)
+        ]
+        real_normalize = unicodedata.normalize
+        calls = []
+        def counting(*args, **kwargs):
+            calls.append(1)
+            return real_normalize(*args, **kwargs)
+        with patch.object(unicodedata, "normalize", counting):
+            kept, _ = dedupe_cases(cases)
+        self.assertEqual(len(kept), 60)
+        self.assertLess(len(calls), 1500)
+        kept, report = dedupe_cases([
+            EvalCase("a", "explain tls encryption handshake basics", ["tls"], "Chat"),
+            EvalCase("b", "explain tls encryption handshake basics please", ["tls"], " chat "),
+            EvalCase("c", "explain tls encryption handshake basics please", ["tls"], "coder"),
+        ], near_threshold=0.8)
+        self.assertEqual([case.case_id for case in kept], ["a", "c"])
+        self.assertEqual(report["duplicates"][0]["kind"], "near")
+
     def test_refusal_is_named_not_scored_as_empty_answer(self):
         # A refusal beside empty or null content holds
         # no answer: returning the empty string scored

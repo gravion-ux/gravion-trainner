@@ -2107,6 +2107,7 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
     exact_threshold = _exact_threshold(near_threshold)
     kept: list[EvalCase] = []
     kept_tokens: list[set[str]] = []
+    kept_intents: list[str] = []
     fingerprints: dict[str, str] = {}
     duplicates: list[dict[str, Any]] = []
     seen_ids: dict[str, str] = {}
@@ -2770,13 +2771,21 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             duplicates.append({"id": case.case_id, "duplicate_of": fingerprints[fingerprint], "kind": "exact"})
             continue
         case_tokens = _case_tokens(case)
+        # Same intent folding as the fingerprint: a
+        # whitespace variant of one intent must not let
+        # a near-duplicate slip past the intent gate.
+        # Fold the candidate once and reuse each kept
+        # case's folded intent from when it was kept,
+        # instead of refolding both sides of every pair.
+        folded_intent = " ".join(
+            unicodedata.normalize("NFC", case.intent).split()
+        ).casefold()
         near_of = None
         near_score: Fraction | None = None
-        for existing, existing_tokens in zip(kept, kept_tokens):
-            # Same intent folding as the fingerprint: a
-            # whitespace variant of one intent must not let
-            # a near-duplicate slip past the intent gate.
-            if " ".join(unicodedata.normalize("NFC", existing.intent).split()).casefold() != " ".join(unicodedata.normalize("NFC", case.intent).split()).casefold():
+        for existing, existing_tokens, existing_intent in zip(
+            kept, kept_tokens, kept_intents
+        ):
+            if existing_intent != folded_intent:
                 continue
             if not case_tokens or not existing_tokens:
                 # A tokenless case carries no token
@@ -2809,6 +2818,7 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         fingerprints[fingerprint] = case.case_id
         kept.append(case)
         kept_tokens.append(case_tokens)
+        kept_intents.append(folded_intent)
     return kept, {
         "input": len(cases),
         "kept": len(kept),
@@ -4133,18 +4143,31 @@ class OpenAICompatibleClient:
         try:
             choice = body["choices"][0]
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
-            if finish_reason in ("length", "content_filter"):
-                # A reply cut off by the length limit or
-                # stopped by a content filter is not a
-                # complete answer: returning its partial
-                # text scores a truncated reply as the
-                # model's full response and hides why it
-                # stopped. Name the terminal state as the
-                # failure it is. A missing finish reason
-                # stays accepted, as compatible local
-                # runtimes may omit it.
+            if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):
+                # A reply cut off by the length limit,
+                # stopped by a content filter, or ending
+                # in a tool or function call is not a
+                # complete answer: returning any text
+                # beside it scores a partial or tool-bound
+                # reply as the model's full response and
+                # hides why it stopped. Name the terminal
+                # state as the failure it is.
                 raise RuntimeError(
                     f"Model endpoint reply ended with finish_reason {finish_reason}"
+                )
+            if finish_reason not in (None, "stop"):
+                # Any other finish value (an unknown
+                # string, a differently-cased stop, a
+                # blank, or a non-string) names a terminal
+                # state this client cannot vouch for as a
+                # completed answer, so it fails instead of
+                # being scored as one. The untrusted value
+                # itself is not echoed. A missing or null
+                # finish reason and a plain stop stay
+                # accepted, as compatible local runtimes
+                # may omit the field.
+                raise RuntimeError(
+                    "Model endpoint reply ended with an unexpected finish_reason"
                 )
             message = choice["message"]
             refusal = message.get("refusal") if isinstance(message, dict) else None
