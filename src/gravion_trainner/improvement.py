@@ -1921,6 +1921,16 @@ def dedupe_mistakes(
         # caller error, as with a bare weights path.
         raise ValueError("mistakes must be a list of mistake records")
     kept: list[dict[str, Any]] = []
+    # Comparison data for each kept record, computed
+    # once when it is kept: recomputing the folded
+    # route, token set and bigram set of every kept
+    # record for every later candidate made dedupe
+    # quadratic in text processing on top of the pair
+    # comparisons, so the bundled mistake log took
+    # seconds per dedupe and the improve command,
+    # which dedupes several times, took over a minute.
+    kept_comparisons: list[tuple[str, set[str], set[tuple[str, str]]]] = []
+    exact_threshold = _exact_threshold(near_threshold)
     fingerprints: set[str] = set()
     duplicates: list[dict[str, Any]] = []
     for mistake in mistakes:
@@ -1988,17 +1998,18 @@ def dedupe_mistakes(
             return pairs
 
         bigrams = _bigrams(mistake)
+        # Route padding carries no meaning (30 Nov
+        # 2026 cycle): the fingerprint strips the
+        # route, so the near-duplicate route check
+        # strips it too instead of treating " chat "
+        # and "chat" as different routes. The candidate
+        # route folds once here, as each kept route
+        # folded once when it was kept.
+        folded_route = _fold_route_name(mistake.get("route", "unknown"))
         near = False
-        for existing in kept:
-            # Route padding carries no meaning (30 Nov
-            # 2026 cycle): the fingerprint strips the
-            # route, so the near-duplicate route check
-            # strips it too instead of treating " chat "
-            # and "chat" as different routes.
-            if _fold_route_name(existing.get("route", "unknown")) != _fold_route_name(mistake.get("route", "unknown")):
+        for existing_route, existing_tokens, existing_bigrams in kept_comparisons:
+            if existing_route != folded_route:
                 continue
-            existing_tokens = _mistake_tokens(existing)
-            existing_bigrams = _bigrams(existing)
             # Decide on the exact fraction, report the
             # rounded one: converting the threshold or
             # the similarity to float first can move a
@@ -2011,7 +2022,7 @@ def dedupe_mistakes(
             else:
                 similarity = Fraction(0)
             if tokens and existing_tokens:
-                if similarity >= _exact_threshold(near_threshold):
+                if similarity >= exact_threshold:
                     duplicates.append(
                         {"prompt": mistake.get("prompt", ""), "kind": "near", "similarity": round(float(similarity), 4)}
                     )
@@ -2021,6 +2032,7 @@ def dedupe_mistakes(
             continue
         fingerprints.add(fingerprint)
         kept.append(mistake)
+        kept_comparisons.append((folded_route, tokens, bigrams))
     return kept, {"input": len(mistakes), "kept": len(kept), "removed": len(duplicates), "duplicates": duplicates}
 
 

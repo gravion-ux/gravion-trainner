@@ -4131,7 +4131,32 @@ class OpenAICompatibleClient:
             raise RuntimeError(f"Model endpoint request failed: {exc.__class__.__name__}") from exc
 
         try:
-            content = body["choices"][0]["message"]["content"]
+            choice = body["choices"][0]
+            finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+            if finish_reason in ("length", "content_filter"):
+                # A reply cut off by the length limit or
+                # stopped by a content filter is not a
+                # complete answer: returning its partial
+                # text scores a truncated reply as the
+                # model's full response and hides why it
+                # stopped. Name the terminal state as the
+                # failure it is. A missing finish reason
+                # stays accepted, as compatible local
+                # runtimes may omit it.
+                raise RuntimeError(
+                    f"Model endpoint reply ended with finish_reason {finish_reason}"
+                )
+            message = choice["message"]
+            refusal = message.get("refusal") if isinstance(message, dict) else None
+            if isinstance(refusal, str) and refusal.strip():
+                # A refusal carries no answer even when
+                # the content beside it is empty text:
+                # returning that empty string scores the
+                # refusal as an ordinary wrong answer
+                # instead of naming it. The refusal text
+                # itself is not echoed into the error.
+                raise RuntimeError("Model endpoint returned a refusal")
+            content = message["content"]
             if isinstance(content, str):
                 return content
             if isinstance(content, list):

@@ -4014,6 +4014,45 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(report["kept"], 2)
         self.assertEqual(len(kept), 2)
 
+    def test_dedupe_mistakes_computes_kept_comparison_data_once(self):
+        # Each kept record's folded route, tokens and
+        # bigrams were recomputed for every later
+        # candidate, so deduping the bundled mistake
+        # log took seconds and the improve command,
+        # which dedupes several times, took over a
+        # minute. Kept comparison data is computed
+        # once: tokenizing happens once per candidate
+        # record, not once per compared pair, and the
+        # verdicts stay the same.
+        from unittest import mock
+
+        from gravion_trainner import improvement
+
+        records = [
+            {
+                "prompt": f"prompt number {index} about topic {index}",
+                "rejected": f"rejected answer {index} entirely wrong",
+                "corrected": f"corrected answer {index} fully right",
+                "route": "chat",
+            }
+            for index in range(12)
+        ]
+        near = dict(records[0], prompt="prompt number 0 about topic 0 please")
+        calls = []
+        real_tokens = improvement._mistake_tokens
+
+        def counting_tokens(record):
+            calls.append(record)
+            return real_tokens(record)
+
+        with mock.patch.object(
+            improvement, "_mistake_tokens", side_effect=counting_tokens
+        ):
+            kept, report = dedupe_mistakes(records + [near])
+        self.assertEqual(len(kept), 12)
+        self.assertEqual(report["duplicates"][0]["kind"], "near")
+        self.assertEqual(len(calls), 13)
+
     def test_dedupe_mistakes_keeps_records_rejecting_different_outputs(self):
         # Near-duplicate scoring read only the prompt
         # and correction, so two mistakes rejecting
