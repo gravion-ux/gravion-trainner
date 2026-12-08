@@ -968,6 +968,59 @@ class ParameterTests(unittest.TestCase):
         }
         self.assertEqual(len(mistake_fingerprint(clean)), 64)
 
+    def test_colon_semicolon_and_comma_impostor_mistake_routes_rejected(self):
+        # A colon-, semicolon- or comma-shaped character
+        # reads as the separator in listings yet compares
+        # as a different route, so it splits one route
+        # into two groups nobody can tell apart in
+        # listings: the loader and the direct-caller paths
+        # all reject it, while a route carrying a plain
+        # colon, semicolon or comma fingerprints as before.
+        # The endpoint validators already rejected all
+        # three families, but the mistake routes carried
+        # no colon, semicolon or comma check at all.
+        for bad_char, pattern in (
+            ("\uff1a", "colon impersonator"),
+            ("\u2236", "colon impersonator"),
+            ("\u0589", "colon impersonator"),
+            ("\ufe13", "colon impersonator"),
+            ("\uff1b", "semicolon impersonator"),
+            ("\u061b", "semicolon impersonator"),
+            ("\u1364", "semicolon impersonator"),
+            ("\u204f", "semicolon impersonator"),
+            ("\u236e", "semicolon impersonator"),
+            ("\u2e35", "semicolon impersonator"),
+            ("\uff0c", "comma impersonator"),
+            ("\u3001", "comma impersonator"),
+            ("\u060c", "comma impersonator"),
+            ("\uff64", "comma impersonator"),
+            ("\u2e32", "comma impersonator"),
+            ("\u2e34", "comma impersonator"),
+        ):
+            record = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": "chat" + bad_char + "support",
+            }
+            with self.assertRaisesRegex(ValueError, pattern):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, pattern):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "mistakes.jsonl"
+                log.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, pattern):
+                    load_mistakes(log)
+        for plain_route in ("chat:support", "chat;support", "chat,support"):
+            clean = {
+                "prompt": "hi",
+                "rejected": "bad",
+                "corrected": "good",
+                "route": plain_route,
+            }
+            self.assertEqual(len(mistake_fingerprint(clean)), 64)
+
     def test_new_compatibility_and_lookalike_characters_in_mistake_routes_rejected(self):
         # A Roman numeral, superscript or subscript,
         # ordinal indicator, ligature, letterlike symbol,
@@ -3088,6 +3141,52 @@ class ParameterTests(unittest.TestCase):
                         "r" + bad_char + "s": lambda _p: "hi",
                     },
                 )
+
+    def test_dialogue_cross_check_rejects_colon_semicolon_and_comma_impostor_responder_names(self):
+        # A responder name carrying a colon-, semicolon-
+        # or comma-shaped character reads as the plain
+        # spelling in the report yet keys scores
+        # separately, so it reports one responder as two
+        # the same way a fullwidth letter does. The
+        # endpoint validators already rejected all three
+        # families, but the responder names carried no
+        # colon, semicolon or comma check at all, while a
+        # name carrying a plain colon, semicolon or comma
+        # still cross-checks.
+        from gravion_trainner.evaluator import EvalCase
+
+        cases = [EvalCase(case_id="c1", prompt="hi", expected_contains=["hi"])]
+        for bad_char, family in (
+            ("\uff1a", "colon impersonator"),
+            ("\u2236", "colon impersonator"),
+            ("\u0589", "colon impersonator"),
+            ("\ufe13", "colon impersonator"),
+            ("\uff1b", "semicolon impersonator"),
+            ("\u061b", "semicolon impersonator"),
+            ("\u1364", "semicolon impersonator"),
+            ("\u204f", "semicolon impersonator"),
+            ("\u236e", "semicolon impersonator"),
+            ("\u2e35", "semicolon impersonator"),
+            ("\uff0c", "comma impersonator"),
+            ("\u3001", "comma impersonator"),
+            ("\u060c", "comma impersonator"),
+            ("\uff64", "comma impersonator"),
+            ("\u2e32", "comma impersonator"),
+            ("\u2e34", "comma impersonator"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    cases,
+                    {
+                        "a": lambda _p: "hi",
+                        "r" + bad_char + "s": lambda _p: "hi",
+                    },
+                )
+        for plain_name in ("r:s", "r;s", "r,s"):
+            report = dialogue_cross_check(
+                cases, {"a": lambda _p: "hi", plain_name: lambda _p: "hi"}
+            )
+            self.assertEqual(report["disagreements"], [])
 
     def test_dialogue_cross_check_uses_raw_coverage_not_rounded_score(self):
         # 19,999 of 20,000 phrases reports score 1.0

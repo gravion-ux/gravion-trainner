@@ -253,10 +253,58 @@ def _contains_angle_impostor(value: str) -> bool:
     )
 
 
+def _contains_colon_impostor(value: str) -> bool:
+    # A colon-shaped character reads as the colon
+    # separator in listings yet compares as a different
+    # route, so it impersonates the colon spelling the
+    # same way an angle impostor does. Only the
+    # fullwidth, ratio, Armenian full stop and vertical
+    # forms are listed; the modifier-letter and small-form
+    # colons are already named by the lookalike and
+    # compatibility checks, and the ASCII colon stays
+    # valid.
+    return any(
+        char in "\uff1a\u2236\u0589\ufe13"
+        for char in value
+    )
+
+
+def _contains_semicolon_impostor(value: str) -> bool:
+    # A semicolon-shaped character reads as the
+    # parameter separator in listings yet compares as a
+    # different route, so it impersonates the
+    # semicolon spelling the same way a colon impostor
+    # does. Only the fullwidth, Arabic, Ethiopic,
+    # reversed, APL and turned forms are listed; the
+    # ASCII semicolon stays valid.
+    return any(
+        char in "\uff1b\u061b\u1364\u204f\u236e\u2e35"
+        for char in value
+    )
+
+
+def _contains_comma_impostor(value: str) -> bool:
+    # A comma-shaped character reads as the list
+    # separator in listings yet compares as a different
+    # route, so it impersonates the comma spelling the
+    # same way a semicolon impostor does. Only the
+    # fullwidth, ideographic, Arabic, halfwidth
+    # ideographic, turned and raised forms are listed;
+    # the small-form commas are already named by the
+    # compatibility check and the single low-9 quote by
+    # the quote check, the vertical presentation forms
+    # are vertical variants rather than comma shapes in
+    # listings, and the ASCII comma stays valid.
+    return any(
+        char in "\uff0c\u3001\u060c\uff64\u2e32\u2e34"
+        for char in value
+    )
+
+
 def _contains_pipe_impostor(value: str) -> bool:
     # A pipe-shaped character reads as the shell pipe separator in
     # listings yet compares as a different identity, so it
-    # impersonates the piped spelling the same way an angle impostor
+    # impersonates the piped spelling the same way a comma impostor
     # does. Only the fullwidth, divides, double vertical line, light
     # vertical bar, left vertical box line, dental click and modifier-
     # letter vertical line forms are listed; the ASCII pipe stays
@@ -825,11 +873,38 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(route):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a
+            # different route, so it splits one route
+            # into two groups the same way an angle
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(route):
+            # A semicolon-shaped character reads as the
+            # parameter separator in listings yet compares
+            # as a different route, so it splits one route
+            # into two groups the same way a colon
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain semicolon impersonator characters"
+            )
+        if _contains_comma_impostor(route):
+            # A comma-shaped character reads as the list
+            # separator in listings yet compares as a
+            # different route, so it splits one route
+            # into two groups the same way a semicolon
+            # impostor does.
+            raise ValueError(
+                f"Line {line_number}: route must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(route):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
             # identity, so it impersonates the piped spelling the same
-            # way an angle impostor does.
+            # way a comma impostor does.
             raise ValueError(
                 f"Line {line_number}: route must not contain pipe impersonator characters"
             )
@@ -1159,11 +1234,38 @@ def _fold_route_name(value: Any) -> str:
             raise ValueError(
                 "mistake route must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(value):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a
+            # different identity, so it impersonates the
+            # colon spelling the same way an angle
+            # impostor does.
+            raise ValueError(
+                "mistake route must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(value):
+            # A semicolon-shaped character reads as the
+            # parameter separator in listings yet compares
+            # as a different identity, so it impersonates
+            # the semicolon spelling the same way a colon
+            # impostor does.
+            raise ValueError(
+                "mistake route must not contain semicolon impersonator characters"
+            )
+        if _contains_comma_impostor(value):
+            # A comma-shaped character reads as the list
+            # separator in listings yet compares as a
+            # different identity, so it impersonates the
+            # comma spelling the same way a semicolon
+            # impostor does.
+            raise ValueError(
+                "mistake route must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(value):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
             # identity, so it impersonates the piped spelling the same
-            # way an angle impostor does.
+            # way a comma impostor does.
             raise ValueError(
                 "mistake route must not contain pipe impersonator characters"
             )
@@ -2260,11 +2362,36 @@ def dialogue_cross_check(
             raise ValueError(
                 "Responder names must not contain angle impersonator characters"
             )
+        if _contains_colon_impostor(responder_name):
+            # A colon-shaped character reads as the colon
+            # separator in listings yet compares as a
+            # different responder, so it reports one responder
+            # as two the same way an angle impostor does.
+            raise ValueError(
+                "Responder names must not contain colon impersonator characters"
+            )
+        if _contains_semicolon_impostor(responder_name):
+            # A semicolon-shaped character reads as the
+            # parameter separator in listings yet compares
+            # as a different responder, so it reports one
+            # responder as two the same way a colon
+            # impostor does.
+            raise ValueError(
+                "Responder names must not contain semicolon impersonator characters"
+            )
+        if _contains_comma_impostor(responder_name):
+            # A comma-shaped character reads as the list
+            # separator in listings yet compares as a
+            # different responder, so it reports one responder
+            # as two the same way a semicolon impostor does.
+            raise ValueError(
+                "Responder names must not contain comma impersonator characters"
+            )
         if _contains_pipe_impostor(responder_name):
             # A pipe-shaped character reads as the shell pipe
             # separator in listings yet compares as a different
             # identity, so it impersonates the piped spelling the same
-            # way an angle impostor does.
+            # way a comma impostor does.
             raise ValueError(
                 "Responder names must not contain pipe impersonator characters"
             )
