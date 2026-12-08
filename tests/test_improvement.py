@@ -3463,6 +3463,43 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, family):
                     count_catalog_parameters(catalog)
 
+    def test_responder_and_catalog_reject_enclosed_supplement_segmented_cjk_vertical_and_ellipsis(self):
+        # An enclosed supplement digit, segmented
+        # digit, CJK vertical form or ellipsis keys
+        # scores or catalog totals under a spelling
+        # nobody can match to the stated one:
+        # responder names and catalog model ids
+        # reject each, the wavy low line still
+        # fails as an underscore, and plain ASCII
+        # names stay valid.
+        case = EvalCase("c1", "hi", ["hi"], "chat")
+        for bad_char, family in (
+            ("\U0001f100", "enclosed supplement digit"),
+            ("\U0001f10b", "enclosed supplement zero"),
+            ("\U0001f110", "parenthesized Latin"),
+            ("\U0001fbf0", "segmented digit"),
+            ("\ufe30", "CJK vertical form"),
+            ("\ufe35", "CJK vertical form"),
+            ("\ufe4f", "underscore"),
+            ("\u2025", "ellipsis"),
+            ("\u2026", "ellipsis"),
+        ):
+            with self.assertRaisesRegex(ValueError, family):
+                dialogue_cross_check(
+                    [case],
+                    {"resp" + bad_char + "one": lambda prompt: "hi", "other": lambda prompt: "hi"},
+                )
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": "chat" + bad_char + "support", "parameter_count": 10}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, family):
+                    count_catalog_parameters(catalog)
+
     def test_dialogue_cross_check_rejects_new_compatibility_and_lookalike_responder_names(self):
         # A responder name carrying a Roman numeral,
         # superscript or subscript, ordinal indicator,

@@ -2477,6 +2477,37 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_enclosed_supplement_segmented_cjk_vertical_and_ellipsis_in_intent_names_rejected(self):
+        # An enclosed supplement digit, segmented
+        # digit, CJK vertical form or ellipsis
+        # splits one intent into two groups nobody
+        # can tell apart: record labels and quoted
+        # summaries reject each, the wavy low line
+        # still fails as an underscore, and clean
+        # names score as before.
+        for bad_char, family in (
+            ("\U0001f100", "enclosed supplement digit"),
+            ("\U0001f10b", "enclosed supplement zero"),
+            ("\U0001f110", "parenthesized Latin"),
+            ("\U0001fbf0", "segmented digit"),
+            ("\ufe30", "CJK vertical form"),
+            ("\ufe35", "CJK vertical form"),
+            ("\ufe4f", "underscore"),
+            ("\u2025", "ellipsis"),
+            ("\u2026", "ellipsis"),
+        ):
+            bad_intent = "ch" + bad_char + "t"
+            with self.assertRaisesRegex(ValueError, family):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, family):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+        report = accuracy_report(
+            [{"expected_intent": "chat", "predicted_intent": "chat"}]
+        )
+        self.assertEqual(report["accuracy"], 1.0)
+
     def test_cyrillic_and_greek_lookalikes_in_intent_names_rejected(self):
         # An intent name is matched across records and
         # reports, so a lookalike letter splits one

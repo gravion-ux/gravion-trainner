@@ -796,6 +796,69 @@ class LookalikeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, family):
                 dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
 
+    def test_dataset_fingerprint_and_dedupe_reject_enclosed_supplement_and_segmented_digits(self):
+        # An enclosed supplement digit or zero,
+        # parenthesized Latin letter or segmented
+        # digit reads as the plain digit or letter
+        # in listings yet compares as a different
+        # case, so each impersonates the clean id;
+        # project identities already rejected all
+        # four families, while plain ASCII stays
+        # valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\U0001f100", "enclosed supplement digit"),
+            ("\U0001f10b", "enclosed supplement zero"),
+            ("\U0001f110", "parenthesized Latin"),
+            ("\U0001fbf0", "segmented digit"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
+    def test_dataset_fingerprint_and_dedupe_reject_cjk_vertical_and_ellipsis_forms(self):
+        # A CJK vertical form or ellipsis reads as
+        # the plain punctuation in listings yet
+        # compares as a different case, so it
+        # impersonates the clean id; project
+        # identities already rejected both
+        # families, the wavy low line still fails
+        # as an underscore, and plain ASCII
+        # punctuation stays valid.
+        from gravion_trainner.evaluator import case_fingerprint, dedupe_cases
+
+        for bad_char, family in (
+            ("\ufe30", "CJK vertical form"),
+            ("\ufe35", "CJK vertical form"),
+            ("\ufe4f", "underscore"),
+            ("\u2025", "ellipsis"),
+            ("\u2026", "ellipsis"),
+        ):
+            rows = (
+                '{"id": "case-1", "prompt": "p", "expected_contains": ["x"]}\n'
+                '{"id": "c' + bad_char + 'se-2", "prompt": "q", "expected_contains": ["y"]}\n'
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "dataset.jsonl"
+                path.write_text(rows, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, family):
+                    load_dataset(path)
+            with self.assertRaisesRegex(ValueError, family):
+                case_fingerprint(EvalCase("a", "p", ["x"], "ch" + bad_char + "t"))
+            with self.assertRaisesRegex(ValueError, family):
+                dedupe_cases([EvalCase("c" + bad_char + "se-1", "p", ["x"], "chat")])
+
     def test_dataset_fingerprint_and_dedupe_reject_lookalike_letters(self):
         # A small capital, IPA extension, spacing
         # modifier or Latin Extended letter reads as the

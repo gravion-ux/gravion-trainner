@@ -532,6 +532,22 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # wrong reason, the way it already skips
             # the small-form dashes and dots.
             continue
+        if _contains_underscore_impostor(char):
+            # A CJK vertical low line (U+FE33/U+FE34,
+            # U+FE4D-U+FE4F) is both a CJK vertical
+            # form and an underscore: the underscore
+            # check below names it as an underscore,
+            # so this check skips it here instead of
+            # claiming it first with the wrong reason,
+            # the way it already skips the dashes.
+            continue
+        if _contains_tilde_impostor(char):
+            # A wavy overline (U+FE4B) is both a CJK
+            # vertical form and a tilde: the tilde
+            # check below names it as a tilde, so
+            # this check skips it here instead of
+            # claiming it first with the wrong reason.
+            continue
         if "\uff66" <= char <= "\uff9d":
             return "halfwidth Katakana"
         if "\ufe50" <= char <= "\ufe6b":
@@ -592,6 +608,54 @@ def _compatibility_impostor_family(value: str) -> str | None:
             # is skipped above so the colon check
             # names it as a colon.
             return "vertical presentation form"
+        if "\U0001f100" <= char <= "\U0001f10a":
+            # An enclosed supplement digit folds
+            # only to a digit with a full stop or
+            # comma, so the enclosed check above
+            # (which stops at the enclosed
+            # alphanumerics block) never sees it,
+            # as project identities already
+            # reject it.
+            return "enclosed supplement digit"
+        if "\U0001f10b" <= char <= "\U0001f10d":
+            # A circled zero variant sits just
+            # past the enclosed supplement digit
+            # range above, so that check never
+            # sees it either, as project
+            # identities already reject it.
+            return "enclosed supplement zero"
+        if "\U0001f110" <= char <= "\U0001f129":
+            # A parenthesized Latin letter folds
+            # only to a bracketed plain letter,
+            # so no other check here ever sees
+            # it, as project identities already
+            # reject it.
+            return "parenthesized Latin"
+        if "\U0001fbf0" <= char <= "\U0001fbf9":
+            # A segmented digit folds only to
+            # the plain digit, so no other check
+            # here ever sees it, as project
+            # identities already reject it.
+            return "segmented digit"
+        if "\ufe30" <= char <= "\ufe4f":
+            # A CJK vertical form folds only to
+            # the punctuation or line it stands
+            # for, and the vertical check above
+            # stops at the vertical forms block,
+            # as project identities already
+            # reject it. The low-line and wavy
+            # forms are skipped above so the
+            # underscore and tilde checks still
+            # name them.
+            return "CJK vertical form"
+        if char in "\u2025\u2026\u22ef":
+            # An ellipsis-shaped symbol reads as
+            # the repeated dot separator yet
+            # carries no ASCII dot, so the dot
+            # check below never sees it, as
+            # project identities already reject
+            # it.
+            return "ellipsis"
     return None
 
 
