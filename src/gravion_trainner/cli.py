@@ -19,13 +19,13 @@ from .evaluator import (
     load_dataset,
 )
 from .improvement import (
-    build_preference_pairs,
+    _preference_pairs_from_unique,
+    _regression_cases_from_unique,
+    _summarize_mistakes,
     dedupe_mistakes,
     dialogue_cross_check,
     load_mistakes,
-    mistake_regression_cases,
     propose_methods,
-    summarize_mistakes,
 )
 from .parameters import (
     DEFAULT_TARGET_PARAMETERS,
@@ -192,13 +192,17 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "improve":
             mistakes = load_mistakes(args.mistakes)
-            summary = summarize_mistakes(mistakes)
-            _, dedup = dedupe_mistakes(mistakes)
-            regression_cases = mistake_regression_cases(mistakes)
+            # One dedupe feeds the summary, the pairs
+            # and the regression cases: deduping the
+            # same records once per section repeated
+            # the same verdicts several times per run.
+            unique, dedup = dedupe_mistakes(mistakes)
+            summary = _summarize_mistakes(mistakes, unique, dedup)
+            regression_cases = _regression_cases_from_unique(unique)
             payload = {
                 "summary": summary,
                 "dedup": dedup,
-                "preference_pairs": build_preference_pairs(mistakes),
+                "preference_pairs": _preference_pairs_from_unique(unique),
                 "regression_cases": [
                     {"id": case.case_id, "intent": case.intent, "prompt": case.prompt, "expected_contains": case.expected_contains}
                     for case in regression_cases

@@ -254,6 +254,38 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "refusal": "  "}}]}
         self.assertEqual(client.complete("hello"), "answer")
 
+    def test_refusal_and_malformed_content_parts_are_not_dropped(self):
+        # A refusal part beside text was dropped and
+        # the text scored as the answer, and a text
+        # part without text (or a part that is not an
+        # object) beside text was dropped the same
+        # way, scoring a partial reply as complete.
+        # A blank refusal part and a non-text
+        # modality part beside text stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for content in (
+            [{"type": "text", "text": "one"}, {"type": "refusal", "refusal": "cannot help"}],
+            [{"type": "refusal", "refusal": "cannot help"}],
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+            with self.assertRaisesRegex(RuntimeError, "returned a refusal"):
+                client.complete("hello")
+        for content in (
+            [{"type": "text", "text": "one"}, {"type": "text", "text": 123}],
+            [{"type": "text", "text": "one"}, {"type": "text"}],
+            [{"type": "text", "text": "one"}, "junk"],
+            [{"type": "text", "text": "one"}, {"type": "refusal"}],
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for content, expected in (
+            ([{"type": "text", "text": "one"}, {"type": "refusal", "refusal": "  "}], "one"),
+            ([{"type": "text", "text": "one"}, {"type": "image", "image": "x"}, {"type": "text", "text": "two"}], "onetwo"),
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+            self.assertEqual(client.complete("hello"), expected)
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

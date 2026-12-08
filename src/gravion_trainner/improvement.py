@@ -2052,6 +2052,16 @@ def build_preference_pairs(mistakes: list[dict[str, Any]]) -> list[dict[str, Any
     inflate the training signal.
     """
     unique, _ = dedupe_mistakes(mistakes)
+    return _preference_pairs_from_unique(unique)
+
+
+def _preference_pairs_from_unique(
+    unique: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    # Callers that already deduped (the summary and
+    # the improve command) build pairs from that one
+    # dedupe instead of deduping the same records
+    # again for the same verdicts.
     return [
         {
             "prompt": mistake["prompt"],
@@ -2100,6 +2110,15 @@ def _key_terms(text: str) -> list[str]:
 def mistake_regression_cases(mistakes: list[dict[str, Any]]) -> list[EvalCase]:
     """Turn fixed mistakes into regression cases keyed to corrected outputs."""
     unique, _ = dedupe_mistakes(mistakes)
+    return _regression_cases_from_unique(unique)
+
+
+def _regression_cases_from_unique(
+    unique: list[dict[str, Any]],
+) -> list[EvalCase]:
+    # As with preference pairs, a caller holding the
+    # one dedupe result reuses it instead of deduping
+    # the same records again.
     cases: list[EvalCase] = []
     for index, mistake in enumerate(unique, start=1):
         if _normalized_output(mistake["rejected"]) == _normalized_output(mistake["corrected"]):
@@ -2206,6 +2225,17 @@ def check_mistake_regressions(
 
 def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
     """Summarize mistake numbers: route counts, weakest route and margins."""
+    return _summarize_mistakes(mistakes)
+
+
+def _summarize_mistakes(
+    mistakes: list[dict[str, Any]],
+    unique: list[dict[str, Any]] | None = None,
+    dedup: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    # A caller that already deduped these records
+    # (the improve command) passes that one result
+    # in instead of the summary deduping them again.
     if not isinstance(mistakes, (list, tuple)):
         # A bare string or mapping is not a list of
         # records: iterating it would count its
@@ -2289,7 +2319,8 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         after = exact_score(mistake.get("score_after"))
         if before is not None and after is not None:
             margins.append(after - before)
-    _, dedup = dedupe_mistakes(mistakes)
+    if unique is None or dedup is None:
+        unique, dedup = dedupe_mistakes(mistakes)
     route_scores: dict[str, list[Fraction]] = {}
     for mistake in mistakes:
         score = exact_score(mistake.get("score_after"))
@@ -2339,7 +2370,7 @@ def summarize_mistakes(mistakes: list[dict[str, Any]]) -> dict[str, Any]:
         # move the mean across a rounding boundary the
         # exact margins never cross, as in the gates.
         "average_margin": round(float(sum(margins, Fraction(0)) / len(margins)), 4) if margins else None,
-        "preference_pair_count": len(build_preference_pairs(mistakes)),
+        "preference_pair_count": len(_preference_pairs_from_unique(unique)),
     }
 
 

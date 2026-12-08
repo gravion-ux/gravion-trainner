@@ -4053,6 +4053,74 @@ class ParameterTests(unittest.TestCase):
         self.assertEqual(report["duplicates"][0]["kind"], "near")
         self.assertEqual(len(calls), 13)
 
+    def test_summarize_and_improve_dedupe_once(self):
+        # The summary deduped once for its counts and
+        # again inside the preference-pair count, and
+        # the improve command deduped the same records
+        # five times across its sections. One dedupe
+        # now feeds every section, with the same
+        # verdicts: a duplicate record still counts
+        # once in the pairs and regression cases.
+        from unittest import mock
+
+        from gravion_trainner import improvement
+
+        records = [dict(item) for item in MISTAKES] + [dict(MISTAKES[0])]
+        calls = []
+        real_dedupe = improvement.dedupe_mistakes
+
+        def counting_dedupe(mistakes):
+            calls.append(1)
+            return real_dedupe(mistakes)
+
+        with mock.patch.object(
+            improvement, "dedupe_mistakes", side_effect=counting_dedupe
+        ):
+            summary = summarize_mistakes(records)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(summary["unique_total"], len(MISTAKES))
+        self.assertEqual(summary["duplicates_removed"], 1)
+        self.assertEqual(
+            summary["preference_pair_count"],
+            len(build_preference_pairs(records)),
+        )
+        calls.clear()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mistakes = root / "mistakes.jsonl"
+            mistakes.write_text(
+                "\n".join(json.dumps(item) for item in records),
+                encoding="utf-8",
+            )
+            improve_out = root / "improve.json"
+            with mock.patch.object(
+                improvement, "dedupe_mistakes", side_effect=counting_dedupe
+            ), mock.patch.object(
+                cli, "dedupe_mistakes", side_effect=counting_dedupe
+            ), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    cli.main(
+                        [
+                            "improve",
+                            "--mistakes",
+                            str(mistakes),
+                            "--output",
+                            str(improve_out),
+                        ]
+                    ),
+                    0,
+                )
+            improve = json.loads(improve_out.read_text(encoding="utf-8"))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(improve["dedup"]["kept"], len(MISTAKES))
+        self.assertEqual(
+            len(improve["preference_pairs"]), summary["preference_pair_count"]
+        )
+        self.assertEqual(
+            len(improve["regression_cases"]),
+            len(mistake_regression_cases(records)),
+        )
+
     def test_dedupe_mistakes_keeps_records_rejecting_different_outputs(self):
         # Near-duplicate scoring read only the prompt
         # and correction, so two mistakes rejecting

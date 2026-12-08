@@ -4183,8 +4183,44 @@ class OpenAICompatibleClient:
             if isinstance(content, str):
                 return content
             if isinstance(content, list):
-                parts = [part["text"] for part in content if isinstance(part, dict)
-                         and part.get("type") == "text" and isinstance(part.get("text"), str)]
+                parts = []
+                for part in content:
+                    if not isinstance(part, dict):
+                        # A part that is not an object is a
+                        # broken response shape: dropping it
+                        # beside real text would score a
+                        # partial reply as the full answer.
+                        raise TypeError("message content part is not an object")
+                    if part.get("type") == "refusal":
+                        part_refusal = part.get("refusal")
+                        if isinstance(part_refusal, str) and part_refusal.strip():
+                            # A refusal part carries no answer
+                            # even beside text, as a refusal
+                            # field does: dropping it would
+                            # score the refusal as an ordinary
+                            # response instead of naming it.
+                            # The refusal text is not echoed.
+                            raise RuntimeError(
+                                "Model endpoint returned a refusal"
+                            )
+                        if not isinstance(part_refusal, str):
+                            raise TypeError(
+                                "message content refusal part is not text"
+                            )
+                        continue
+                    if part.get("type") == "text":
+                        if not isinstance(part.get("text"), str):
+                            # A text part without text is
+                            # malformed, not empty: dropping
+                            # it beside real text would score
+                            # a partial reply as complete.
+                            raise TypeError(
+                                "message content text part is not text"
+                            )
+                        parts.append(part["text"])
+                    # Other part types (image and similar
+                    # modalities) carry no answer text and
+                    # stay ignored beside the text parts.
                 joined = "".join(parts)
                 if not joined:
                     # A content list with no text part carries
