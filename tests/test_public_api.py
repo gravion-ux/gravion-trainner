@@ -2173,6 +2173,74 @@ class GravionTrainnerProjectSpecTests(unittest.TestCase):
         self.assertEqual(valid.name, "caf\u00e9-ai")
         self.assertEqual(valid.description, "Platform \u2764\ufe0f chat")
 
+    def test_project_identities_reject_backslash_impostor(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # The set minus U+2216 reads as the path
+        # separator in listings yet compares as a
+        # different identity, and it never folds to
+        # the ASCII backslash, so the path and
+        # compatibility checks never saw it in the
+        # name, role or capabilities.
+        for kwargs in (
+            {"name": "gravion\u2216ai"},
+            {"role": "core\u2216ai"},
+            {"capabilities": ("cha\u2216t",)},
+        ):
+            fields = {
+                "name": "gravion-ai",
+                "role": "core_ai",
+                "description": "Platform.",
+                "capabilities": ("chat",),
+            }
+            fields.update(kwargs)
+            with self.assertRaisesRegex(
+                ValueError, "backslash impersonator", msg=str(kwargs)
+            ):
+                ProjectSpec(**fields)
+
+    def test_project_identities_reject_remaining_separator_impostors(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Colon, pipe, tilde, comma, question,
+        # exclamation, plus and cross spellings the
+        # evaluator identities already rejected were
+        # still accepted as project name, role and
+        # capability spellings, filing one project
+        # under a name nobody can match to the
+        # stated one.
+        impostors = (
+            "\u0589\u2236"  # colon
+            "\u2016\u23b8\u2758"  # pipe
+            "\u223d"  # tilde
+            "\u2e32\u2e34\uff64"  # comma
+            "\u203d"  # question
+            "\u00a1"  # exclamation
+            "\u229e"  # plus
+            "\u2629\u271c"  # cross
+        )
+        for char in impostors:
+            for kwargs in (
+                {"name": f"gravion{char}ai"},
+                {"role": f"core{char}ai"},
+                {"capabilities": (f"cha{char}t",)},
+            ):
+                fields = {
+                    "name": "gravion-ai",
+                    "role": "core_ai",
+                    "description": "Platform.",
+                    "capabilities": ("chat",),
+                }
+                fields.update(kwargs)
+                with self.assertRaisesRegex(
+                    ValueError, "impersonator", msg=repr(kwargs)
+                ):
+                    ProjectSpec(**fields)
+        valid = ProjectSpec(
+            "gravion ai 2.0", "core_ai", "Platform.", ("web search",)
+        )
+        self.assertEqual(valid.name, "gravion ai 2.0")
+
 
 class GravionTrainnerCliTests(unittest.TestCase):
     def test_json_reports_reject_non_finite_numbers(self):

@@ -362,6 +362,24 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain slash impersonator characters"
                     )
+                # A backslash-shaped symbol reads as
+                # the path separator in listings yet
+                # compares as a different identity,
+                # so it impersonates the separated
+                # spelling instead of naming one
+                # project. The set minus never folds
+                # to the ASCII backslash, so the path
+                # and compatibility checks above
+                # never see it; the fullwidth reverse
+                # solidus does fold, so the
+                # compatibility check names it first.
+                if any(
+                    char in "\u2216"
+                    for char in folded_value
+                ):
+                    raise ValueError(
+                        f"Project {field_name} must not contain backslash impersonator characters"
+                    )
                 # A colon-shaped modifier reads as
                 # the drive or stream separator in
                 # listings yet compares as a
@@ -373,7 +391,7 @@ class ProjectSpec:
                 # compatibility checks above never
                 # see them.
                 if any(
-                    char in "\u02f8\u02f6\u02d0\u02d1\ua789"
+                    char in "\u02f8\u02f6\u02d0\u02d1\ua789\u0589\u2236"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -415,7 +433,7 @@ class ProjectSpec:
                 # compatibility checks above never
                 # see them.
                 if any(
-                    char in "\u01c0\u2223\u02c8\u02cc"
+                    char in "\u01c0\u2223\u02c8\u02cc\u2016\u23b8\u2758"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -432,7 +450,7 @@ class ProjectSpec:
                 # compatibility checks above never
                 # see them.
                 if any(
-                    char in "\u02dc\u223c\ufe4b"
+                    char in "\u02dc\u223c\ufe4b\u223d"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -592,7 +610,7 @@ class ProjectSpec:
                 # separator and compatibility
                 # checks above never see them.
                 if any(
-                    char in "\u060c\u066c\u2e41\u3001"
+                    char in "\u060c\u066c\u2e41\u3001\u2e32\u2e34\uff64"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -609,7 +627,7 @@ class ProjectSpec:
                 # glob and compatibility checks
                 # above never see them.
                 if any(
-                    char in "\u00bf\u061f\u2e2e"
+                    char in "\u00bf\u061f\u2e2e\u203d"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -627,7 +645,7 @@ class ProjectSpec:
                 # shell and compatibility checks
                 # above never see them.
                 if any(
-                    char in "\u01c3\u1944\u2e51\u2e53"
+                    char in "\u01c3\u1944\u2e51\u2e53\u00a1"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -768,7 +786,7 @@ class ProjectSpec:
                 # compatibility checks above
                 # never see them.
                 if any(
-                    char in "\u2795\u271a\u271b"
+                    char in "\u2795\u271a\u271b\u229e"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -785,7 +803,7 @@ class ProjectSpec:
                 # compatibility checks above
                 # never see them.
                 if any(
-                    char in "\u2715\u2716\u00d7\u2a2f"
+                    char in "\u2715\u2716\u00d7\u2a2f\u2629\u271c"
                     for char in folded_value
                 ):
                     raise ValueError(
@@ -2227,13 +2245,26 @@ class ProjectSpec:
             raise ValueError(
                 "Project capabilities must not contain slash impersonator characters"
             )
+        # A backslash-shaped symbol impersonates
+        # the path separator in capability listings
+        # while comparing as a different
+        # capability, as with the identity fields
+        # above.
+        if any(
+            char in "\u2216"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain backslash impersonator characters"
+            )
         # A colon-shaped modifier impersonates
         # the drive or stream separator in
         # capability listings while comparing as
         # a different capability, as with the
         # identity fields above.
         if any(
-            char in "\u02f8\u02f6\u02d0\u02d1\ua789"
+            char in "\u02f8\u02f6\u02d0\u02d1\ua789\u0589\u2236"
             for capability in capabilities
             for char in capability
         ):
@@ -2266,7 +2297,7 @@ class ProjectSpec:
         # as a different capability, as with the
         # identity fields above.
         if any(
-            char in "\u01c0\u2223\u02c8\u02cc"
+            char in "\u01c0\u2223\u02c8\u02cc\u2016\u23b8\u2758"
             for capability in capabilities
             for char in capability
         ):
@@ -2279,7 +2310,7 @@ class ProjectSpec:
         # capability, as with the identity fields
         # above.
         if any(
-            char in "\u02dc\u223c\ufe4b"
+            char in "\u02dc\u223c\ufe4b\u223d"
             for capability in capabilities
             for char in capability
         ):
@@ -2391,7 +2422,7 @@ class ProjectSpec:
         # different capability, as with the
         # identity fields above.
         if any(
-            char in "\u060c\u066c\u2e41\u3001"
+            char in "\u060c\u066c\u2e41\u3001\u2e32\u2e34\uff64"
             for capability in capabilities
             for char in capability
         ):
@@ -2404,7 +2435,7 @@ class ProjectSpec:
         # different capability, as with the
         # identity fields above.
         if any(
-            char in "\u00bf\u061f\u2e2e"
+            char in "\u00bf\u061f\u2e2e\u203d"
             for capability in capabilities
             for char in capability
         ):
@@ -2418,7 +2449,7 @@ class ProjectSpec:
         # different capability, as with the
         # identity fields above.
         if any(
-            char in "\u01c3\u1944\u2e51\u2e53"
+            char in "\u01c3\u1944\u2e51\u2e53\u00a1"
             for capability in capabilities
             for char in capability
         ):
@@ -2500,7 +2531,7 @@ class ProjectSpec:
         # different capability, as with the
         # identity fields above.
         if any(
-            char in "\u2795\u271a\u271b"
+            char in "\u2795\u271a\u271b\u229e"
             for capability in capabilities
             for char in capability
         ):
@@ -2513,7 +2544,7 @@ class ProjectSpec:
         # as a different capability, as with
         # the identity fields above.
         if any(
-            char in "\u2715\u2716\u00d7\u2a2f"
+            char in "\u2715\u2716\u00d7\u2a2f\u2629\u271c"
             for capability in capabilities
             for char in capability
         ):
