@@ -522,6 +522,83 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_response_metadata_is_not_scored(self):
+        # A response id, creation stamp or usage field
+        # present but malformed beside real content was
+        # ignored, scoring a reply whose provenance,
+        # timing or token accounting cannot be read as a
+        # clean answer. Valid, null and omitted metadata
+        # beside real text stays accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"index": 0, "finish_reason": "stop", "message": {"content": "answer"}}
+        for body in (
+            {"id": 123, "choices": [choice]},
+            {"id": "  ", "choices": [choice]},
+            {"id": [], "choices": [choice]},
+            {"created": "yesterday", "choices": [choice]},
+            {"created": 1700000000.5, "choices": [choice]},
+            {"created": True, "choices": [choice]},
+            {"created": -1, "choices": [choice]},
+            {"usage": "lots", "choices": [choice]},
+            {"usage": [], "choices": [choice]},
+            {"usage": {"prompt_tokens": "3"}, "choices": [choice]},
+            {"usage": {"completion_tokens": -1}, "choices": [choice]},
+            {"usage": {"total_tokens": True}, "choices": [choice]},
+            {"usage": {"total_tokens": 5.0}, "choices": [choice]},
+        ):
+            self.handler.response_body = body
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"id": "chatcmpl-1", "created": 1700000000, "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}, "choices": [choice]},
+            {"id": None, "created": None, "usage": None, "choices": [choice]},
+            {"usage": {}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_delta_beside_message_and_malformed_annotations_are_not_dropped(self):
+        # A streaming delta beside the message named two
+        # answer carriers and its words dropped silently,
+        # and annotations that were not a list of objects
+        # beside real text were ignored, scoring a reply
+        # whose citation state cannot be read as clean.
+        # A null or omitted delta and valid, empty, null
+        # or omitted annotations stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for delta in ({"content": "other"}, "junk", {}, []):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "delta": delta, "message": {"content": "answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for choice in (
+            {"finish_reason": "stop", "delta": None, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "message": {"content": "answer"}},
+        ):
+            self.handler.response_body = {"choices": [choice]}
+            self.assertEqual(client.complete("hello"), "answer")
+        for message in (
+            {"content": "answer", "annotations": "junk"},
+            {"content": "answer", "annotations": [123]},
+            {"content": "answer", "annotations": [{}]},
+            {"content": [{"type": "text", "text": "answer", "annotations": "junk"}]},
+            {"content": [{"type": "output_text", "text": "answer", "annotations": [123]}]},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for message in (
+            {"content": "answer", "annotations": [{"type": "url_citation", "url_citation": {"url": "https://example.com"}}]},
+            {"content": "answer", "annotations": []},
+            {"content": "answer", "annotations": None},
+            {"content": [{"type": "output_text", "text": "answer", "annotations": [{"type": "url_citation"}]}]},
+            {"content": [{"type": "text", "text": "answer", "annotations": []}]},
+            {"content": [{"type": "text", "text": "answer", "annotations": None}]},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

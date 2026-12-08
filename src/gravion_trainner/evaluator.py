@@ -4174,6 +4174,69 @@ class OpenAICompatibleClient:
                         raise TypeError(
                             f"response {identity_field} identity is not text"
                         )
+                response_id = body.get("id")
+                if response_id is not None and (
+                    not isinstance(response_id, str) or not response_id.strip()
+                ):
+                    # A response id that is present but not
+                    # usable text names a reply whose record
+                    # cannot be matched to the request, as a
+                    # malformed identity field does: scoring
+                    # its text files the answer under a
+                    # provenance nobody can trace. A non-blank
+                    # id, and a null or omitted id, stay
+                    # accepted, as compatible runtimes may
+                    # send neither.
+                    raise TypeError("response id is not text")
+                created = body.get("created")
+                if created is not None and (
+                    isinstance(created, bool)
+                    or not isinstance(created, int)
+                    or created < 0
+                ):
+                    # A creation stamp that is not a
+                    # non-negative epoch second cannot be
+                    # read as when the reply was made:
+                    # ignoring it beside real text scores a
+                    # reply whose timing state is broken as
+                    # a clean answer. A non-negative integer,
+                    # and a null or omitted stamp, stay
+                    # accepted.
+                    raise TypeError("response created is not a timestamp")
+                usage = body.get("usage")
+                if usage is not None and not isinstance(usage, dict):
+                    # A usage field that is not an object
+                    # cannot be read as the reply's token
+                    # accounting: ignoring it beside real
+                    # text scores a reply whose cost state
+                    # is broken as a clean answer. An object
+                    # (even an empty one), and a null or
+                    # omitted usage field, stay accepted.
+                    raise TypeError("response usage is not an object")
+                if isinstance(usage, dict):
+                    for count_field in (
+                        "prompt_tokens",
+                        "completion_tokens",
+                        "total_tokens",
+                    ):
+                        if count_field not in usage:
+                            continue
+                        count = usage[count_field]
+                        if (
+                            isinstance(count, bool)
+                            or not isinstance(count, int)
+                            or count < 0
+                        ):
+                            # A token count that is not a
+                            # non-negative integer is broken
+                            # accounting, not a zero: ignoring
+                            # it beside real text would file
+                            # the answer with costs nobody can
+                            # read. Omitted counts and other
+                            # usage detail fields stay accepted.
+                            raise TypeError(
+                                f"response usage {count_field} is not a count"
+                            )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
                 # The request asks for one completion:
@@ -4201,6 +4264,18 @@ class OpenAICompatibleClient:
                     # index stays accepted, as compatible
                     # local runtimes may omit the field.
                     raise TypeError("choice index is not zero")
+                if choice.get("delta") is not None:
+                    # A delta is the streaming-chunk carrier:
+                    # one sitting beside the message names
+                    # two answer carriers in a reply that was
+                    # never asked to stream, and returning
+                    # the message text would drop whichever
+                    # words the delta carried while scoring
+                    # the rest as the complete answer. The
+                    # delta itself is not echoed. A null or
+                    # omitted delta stays accepted, as
+                    # compatible runtimes may send one.
+                    raise TypeError("choice carries a delta beside its message")
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):
                 # A reply cut off by the length limit,
@@ -4298,6 +4373,23 @@ class OpenAICompatibleClient:
                     # beside text, and a null or omitted audio
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
+                annotations = message.get("annotations")
+                if annotations is not None and (
+                    not isinstance(annotations, list)
+                    or any(
+                        not isinstance(annotation, dict) or not annotation
+                        for annotation in annotations
+                    )
+                ):
+                    # Annotations that are not a list of
+                    # non-empty objects cannot be read as
+                    # the reply's citations: ignoring them
+                    # beside real text would score a reply
+                    # whose citation state is broken as a
+                    # clean answer. A list of annotation
+                    # objects, an empty list, and a null or
+                    # omitted field stay accepted.
+                    raise TypeError("message annotations are not a list")
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
@@ -4360,6 +4452,29 @@ class OpenAICompatibleClient:
                             # a partial reply as complete.
                             raise TypeError(
                                 "message content text part is not text"
+                            )
+                        part_annotations = part.get("annotations")
+                        if part_annotations is not None and (
+                            not isinstance(part_annotations, list)
+                            or any(
+                                not isinstance(annotation, dict)
+                                or not annotation
+                                for annotation in part_annotations
+                            )
+                        ):
+                            # A text part whose annotations
+                            # are not a list of non-empty
+                            # objects carries citations that
+                            # cannot be read, as a malformed
+                            # message annotations field does:
+                            # keeping its text would score a
+                            # reply whose citation state is
+                            # broken as a clean answer. A list
+                            # of annotation objects, an empty
+                            # list, and a null or omitted field
+                            # stay accepted.
+                            raise TypeError(
+                                "message content part annotations are not a list"
                             )
                         parts.append(part["text"])
                     # Other part types (image and similar
