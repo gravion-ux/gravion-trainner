@@ -3394,6 +3394,28 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain backslash impersonator characters"
                 )
+            if any(char.isspace() and char != " " for char in name):
+                # A non-plain-space whitespace character
+                # renders as a plain space in listings yet
+                # compares as a different identity, so it
+                # impersonates the spaced spelling the same
+                # way a backslash impostor does. Plain
+                # spaces stay valid: multi-word names use
+                # them, as the accuracy labels already
+                # reject the same characters.
+                raise ValueError(
+                    "per_intent intent names must not contain whitespace impersonator characters"
+                )
+            if _contains_decomposed(name):
+                # A decomposed spelling renders as the
+                # composed spelling in listings yet
+                # compares as a different identity, so it
+                # impersonates the composed spelling the
+                # same way a whitespace impostor does, as
+                # the accuracy labels already reject it.
+                raise ValueError(
+                    "per_intent intent names must not contain decomposed impersonator characters"
+                )
             folded_name = _fold_intent_name(name)
             if folded_name in per_intent_ranking:
                 raise ValueError(f"per_intent intent {name} is duplicated")
@@ -3863,6 +3885,28 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "weakest_intents must not contain backslash impersonator characters"
                 )
+            if any(char.isspace() and char != " " for char in item):
+                # A non-plain-space whitespace character
+                # renders as a plain space in listings yet
+                # compares as a different identity, so it
+                # impersonates the spaced spelling the same
+                # way a backslash impostor does. Plain
+                # spaces stay valid: multi-word names use
+                # them, as the accuracy labels already
+                # reject the same characters.
+                raise ValueError(
+                    "weakest_intents must not contain whitespace impersonator characters"
+                )
+            if _contains_decomposed(item):
+                # A decomposed spelling renders as the
+                # composed spelling in listings yet
+                # compares as a different identity, so it
+                # impersonates the composed spelling the
+                # same way a whitespace impostor does, as
+                # the accuracy labels already reject it.
+                raise ValueError(
+                    "weakest_intents must not contain decomposed impersonator characters"
+                )
         # A ranking names each intent once: letter case
         # and whitespace runs fold the way intent names
         # fold across reports, so "chat" beside " Chat "
@@ -4238,6 +4282,28 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain backslash impersonator characters"
             )
+        if any(char.isspace() and char != " " for char in weakest_route):
+            # A non-plain-space whitespace character
+            # renders as a plain space in listings yet
+            # compares as a different identity, so it
+            # impersonates the spaced spelling the same
+            # way a backslash impostor does. Plain
+            # spaces stay valid: multi-word names use
+            # them, as the accuracy labels already
+            # reject the same characters.
+            raise ValueError(
+                "weakest_route must not contain whitespace impersonator characters"
+            )
+        if _contains_decomposed(weakest_route):
+            # A decomposed spelling renders as the
+            # composed spelling in listings yet
+            # compares as a different identity, so it
+            # impersonates the composed spelling the
+            # same way a whitespace impostor does, as
+            # the accuracy labels already reject it.
+            raise ValueError(
+                "weakest_route must not contain decomposed impersonator characters"
+            )
         if "by_route" in report:
             # The route ranking ranks the report's route
             # counts, so the quoted weakest route must be
@@ -4569,6 +4635,28 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     # same way an at-sign impostor does.
                     raise ValueError(
                         "by_route route names must not contain backslash impersonator characters"
+                    )
+                if any(char.isspace() and char != " " for char in route_name):
+                    # A non-plain-space whitespace character
+                    # renders as a plain space in listings yet
+                    # compares as a different identity, so it
+                    # impersonates the spaced spelling the same
+                    # way a backslash impostor does. Plain
+                    # spaces stay valid: multi-word names use
+                    # them, as the accuracy labels already
+                    # reject the same characters.
+                    raise ValueError(
+                        "by_route route names must not contain whitespace impersonator characters"
+                    )
+                if _contains_decomposed(route_name):
+                    # A decomposed spelling renders as the
+                    # composed spelling in listings yet
+                    # compares as a different identity, so it
+                    # impersonates the composed spelling the
+                    # same way a whitespace impostor does, as
+                    # the accuracy labels already reject it.
+                    raise ValueError(
+                        "by_route route names must not contain decomposed impersonator characters"
                     )
                 if _fold_intent_name(route_name) in folded_counts:
                     raise ValueError(f"by_route route {route_name} is duplicated")

@@ -1146,6 +1146,26 @@ class ProjectSpec:
                     raise ValueError(
                         f"Project {field_name} must not contain squared impersonator characters"
                     )
+                # An ordinal indicator reads as the plain
+                # letter it resembles in listings yet
+                # compares as a different identity, so it
+                # impersonates the plain spelling the same
+                # way a squared letter does, as the
+                # accuracy labels already reject both.
+                if any(char in "\u00aa\u00ba" for char in folded_value):
+                    raise ValueError(
+                        f"Project {field_name} must not contain ordinal indicator impersonator characters"
+                    )
+                # A raised MC, MD or MR sign reads as the
+                # plain letters in listings yet compares
+                # as a different identity, so it
+                # impersonates the plain spelling the same
+                # way an ordinal indicator does; the
+                # squared check above ends before them.
+                if any("\U0001f16a" <= char <= "\U0001f16c" for char in folded_value):
+                    raise ValueError(
+                        f"Project {field_name} must not contain raised sign impersonator characters"
+                    )
                 # A negative circled letter reads as
                 # the plain letter in listings yet
                 # compares as a different identity, so
@@ -2822,6 +2842,34 @@ class ProjectSpec:
         ):
             raise ValueError(
                 "Project capabilities must not contain squared impersonator characters"
+            )
+        # An ordinal indicator reads as the plain
+        # letter it resembles in listings yet
+        # compares as a different identity, so it
+        # impersonates the plain spelling the same
+        # way a squared letter does, as the
+        # accuracy labels already reject both.
+        if any(
+            char in "\u00aa\u00ba"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain ordinal indicator impersonator characters"
+            )
+        # A raised MC, MD or MR sign reads as the
+        # plain letters in listings yet compares
+        # as a different identity, so it
+        # impersonates the plain spelling the same
+        # way an ordinal indicator does; the
+        # squared check above ends before them.
+        if any(
+            "\U0001f16a" <= char <= "\U0001f16c"
+            for capability in capabilities
+            for char in capability
+        ):
+            raise ValueError(
+                "Project capabilities must not contain raised sign impersonator characters"
             )
         # A negative circled letter impersonates
         # the plain letter spelling in capability

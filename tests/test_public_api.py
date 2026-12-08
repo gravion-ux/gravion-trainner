@@ -2320,3 +2320,36 @@ class GravionTrainnerCliTests(unittest.TestCase):
         signature = inspect.signature(main)
         self.assertIn("argv", signature.parameters)
         self.assertIsNone(signature.parameters["argv"].default)
+
+
+class GravionTrainnerProjectImpostorRegressionTests(unittest.TestCase):
+    def test_project_identities_reject_ordinal_and_raised_signs(self):
+        from gravion_trainner.projects import ProjectSpec
+
+        # Ordinal indicators and raised MC/MD/MR
+        # signs read as plain letters in listings yet
+        # compare as different identities, as the
+        # accuracy labels already reject both
+        # families; plain spaces and underscores
+        # stay valid.
+        for char, pattern in (
+            ("\u00aa", "ordinal indicator impersonator"),
+            ("\u00ba", "ordinal indicator impersonator"),
+            ("\U0001f16a", "raised sign impersonator"),
+            ("\U0001f16b", "raised sign impersonator"),
+            ("\U0001f16c", "raised sign impersonator"),
+        ):
+            for kwargs in (
+                {"name": f"gravion{char}ai", "role": "chat", "capabilities": ("chat",)},
+                {"name": "gravion", "role": f"cha{char}t", "capabilities": ("chat",)},
+                {"name": "gravion", "role": "chat", "capabilities": (f"cha{char}t",)},
+            ):
+                with self.assertRaisesRegex(ValueError, pattern):
+                    ProjectSpec(description="Platform.", **kwargs)
+        clean = ProjectSpec(
+            name="gravion ai",
+            role="chat_support",
+            description="Platform.",
+            capabilities=("chat support",),
+        )
+        self.assertEqual(clean.name, "gravion ai")

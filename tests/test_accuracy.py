@@ -3154,5 +3154,33 @@ class AccuracyCliTests(unittest.TestCase):
             self.assertTrue(hasattr(gravion_trainner, name))
 
 
+    def test_compact_report_rejects_whitespace_and_decomposed_names(self):
+        # The per_intent names, weakest ranking,
+        # weakest route and by_route names are quoted
+        # in logs: a non-plain-space whitespace
+        # character or a decomposed spelling names an
+        # intent or route no recomputation can match,
+        # as the accuracy labels already reject both,
+        # while a plain space and the composed
+        # spelling still compact.
+        for bad, pattern in (
+            ("chat\u00a0support", "whitespace impersonator"),
+            ("chat\u2009support", "whitespace impersonator"),
+            ("chat\u3000support", "whitespace impersonator"),
+            ("cafe\u0301", "decomposed impersonator"),
+        ):
+            for report in (
+                {"per_intent": {bad: {"accuracy": 1.0}}},
+                {"weakest_intents": [bad]},
+                {"weakest_route": bad},
+                {"weakest_route": "chat", "by_route": {bad: 1, "chat": 2}},
+            ):
+                with self.assertRaisesRegex(ValueError, pattern):
+                    compact_report(report)
+        self.assertEqual(
+            compact_report({"weakest_intents": ["chat support", "caf\u00e9"]})["weakest"],
+            ["chat support", "caf\u00e9"],
+        )
+
 if __name__ == "__main__":
     unittest.main()
