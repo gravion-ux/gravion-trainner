@@ -4182,6 +4182,19 @@ class OpenAICompatibleClient:
                     "Model endpoint reply ended with an unexpected finish_reason"
                 )
             message = choice["message"]
+            if isinstance(message, dict):
+                role = message.get("role")
+                if role is not None and role != "assistant":
+                    # Only an assistant message carries the
+                    # model's answer: text under a tool,
+                    # user, or malformed role is some other
+                    # party's words, and returning it scores
+                    # them as the model's response. The
+                    # untrusted role value is not echoed. An
+                    # omitted or null role stays accepted,
+                    # as compatible local runtimes may omit
+                    # the field.
+                    raise TypeError("message role is not assistant")
             refusal = message.get("refusal") if isinstance(message, dict) else None
             if isinstance(refusal, str) and refusal.strip():
                 # A refusal carries no answer even when
@@ -4217,6 +4230,15 @@ class OpenAICompatibleClient:
                     raise TypeError("message function_call is empty")
             content = message["content"]
             if isinstance(content, str):
+                if not content.strip():
+                    # Blank string content carries no
+                    # answer, exactly as a content list
+                    # with no text part does: returning it
+                    # scores a broken response shape as an
+                    # ordinary empty answer instead of
+                    # naming it. Padded real text is
+                    # returned untouched.
+                    raise TypeError("message content is blank")
                 return content
             if isinstance(content, list):
                 parts = []
@@ -4264,12 +4286,14 @@ class OpenAICompatibleClient:
                     # modalities) carry no answer text and
                     # stay ignored beside the text parts.
                 joined = "".join(parts)
-                if not joined:
-                    # A content list with no text part carries
-                    # no answer: returning an empty string
+                if not joined.strip():
+                    # A content list with no text part, or
+                    # only blank text parts, carries no
+                    # answer: returning the blank string
                     # would score it as an ordinary wrong
                     # answer instead of naming the broken
-                    # response shape.
+                    # response shape, as blank string
+                    # content already fails.
                     raise TypeError("message content has no text part")
                 return joined
             raise TypeError("message content is not text")
