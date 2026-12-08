@@ -286,6 +286,69 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
             self.assertEqual(client.complete("hello"), expected)
 
+    def test_output_text_parts_are_read_as_answer_text(self):
+        # A content part spelled output_text carries
+        # answer text: ignoring it failed a reply made
+        # only of such parts as having no text part and
+        # dropped it beside a text part, scoring a
+        # partial reply as complete. A malformed
+        # output_text part is broken, not empty, and
+        # image parts beside it stay ignored.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for content, expected in (
+            ([{"type": "output_text", "text": "hello"}], "hello"),
+            ([{"type": "text", "text": "one"}, {"type": "output_text", "text": "two"}], "onetwo"),
+            ([{"type": "output_text", "text": "one"}, {"type": "image", "image": "x"}], "one"),
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+            self.assertEqual(client.complete("hello"), expected)
+        for content in (
+            [{"type": "text", "text": "one"}, {"type": "output_text", "text": 123}],
+            [{"type": "output_text"}],
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+
+    def test_tool_call_message_is_named_not_scored(self):
+        # A message carrying tool_calls or a legacy
+        # function_call is tool-bound even when
+        # finish_reason says stop or is omitted and text
+        # sits beside the call: returning that text
+        # scored it as the complete answer. Empty or
+        # null call fields beside text stay accepted,
+        # and malformed call fields are broken shapes.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        call = {"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+        for message in (
+            {"content": "partial", "tool_calls": [call]},
+            {"content": None, "tool_calls": [call]},
+            {"content": "partial", "function_call": {"name": "f", "arguments": "{}"}},
+        ):
+            for finish in ("stop", None):
+                choice = {"message": message}
+                if finish is not None:
+                    choice["finish_reason"] = finish
+                self.handler.response_body = {"choices": [choice]}
+                with self.assertRaisesRegex(RuntimeError, "carried a tool call"):
+                    client.complete("hello")
+        for message in (
+            {"content": "answer", "tool_calls": []},
+            {"content": "answer", "tool_calls": None},
+            {"content": "answer", "function_call": None},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+        for message in (
+            {"content": "answer", "tool_calls": "f"},
+            {"content": "answer", "function_call": "f"},
+            {"content": "answer", "function_call": {}},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

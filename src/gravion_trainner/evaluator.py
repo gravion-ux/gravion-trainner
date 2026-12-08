@@ -4179,6 +4179,30 @@ class OpenAICompatibleClient:
                 # instead of naming it. The refusal text
                 # itself is not echoed into the error.
                 raise RuntimeError("Model endpoint returned a refusal")
+            if isinstance(message, dict):
+                tool_calls = message.get("tool_calls")
+                function_call = message.get("function_call")
+                if (isinstance(tool_calls, list) and tool_calls) or (
+                    isinstance(function_call, dict) and function_call
+                ):
+                    # A message carrying a tool or function
+                    # call is not a completed answer even
+                    # when finish_reason says stop or is
+                    # omitted and text sits beside the call:
+                    # returning that text scores a tool-bound
+                    # reply as the model's full response.
+                    # The call itself is not echoed.
+                    raise RuntimeError(
+                        "Model endpoint reply carried a tool call"
+                    )
+                if tool_calls is not None and not isinstance(tool_calls, list):
+                    raise TypeError("message tool_calls is not a list")
+                if function_call is not None and not isinstance(
+                    function_call, dict
+                ):
+                    raise TypeError("message function_call is not an object")
+                if isinstance(function_call, dict) and not function_call:
+                    raise TypeError("message function_call is empty")
             content = message["content"]
             if isinstance(content, str):
                 return content
@@ -4208,7 +4232,13 @@ class OpenAICompatibleClient:
                                 "message content refusal part is not text"
                             )
                         continue
-                    if part.get("type") == "text":
+                    if part.get("type") in ("text", "output_text"):
+                        # Compatible endpoints also spell an
+                        # answer text part output_text:
+                        # ignoring it dropped that text beside
+                        # a text part (scoring a partial reply
+                        # as complete) and failed a reply made
+                        # only of such parts as having no text.
                         if not isinstance(part.get("text"), str):
                             # A text part without text is
                             # malformed, not empty: dropping
