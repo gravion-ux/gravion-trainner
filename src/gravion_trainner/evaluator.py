@@ -4463,6 +4463,22 @@ class OpenAICompatibleClient:
                     # compatible runtimes spell their native
                     # terminal states their own way.
                     raise TypeError("choice native_finish_reason is not text")
+                stop_reason = choice.get("stop_reason")
+                if stop_reason is not None and (
+                    not isinstance(stop_reason, str)
+                    or not stop_reason.strip()
+                ):
+                    # A stop reason that is present but not
+                    # usable text names a terminal state
+                    # nobody can read, as a malformed native
+                    # finish reason does: ignoring it beside
+                    # real text scores a reply whose stopping
+                    # state is broken as a clean answer. Any
+                    # non-blank provider spelling, and a null
+                    # or omitted field, stay accepted, as
+                    # compatible runtimes spell their terminal
+                    # states their own way.
+                    raise TypeError("choice stop_reason is not text")
                 logprobs = choice.get("logprobs")
                 if logprobs is not None and not isinstance(logprobs, dict):
                     # A logprobs field that is not an object
@@ -4775,6 +4791,16 @@ class OpenAICompatibleClient:
                     # an empty list, and a null or omitted
                     # field stay accepted.
                     raise TypeError("message reasoning_details is not a list")
+                thinking = message.get("thinking")
+                if thinking is not None and not isinstance(thinking, str):
+                    # The thinking alias carries the same
+                    # state as reasoning: a value that is not
+                    # text beside real content names thinking
+                    # nobody can read, and ignoring it would
+                    # score the reply as a clean answer. Any
+                    # text (even empty), and a null or omitted
+                    # field, stay accepted.
+                    raise TypeError("message thinking is not text")
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
