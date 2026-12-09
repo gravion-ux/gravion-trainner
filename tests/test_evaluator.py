@@ -1678,6 +1678,45 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = body
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_passages_and_grounding_metadata_are_not_dropped(self):
+        # Top-level passages and grounding_metadata whose
+        # shapes were malformed beside real content were
+        # ignored, scoring a reply whose evidence state
+        # cannot be read as a clean answer. Valid, empty,
+        # null, omitted and unknown-extra shapes stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {"passages": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"passages": ["https://example.com"], "choices": [choice]},
+            {"passages": [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {"passages": [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {"passages": [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {"passages": [], "choices": [choice]},
+            {"passages": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+        for value in ("junk", 123, [], True, ["x"], {"web_search_queries": "junk"}, {"web_search_queries": [123]}, {"web_search_queries": [""]}, {"grounding_chunks": "junk"}, {"grounding_chunks": [123]}, {"grounding_chunks": [""]}, {"grounding_chunks": [{}]}, {"grounding_chunks": [{"url": 123}]}, {"grounding_chunks": [{"score": -1}]}, {"grounding_chunks": [{"web": "junk"}]}, {"grounding_chunks": [{"web": {}}]}, {"grounding_chunks": [{"web": {"uri": 123}}]}, {"grounding_chunks": [{"web": {"uri": ""}}]}, {"grounding_chunks": [{"retrieved_context": {"title": 123}}]}, {"grounding_supports": "junk"}, {"grounding_supports": [123]}, {"grounding_supports": [{"score": "x"}]}, {"grounding_supports": [{"grounding_chunk_indices": "junk"}]}, {"grounding_supports": [{"grounding_chunk_indices": [-1]}]}, {"grounding_supports": [{"grounding_chunk_indices": [True]}]}, {"grounding_supports": [{"confidence_scores": "junk"}]}, {"grounding_supports": [{"confidence_scores": ["x"]}]}, {"grounding_supports": [{"confidence_scores": [-1]}]}, {"search_entry_point": "junk"}, {"search_entry_point": 123}, {"search_entry_point": []}, {"search_entry_point": {"rendered_content": 123}}):
+            self.handler.response_body = {"grounding_metadata": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"grounding_metadata": {"web_search_queries": ["query"], "grounding_chunks": [{"web": {"uri": "https://example.com", "title": "Example"}, "extra": {"x": 1}}], "grounding_supports": [{"segment": {"text": "text"}, "grounding_chunk_indices": [0], "confidence_scores": [0.9]}], "search_entry_point": {"rendered_content": "<div>text</div>"}, "extra": {"x": 1}}, "choices": [choice]},
+            {"grounding_metadata": {"web_search_queries": [], "grounding_chunks": [], "grounding_supports": [], "search_entry_point": {}}, "choices": [choice]},
+            {"grounding_metadata": {"web_search_queries": None, "grounding_chunks": None, "grounding_supports": None, "search_entry_point": None}, "choices": [choice]},
+            {"grounding_metadata": {}, "choices": [choice]},
+            {"grounding_metadata": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

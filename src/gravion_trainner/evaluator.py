@@ -2917,7 +2917,7 @@ def _validate_source_entries(entries: Any, field: str, label: str) -> None:
     # Top-level search results, sources, references,
     # retrieval results, annotations, documents,
     # grounding, web search results, evidence, context,
-    # retrieved documents and chunks that are not
+    # retrieved documents, chunks and passages that are not
     # a list of non-blank text or non-empty objects, or
     # whose inner link, snippet, score or rank fields
     # are malformed, cannot be read as the reply's
@@ -2969,6 +2969,106 @@ def _validate_source_entries(entries: Any, field: str, label: str) -> None:
             or rank < 0
         ):
             raise TypeError(f"response {label} rank is not a rank")
+
+
+def _validate_grounding_metadata(metadata: Any) -> None:
+    # Top-level grounding_metadata that is not an object,
+    # or whose known inner lists (web search queries,
+    # grounding chunks and grounding supports) or search
+    # entry point are malformed, cannot be read as the
+    # reply's grounding state, as malformed retrieved
+    # documents cannot: ignoring it beside real text
+    # scores a reply whose evidence state is broken as a
+    # clean answer. A valid or empty object, empty or
+    # null inner lists, and a null or omitted field stay
+    # accepted, as compatible runtimes spell their
+    # grounding either way, and unknown extra fields
+    # stay accepted too.
+    if metadata is None:
+        return
+    if not isinstance(metadata, dict):
+        raise TypeError("response grounding_metadata is not an object")
+    for field, label in (
+        ("web_search_queries", "web search query"),
+        ("grounding_chunks", "grounding chunk"),
+        ("grounding_supports", "grounding support"),
+    ):
+        _validate_source_entries(
+            metadata.get(field), f"grounding_metadata {field}", label
+        )
+    for chunk in metadata.get("grounding_chunks") or []:
+        if not isinstance(chunk, dict):
+            continue
+        for carrier_field in ("web", "retrieved_context"):
+            carrier = chunk.get(carrier_field)
+            if carrier is None:
+                continue
+            if not isinstance(carrier, dict) or not carrier:
+                raise TypeError(
+                    f"response grounding chunk {carrier_field} "
+                    "is not an object"
+                )
+            for text_field in ("uri", "url"):
+                value = carrier.get(text_field)
+                if value is not None and (
+                    not isinstance(value, str) or not value.strip()
+                ):
+                    raise TypeError(
+                        f"response grounding chunk {carrier_field} "
+                        f"{text_field} is not text"
+                    )
+            for text_field in ("title", "text"):
+                value = carrier.get(text_field)
+                if value is not None and not isinstance(value, str):
+                    raise TypeError(
+                        f"response grounding chunk {carrier_field} "
+                        f"{text_field} is not text"
+                    )
+    for support in metadata.get("grounding_supports") or []:
+        if not isinstance(support, dict):
+            continue
+        indices = support.get("grounding_chunk_indices")
+        if indices is not None and (
+            not isinstance(indices, list)
+            or any(
+                isinstance(index, bool)
+                or not isinstance(index, int)
+                or index < 0
+                for index in indices
+            )
+        ):
+            raise TypeError(
+                "response grounding support "
+                "grounding_chunk_indices is not a list of indices"
+            )
+        scores = support.get("confidence_scores")
+        if scores is not None and (
+            not isinstance(scores, list)
+            or any(
+                isinstance(score, bool)
+                or not isinstance(score, (int, float))
+                or not math.isfinite(score)
+                or score < 0
+                for score in scores
+            )
+        ):
+            raise TypeError(
+                "response grounding support "
+                "confidence_scores is not a list of scores"
+            )
+    entry_point = metadata.get("search_entry_point")
+    if entry_point is not None:
+        if not isinstance(entry_point, dict):
+            raise TypeError(
+                "response grounding_metadata search_entry_point "
+                "is not an object"
+            )
+        rendered = entry_point.get("rendered_content")
+        if rendered is not None and not isinstance(rendered, str):
+            raise TypeError(
+                "response grounding_metadata search_entry_point "
+                "rendered_content is not text"
+            )
 
 
 def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
@@ -4997,6 +5097,12 @@ class OpenAICompatibleClient:
                 )
                 _validate_source_entries(
                     body.get("chunks"), "chunks", "chunk"
+                )
+                _validate_source_entries(
+                    body.get("passages"), "passages", "passage"
+                )
+                _validate_grounding_metadata(
+                    body.get("grounding_metadata")
                 )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
