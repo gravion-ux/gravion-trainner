@@ -4716,6 +4716,31 @@ class OpenAICompatibleClient:
                     # omitted name, stay accepted, as
                     # compatible runtimes may send neither.
                     raise TypeError("message name is not text")
+                reasoning = message.get("reasoning")
+                if reasoning is not None and not isinstance(reasoning, str):
+                    # The reasoning alias carries the same
+                    # state as reasoning_content: a value
+                    # that is not text beside real content
+                    # names reasoning nobody can read, and
+                    # ignoring it would score the reply as
+                    # a clean answer. Any text (even
+                    # empty), and a null or omitted field,
+                    # stay accepted.
+                    raise TypeError("message reasoning is not text")
+                tool_call_id = message.get("tool_call_id")
+                if tool_call_id is not None and (
+                    not isinstance(tool_call_id, str)
+                    or not tool_call_id.strip()
+                ):
+                    # A tool call identity that is present
+                    # but not usable text names a reply
+                    # whose call cannot be traced, as a
+                    # malformed message name does: scoring
+                    # its text files the answer under a
+                    # call nobody can match. Any non-blank
+                    # identity, and a null or omitted
+                    # field, stay accepted.
+                    raise TypeError("message tool_call_id is not text")
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():

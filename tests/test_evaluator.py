@@ -879,6 +879,45 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_reasoning_alias_is_not_dropped(self):
+        # A reasoning alias that was not text beside real
+        # content was dropped silently, scoring a reply
+        # whose reasoning state cannot be read as a clean
+        # answer. Any text (even empty), and a null or
+        # omitted field, stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for value in (123, 1.5, [], {}, True):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning": value}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for message in (
+            {"content": "answer", "reasoning": "thinking"},
+            {"content": "answer", "reasoning": ""},
+            {"content": "answer", "reasoning": None},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_tool_call_id_is_not_dropped(self):
+        # A tool call identity that was not usable text
+        # beside real content was dropped silently,
+        # scoring a reply whose call cannot be traced as
+        # a clean answer. Any non-blank identity, and a
+        # null or omitted field, stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for value in (123, "", "  ", [], {}, True):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "tool_call_id": value}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for message in (
+            {"content": "answer", "tool_call_id": "call_123"},
+            {"content": "answer", "tool_call_id": None},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
