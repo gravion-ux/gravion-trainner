@@ -4688,6 +4688,34 @@ class OpenAICompatibleClient:
                     # omitted field stay accepted.
                     raise TypeError("message annotations are not a list")
                 _validate_annotation_inner_fields(annotations, "message")
+                reasoning_content = message.get("reasoning_content")
+                if reasoning_content is not None and not isinstance(
+                    reasoning_content, str
+                ):
+                    # A reasoning field that is not text is
+                    # a broken response shape, as a refusal
+                    # field that is not text already is:
+                    # ignoring it beside real content would
+                    # score a reply whose reasoning state
+                    # cannot be read as a clean answer. Any
+                    # text (even empty), and a null or
+                    # omitted field, stay accepted, as
+                    # compatible runtimes may send any of
+                    # those shapes.
+                    raise TypeError("message reasoning_content is not text")
+                name = message.get("name")
+                if name is not None and (
+                    not isinstance(name, str) or not name.strip()
+                ):
+                    # A message name that is present but
+                    # not usable text names a reply whose
+                    # speaker cannot be read, as a malformed
+                    # role does: scoring its text files the
+                    # answer under a name nobody can trace.
+                    # Any non-blank name, and a null or
+                    # omitted name, stay accepted, as
+                    # compatible runtimes may send neither.
+                    raise TypeError("message name is not text")
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
