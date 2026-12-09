@@ -4751,6 +4751,68 @@ class OpenAICompatibleClient:
                             entry.get("content_filter_results"),
                             "response prompt_filter_results",
                         )
+                prompt_logprobs = body.get("prompt_logprobs")
+                if prompt_logprobs is not None:
+                    # Prompt logprobs that are not a list
+                    # of null or per-token probability
+                    # objects, or whose inner logprob,
+                    # rank or decoded_token fields are
+                    # malformed, carry a probability state
+                    # that cannot be read, as malformed
+                    # choice logprobs do: ignoring them
+                    # beside real text scores a reply whose
+                    # probability state is broken as a
+                    # clean answer. A list of null or
+                    # object entries (an empty object
+                    # included), an empty list, and a null
+                    # or omitted field stay accepted, as
+                    # compatible runtimes may send neither,
+                    # and unknown extra fields stay
+                    # accepted too.
+                    if not isinstance(prompt_logprobs, list) or any(
+                        entry is not None and not isinstance(entry, dict)
+                        for entry in prompt_logprobs
+                    ):
+                        raise TypeError(
+                            "response prompt_logprobs is not a list"
+                        )
+                    for entry in prompt_logprobs:
+                        if entry is None:
+                            continue
+                        for probability in entry.values():
+                            if not isinstance(probability, dict):
+                                raise TypeError(
+                                    "response prompt_logprobs entry "
+                                    "is not an object"
+                                )
+                            logprob = probability.get("logprob")
+                            if logprob is not None and (
+                                isinstance(logprob, bool)
+                                or not isinstance(logprob, (int, float))
+                                or not math.isfinite(logprob)
+                            ):
+                                raise TypeError(
+                                    "response prompt_logprobs logprob "
+                                    "is not a number"
+                                )
+                            rank = probability.get("rank")
+                            if rank is not None and (
+                                isinstance(rank, bool)
+                                or not isinstance(rank, int)
+                                or rank < 0
+                            ):
+                                raise TypeError(
+                                    "response prompt_logprobs rank "
+                                    "is not a rank"
+                                )
+                            decoded = probability.get("decoded_token")
+                            if decoded is not None and not isinstance(
+                                decoded, str
+                            ):
+                                raise TypeError(
+                                    "response prompt_logprobs "
+                                    "decoded_token is not text"
+                                )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
                 # The request asks for one completion:
@@ -5115,6 +5177,31 @@ class OpenAICompatibleClient:
                         raise TypeError(
                             "choice logprobs text_offset is not an offset list"
                         )
+                token_ids = choice.get("token_ids")
+                if token_ids is not None and (
+                    not isinstance(token_ids, list)
+                    or any(
+                        isinstance(value, bool)
+                        or not isinstance(value, int)
+                        or value < 0
+                        for value in token_ids
+                    )
+                ):
+                    # Token ids that are not a list of
+                    # non-negative token numbers name no
+                    # token sequence at all, as a malformed
+                    # matched_stop token id does: ignoring
+                    # them beside real text scores a reply
+                    # whose token state is broken as a
+                    # clean answer. A list of token ids
+                    # (even an empty one), and a null or
+                    # omitted field, stay accepted, as
+                    # compatible runtimes may send neither,
+                    # and unknown extra fields stay
+                    # accepted too.
+                    raise TypeError(
+                        "choice token_ids is not a token id list"
+                    )
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):
                 # A reply cut off by the length limit,

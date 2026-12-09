@@ -1451,6 +1451,40 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         self.handler.response_body = {"choices": [{"finish_reason": "stop", "extra": {"x": 1}, "message": {"content": "answer"}}]}
         self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_token_ids_and_prompt_logprobs_are_not_dropped(self):
+        # A choice token_ids list and top-level
+        # prompt_logprobs whose shapes were malformed
+        # beside real content were ignored, scoring a
+        # reply whose token or probability state cannot
+        # be read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        def with_token_ids(value):
+            return {"choices": [{"finish_reason": "stop", "token_ids": value, "message": {"content": "answer"}}]}
+        for value in ("junk", 123, {}, True, ["a"], [-1], [True], [1.5], [None]):
+            self.handler.response_body = with_token_ids(value)
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for value in ([1, 2, 3], [0], [], None):
+            self.handler.response_body = with_token_ids(value)
+            self.assertEqual(client.complete("hello"), "answer")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for value in ("junk", 123, {}, True, [123], ["x"], [[]], [True], [{"1": 123}], [{"1": {"logprob": "x"}}], [{"1": {"logprob": True}}], [{"1": {"rank": -1}}], [{"1": {"rank": True}}], [{"1": {"decoded_token": 123}}]):
+            self.handler.response_body = {"prompt_logprobs": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"prompt_logprobs": [None, {"1": {"logprob": -0.5, "rank": 1, "decoded_token": "a", "extra": {"x": 1}}}], "choices": [choice]},
+            {"prompt_logprobs": [{"1": {}}], "choices": [choice]},
+            {"prompt_logprobs": [{}], "choices": [choice]},
+            {"prompt_logprobs": [None], "choices": [choice]},
+            {"prompt_logprobs": [], "choices": [choice]},
+            {"prompt_logprobs": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
