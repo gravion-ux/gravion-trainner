@@ -2911,6 +2911,48 @@ def _validate_annotation_inner_fields(annotations: Any, where: str) -> None:
                     raise TypeError(f"{where} annotation {index_field} is not an index")
 
 
+def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
+    # Known media and file content parts whose carrier or
+    # inner fields are malformed carry a modality that
+    # cannot be read: a carrier that is not a non-empty
+    # object, or an identity, payload or format field of
+    # the wrong shape names a broken part state, as a
+    # malformed audio or annotation field does. Unknown
+    # named part types stay ignored beside text, and
+    # valid, null and omitted inner fields stay accepted,
+    # as compatible runtimes may send any of those shapes.
+    carriers = {
+        "image_url": (("url", "detail"), ()),
+        "input_audio": (("data", "format"), ()),
+        "file": (("file_id", "file_data"), ("filename",)),
+    }
+    spec = carriers.get(part.get("type"))
+    if spec is None:
+        return
+    carrier = part.get(part["type"])
+    if carrier is None:
+        return
+    if not isinstance(carrier, dict) or not carrier:
+        raise TypeError(
+            f"message content part {part['type']} is not an object"
+        )
+    nonblank_fields, text_fields = spec
+    for text_field in nonblank_fields:
+        value = carrier.get(text_field)
+        if value is not None and (
+            not isinstance(value, str) or not value.strip()
+        ):
+            raise TypeError(
+                f"message content part {part['type']} {text_field} is not text"
+            )
+    for text_field in text_fields:
+        value = carrier.get(text_field)
+        if value is not None and not isinstance(value, str):
+            raise TypeError(
+                f"message content part {part['type']} {text_field} is not text"
+            )
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Do not forward model API credentials to redirected destinations."""
 
@@ -4261,6 +4303,23 @@ class OpenAICompatibleClient:
                     # omitted one, stay accepted, as
                     # compatible runtimes may send neither.
                     raise TypeError("response system_fingerprint is not text")
+                service_tier = body.get("service_tier")
+                if service_tier is not None and (
+                    not isinstance(service_tier, str)
+                    or not service_tier.strip()
+                ):
+                    # A service tier that is present but
+                    # not usable text names a reply whose
+                    # serving class cannot be read, as a
+                    # malformed system fingerprint does:
+                    # scoring its text files the answer
+                    # under a provenance nobody can trace
+                    # to the tier that produced it. Any
+                    # non-blank tier string stays accepted,
+                    # as compatible runtimes may spell
+                    # their tiers their own way; a null or
+                    # omitted tier stays accepted too.
+                    raise TypeError("response service_tier is not text")
                 usage = body.get("usage")
                 if usage is not None and not isinstance(usage, dict):
                     # A usage field that is not an object
@@ -4719,6 +4778,8 @@ class OpenAICompatibleClient:
                             part_annotations, "message content part"
                         )
                         parts.append(part["text"])
+                    else:
+                        _validate_media_part_inner_fields(part)
                     # Other part types (image and similar
                     # modalities) carry no answer text and
                     # stay ignored beside the text parts.

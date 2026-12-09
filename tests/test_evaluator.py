@@ -782,6 +782,64 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_service_tier_is_not_scored(self):
+        # A service tier that was not usable text beside
+        # real content was ignored, scoring a reply whose
+        # serving class cannot be read as a clean answer.
+        # Any non-blank tier, and a null or omitted tier,
+        # stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for tier in (123, "", "  ", [], {}, True):
+            self.handler.response_body = {"service_tier": tier, "choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"service_tier": "default", "choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+            {"service_tier": "priority", "choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+            {"service_tier": None, "choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+            {"choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_media_part_inner_fields_are_not_dropped(self):
+        # Known media and file content parts whose carrier
+        # or inner fields were malformed beside real text
+        # were dropped silently, scoring a reply whose
+        # modality state cannot be read as a clean answer.
+        # Valid, null and omitted inner fields, and unknown
+        # named part types, stay accepted beside text.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for part in (
+            {"type": "image_url", "image_url": "junk"},
+            {"type": "image_url", "image_url": {}},
+            {"type": "image_url", "image_url": {"url": 123}},
+            {"type": "image_url", "image_url": {"url": "  "}},
+            {"type": "image_url", "image_url": {"url": "https://example.com/x.png", "detail": 123}},
+            {"type": "input_audio", "input_audio": []},
+            {"type": "input_audio", "input_audio": {"data": 123, "format": "wav"}},
+            {"type": "input_audio", "input_audio": {"data": "AA==", "format": ""}},
+            {"type": "file", "file": "junk"},
+            {"type": "file", "file": {"file_id": 123}},
+            {"type": "file", "file": {"file_data": 123, "filename": "a.txt"}},
+            {"type": "file", "file": {"file_data": "AA==", "filename": 123}},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": [{"type": "text", "text": "answer"}, part]}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for part in (
+            {"type": "image_url", "image_url": {"url": "https://example.com/x.png", "detail": "auto"}},
+            {"type": "input_audio", "input_audio": {"data": "AA==", "format": "wav"}},
+            {"type": "file", "file": {"file_id": "f1"}},
+            {"type": "file", "file": {"file_data": "AA==", "filename": "a.txt"}},
+            {"type": "image_url", "image_url": {"url": None, "detail": None}},
+            {"type": "image_url", "image_url": None},
+            {"type": "image_url"},
+            {"type": "image", "image": "x"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": [{"type": "text", "text": "answer"}, part]}}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
