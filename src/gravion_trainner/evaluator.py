@@ -2868,7 +2868,9 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
     }
 
 
-def _validate_annotation_inner_fields(annotations: Any, where: str) -> None:
+def _validate_annotation_inner_fields(
+    annotations: Any, where: str, label: str = "annotation"
+) -> None:
     # Annotation objects whose inner fields are malformed
     # carry citations that cannot be read: a non-text type,
     # a citation carrier that is not a non-empty object, or
@@ -2888,7 +2890,7 @@ def _validate_annotation_inner_fields(annotations: Any, where: str) -> None:
             if carrier is None:
                 continue
             if not isinstance(carrier, dict) or not carrier:
-                raise TypeError(f"{where} annotation {carrier_field} is not an object")
+                raise TypeError(f"{where} {label} {carrier_field} is not an object")
             carriers.append(carrier)
         for carrier in carriers:
             for text_field in ("type", "url", "file_id"):
@@ -2896,11 +2898,11 @@ def _validate_annotation_inner_fields(annotations: Any, where: str) -> None:
                 if value is not None and (
                     not isinstance(value, str) or not value.strip()
                 ):
-                    raise TypeError(f"{where} annotation {text_field} is not text")
+                    raise TypeError(f"{where} {label} {text_field} is not text")
             for text_field in ("title", "filename"):
                 value = carrier.get(text_field)
                 if value is not None and not isinstance(value, str):
-                    raise TypeError(f"{where} annotation {text_field} is not text")
+                    raise TypeError(f"{where} {label} {text_field} is not text")
             for index_field in ("start_index", "end_index", "index"):
                 value = carrier.get(index_field)
                 if value is not None and (
@@ -2908,7 +2910,7 @@ def _validate_annotation_inner_fields(annotations: Any, where: str) -> None:
                     or not isinstance(value, int)
                     or value < 0
                 ):
-                    raise TypeError(f"{where} annotation {index_field} is not an index")
+                    raise TypeError(f"{where} {label} {index_field} is not an index")
 
 
 def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
@@ -4479,6 +4481,18 @@ class OpenAICompatibleClient:
                     # compatible runtimes spell their terminal
                     # states their own way.
                     raise TypeError("choice stop_reason is not text")
+                choice_text = choice.get("text")
+                if choice_text is not None and not isinstance(choice_text, str):
+                    # The legacy text carrier beside the
+                    # message names the same answer state:
+                    # a value that is not text beside real
+                    # content is a broken response shape,
+                    # and ignoring it would score the reply
+                    # as a clean answer. Any text (even
+                    # empty), and a null or omitted field,
+                    # stay accepted, as compatible runtimes
+                    # may send any of those shapes.
+                    raise TypeError("choice text is not text")
                 logprobs = choice.get("logprobs")
                 if logprobs is not None and not isinstance(logprobs, dict):
                     # A logprobs field that is not an object
@@ -4720,6 +4734,33 @@ class OpenAICompatibleClient:
                     # omitted field stay accepted.
                     raise TypeError("message annotations are not a list")
                 _validate_annotation_inner_fields(annotations, "message")
+                citations = message.get("citations")
+                if citations is not None and (
+                    not isinstance(citations, list)
+                    or any(
+                        not (
+                            (isinstance(citation, str) and citation.strip())
+                            or (isinstance(citation, dict) and citation)
+                        )
+                        for citation in citations
+                    )
+                ):
+                    # Citations that are not a list of
+                    # non-blank text or non-empty objects
+                    # cannot be read as the reply's sources,
+                    # as malformed annotations cannot:
+                    # ignoring them beside real text scores
+                    # a reply whose citation state is broken
+                    # as a clean answer. A list of citation
+                    # text or objects, an empty list, and a
+                    # null or omitted field stay accepted,
+                    # as compatible runtimes spell their
+                    # citations either way.
+                    raise TypeError("message citations are not a list")
+                if isinstance(citations, list):
+                    _validate_annotation_inner_fields(
+                        citations, "message", label="citation"
+                    )
                 reasoning_content = message.get("reasoning_content")
                 if reasoning_content is not None and not isinstance(
                     reasoning_content, str

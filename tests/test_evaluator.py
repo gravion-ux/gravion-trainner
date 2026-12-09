@@ -998,6 +998,61 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [choice]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_citations_are_not_dropped(self):
+        # Citations that were not a list of non-blank
+        # text or non-empty objects with readable inner
+        # fields beside real content were dropped
+        # silently, scoring a reply whose citation state
+        # cannot be read as a clean answer. Citation
+        # text or objects, an empty list, and a null or
+        # omitted field stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for value in (
+            123, "x", {}, True,
+            [123], [""], ["  "], [{}], [[]], [None], [True],
+            [{"url": 123}], [{"url": "  "}], [{"title": 123}],
+            [{"type": 123}], [{"file_id": []}],
+            [{"start_index": -1}], [{"end_index": "6"}],
+            [{"index": True}], [{"url_citation": {}}],
+            [{"url_citation": {"url": 123}}],
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "citations": value}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for message in (
+            {"content": "answer", "citations": ["https://example.com"]},
+            {"content": "answer", "citations": [{"url": "https://example.com", "title": "Example", "start_index": 0, "end_index": 6}]},
+            {"content": "answer", "citations": [{"type": "url_citation", "url_citation": {"url": "https://example.com"}}]},
+            {"content": "answer", "citations": [{"title": ""}]},
+            {"content": "answer", "citations": [{"url": None, "title": None, "index": None}]},
+            {"content": "answer", "citations": []},
+            {"content": "answer", "citations": None},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_choice_text_is_not_dropped(self):
+        # A legacy choice text field that was not text
+        # beside real content was dropped silently,
+        # scoring a reply whose answer state cannot be
+        # read as a clean answer. Any text including
+        # empty, and a null or omitted field, stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for value in (123, [], {}, True):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "text": value, "message": {"content": "answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for choice in (
+            {"finish_reason": "stop", "text": "answer", "message": {"content": "answer"}},
+            {"finish_reason": "stop", "text": "", "message": {"content": "answer"}},
+            {"finish_reason": "stop", "text": None, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "message": {"content": "answer"}},
+        ):
+            self.handler.response_body = {"choices": [choice]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
