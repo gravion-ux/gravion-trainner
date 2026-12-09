@@ -4445,6 +4445,54 @@ class OpenAICompatibleClient:
                     # accepted, as compatible runtimes may
                     # attach their own shapes.
                     raise TypeError("response metadata is not an object")
+                warnings = body.get("warnings")
+                if warnings is not None:
+                    # Warnings that are not a list of
+                    # non-blank text or non-empty objects,
+                    # or whose inner message, type or code
+                    # fields are malformed, carry a warning
+                    # state that cannot be read: ignoring
+                    # them beside real text scores a reply
+                    # whose warning state is broken as a
+                    # clean answer. A list of warning text
+                    # or objects, an empty list, and a null
+                    # or omitted field stay accepted, as
+                    # compatible runtimes spell their
+                    # warnings either way, and unknown extra
+                    # fields stay accepted too.
+                    if not isinstance(warnings, list) or any(
+                        not (
+                            (isinstance(entry, str) and entry.strip())
+                            or (isinstance(entry, dict) and entry)
+                        )
+                        for entry in warnings
+                    ):
+                        raise TypeError("response warnings are not a list")
+                    for entry in warnings:
+                        if not isinstance(entry, dict):
+                            continue
+                        for text_field in ("message", "type"):
+                            value = entry.get(text_field)
+                            if value is not None and (
+                                not isinstance(value, str)
+                                or not value.strip()
+                            ):
+                                raise TypeError(
+                                    f"response warnings {text_field} "
+                                    "is not text"
+                                )
+                        code = entry.get("code")
+                        if code is not None and not (
+                            (isinstance(code, str) and code.strip())
+                            or (
+                                isinstance(code, int)
+                                and not isinstance(code, bool)
+                                and code >= 0
+                            )
+                        ):
+                            raise TypeError(
+                                "response warnings code is not a code"
+                            )
                 usage = body.get("usage")
                 if usage is not None and not isinstance(usage, dict):
                     # A usage field that is not an object
@@ -4790,6 +4838,46 @@ class OpenAICompatibleClient:
                     # null or omitted field stays accepted
                     # too.
                     raise TypeError("choice stop_sequence is not text")
+                matched_stop = choice.get("matched_stop")
+                if matched_stop is not None and not (
+                    isinstance(matched_stop, str)
+                    or (
+                        isinstance(matched_stop, int)
+                        and not isinstance(matched_stop, bool)
+                        and matched_stop >= 0
+                    )
+                ):
+                    # A matched stop that is present but
+                    # neither text nor a token id names a
+                    # stopping trigger nobody can read, as
+                    # a malformed stop sequence does:
+                    # ignoring it beside real text scores a
+                    # reply whose stopping state is broken
+                    # as a clean answer. Any text stays
+                    # accepted, even empty or
+                    # whitespace-only, as a matched
+                    # sequence may itself be whitespace; a
+                    # non-negative token id, and a null or
+                    # omitted field, stay accepted too, as
+                    # compatible runtimes spell the matched
+                    # stop either way.
+                    raise TypeError("choice matched_stop is not a stop")
+                choice_metadata = choice.get("metadata")
+                if choice_metadata is not None and not isinstance(
+                    choice_metadata, dict
+                ):
+                    # Choice metadata that is not an object
+                    # cannot be read as the choice's
+                    # attached state, as malformed response
+                    # metadata cannot: ignoring it beside
+                    # real text scores a reply whose
+                    # attached state is broken as a clean
+                    # answer. An object (even an empty one,
+                    # with any inner fields), and a null or
+                    # omitted field, stay accepted, as
+                    # compatible runtimes may attach their
+                    # own shapes.
+                    raise TypeError("choice metadata is not an object")
                 choice_text = choice.get("text")
                 if choice_text is not None and not isinstance(choice_text, str):
                     # The legacy text carrier beside the
@@ -5088,6 +5176,22 @@ class OpenAICompatibleClient:
                 # itself is not echoed into the error.
                 raise RuntimeError("Model endpoint returned a refusal")
             if isinstance(message, dict):
+                message_metadata = message.get("metadata")
+                if message_metadata is not None and not isinstance(
+                    message_metadata, dict
+                ):
+                    # Message metadata that is not an
+                    # object cannot be read as the
+                    # message's attached state, as
+                    # malformed choice metadata cannot:
+                    # ignoring it beside real text scores
+                    # a reply whose attached state is
+                    # broken as a clean answer. An object
+                    # (even an empty one, with any inner
+                    # fields), and a null or omitted
+                    # field, stay accepted, as compatible
+                    # runtimes may attach their own shapes.
+                    raise TypeError("message metadata is not an object")
                 tool_calls = message.get("tool_calls")
                 function_call = message.get("function_call")
                 if (isinstance(tool_calls, list) and tool_calls) or (

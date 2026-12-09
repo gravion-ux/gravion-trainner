@@ -1390,6 +1390,67 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_choice_and_message_metadata_are_not_dropped(self):
+        # Choice-level and message-level metadata whose
+        # shape was malformed beside real content was
+        # ignored, scoring a reply whose attached state
+        # cannot be read as a clean answer. Valid,
+        # empty, null, omitted and unknown-extra shapes
+        # stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for value in ("junk", 123, [], True, 1.5):
+            for body in (
+                {"choices": [{"finish_reason": "stop", "metadata": value, "message": {"content": "answer"}}]},
+                {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "metadata": value}}]},
+            ):
+                self.handler.response_body = body
+                with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                    client.complete("hello")
+        for body in (
+            {"choices": [{"finish_reason": "stop", "metadata": {"trace": "t-1", "extra": {"x": 1}}, "message": {"content": "answer", "metadata": {"k": [1]}}}]},
+            {"choices": [{"finish_reason": "stop", "metadata": {}, "message": {"content": "answer", "metadata": {}}}]},
+            {"choices": [{"finish_reason": "stop", "metadata": None, "extra": {"x": 1}, "message": {"content": "answer", "metadata": None}}]},
+            {"choices": [{"finish_reason": "stop", "message": {"content": "answer"}}]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_warnings_and_matched_stop_are_not_dropped(self):
+        # Top-level warnings and a choice matched_stop
+        # whose shapes were malformed beside real
+        # content were ignored, scoring a reply whose
+        # warning or stopping state cannot be read as a
+        # clean answer. Valid, empty, null, omitted and
+        # unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for value in ("junk", 123, {}, True, [123], [[]], [{}], [""], ["  "], [None], [{"message": 123}], [{"message": " "}], [{"type": 123}], [{"code": []}], [{"code": -1}], [{"code": True}]):
+            self.handler.response_body = {"warnings": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"warnings": ["slow"], "choices": [choice]},
+            {"warnings": [{"message": "slow", "code": "w1", "extra": {"x": 1}}], "choices": [choice]},
+            {"warnings": [{"message": "slow", "type": "perf", "code": 7}], "choices": [choice]},
+            {"warnings": [{"code": 0}], "choices": [choice]},
+            {"warnings": [], "choices": [choice]},
+            {"warnings": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+        def matched(value):
+            return {"choices": [{"finish_reason": "stop", "matched_stop": value, "message": {"content": "answer"}}]}
+        for value in (-1, True, 1.5, [], {}):
+            self.handler.response_body = matched(value)
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for value in ("END", "", "  ", "\n\n", 0, 123, None):
+            self.handler.response_body = matched(value)
+            self.assertEqual(client.complete("hello"), "answer")
+        self.handler.response_body = {"choices": [{"finish_reason": "stop", "extra": {"x": 1}, "message": {"content": "answer"}}]}
+        self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
