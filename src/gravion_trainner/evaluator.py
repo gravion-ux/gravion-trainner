@@ -4408,6 +4408,30 @@ class OpenAICompatibleClient:
                     # their tiers their own way; a null or
                     # omitted tier stays accepted too.
                     raise TypeError("response service_tier is not text")
+                for provenance_field in (
+                    "provider",
+                    "request_id",
+                    "generation_id",
+                ):
+                    provenance = body.get(provenance_field)
+                    if provenance is not None and (
+                        not isinstance(provenance, str)
+                        or not provenance.strip()
+                    ):
+                        # A routing provenance field that is
+                        # present but not usable text names a
+                        # reply whose serving route cannot be
+                        # read, as a malformed service tier
+                        # does: ignoring it beside real text
+                        # scores a reply under a provenance
+                        # nobody can trace to the route that
+                        # produced it. Any non-blank value,
+                        # and a null or omitted field, stay
+                        # accepted, as compatible runtimes
+                        # may send neither.
+                        raise TypeError(
+                            f"response {provenance_field} is not text"
+                        )
                 usage = body.get("usage")
                 if usage is not None and not isinstance(usage, dict):
                     # A usage field that is not an object
@@ -5144,6 +5168,59 @@ class OpenAICompatibleClient:
                     _validate_annotation_inner_fields(
                         citations, "message", label="citation"
                     )
+                images = message.get("images")
+                if images is not None and (
+                    not isinstance(images, list)
+                    or any(
+                        not isinstance(image, dict) or not image
+                        for image in images
+                    )
+                ):
+                    # Images that are not a list of
+                    # non-empty objects cannot be read as
+                    # the reply's image state, as malformed
+                    # annotations cannot: ignoring them
+                    # beside real text scores a reply whose
+                    # image state is broken as a clean
+                    # answer. A list of image objects, an
+                    # empty list, and a null or omitted
+                    # field stay accepted.
+                    raise TypeError("message images are not a list")
+                if isinstance(images, list):
+                    # Image objects whose inner fields are
+                    # malformed carry images that cannot
+                    # be read: a type that is not usable
+                    # text, a carrier that is not a
+                    # non-empty object, or a url that is
+                    # not usable text names a broken image
+                    # state, as a malformed images list
+                    # itself does. Valid, null and omitted
+                    # inner fields and unknown extra fields
+                    # stay accepted, as compatible runtimes
+                    # may send any of those shapes.
+                    for image in images:
+                        image_type = image.get("type")
+                        if image_type is not None and (
+                            not isinstance(image_type, str)
+                            or not image_type.strip()
+                        ):
+                            raise TypeError(
+                                "message images type is not text"
+                            )
+                        carrier = image.get("image_url")
+                        if carrier is None:
+                            continue
+                        if not isinstance(carrier, dict) or not carrier:
+                            raise TypeError(
+                                "message images image_url is not an object"
+                            )
+                        url = carrier.get("url")
+                        if url is not None and (
+                            not isinstance(url, str) or not url.strip()
+                        ):
+                            raise TypeError(
+                                "message images image_url url is not text"
+                            )
                 reasoning_content = message.get("reasoning_content")
                 if reasoning_content is not None and not isinstance(
                     reasoning_content, str

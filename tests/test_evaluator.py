@@ -1296,6 +1296,59 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         self.handler.response_body = {"choices": [choice]}
         self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_response_provenance_fields_are_not_dropped(self):
+        # Routing provenance fields whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose serving route cannot be
+        # read as a clean answer. Valid, null, omitted
+        # and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for field in ("provider", "request_id", "generation_id"):
+            for value in (123, "  ", [], {}):
+                self.handler.response_body = {field: value, "choices": [choice]}
+                with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                    client.complete("hello")
+        for body in (
+            {"provider": "route-a", "request_id": "req-1", "generation_id": "gen-1", "choices": [choice]},
+            {"provider": None, "request_id": None, "generation_id": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_message_images_are_not_dropped(self):
+        # Message images whose shape or inner fields were
+        # malformed beside real content were ignored,
+        # scoring a reply whose image state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        def body(images):
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": images}}]}
+        for images in (
+            "junk", [123], [{}],
+            [{"type": 123, "image_url": {"url": "data:x"}}],
+            [{"type": "  ", "image_url": {"url": "data:x"}}],
+            [{"type": "image_url", "image_url": "junk"}],
+            [{"type": "image_url", "image_url": {}}],
+            [{"type": "image_url", "image_url": {"url": 123}}],
+            [{"type": "image_url", "image_url": {"url": "  "}}],
+        ):
+            self.handler.response_body = body(images)
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for images in (
+            [{"type": "image_url", "image_url": {"url": "data:x"}}],
+            [{"type": None, "image_url": None, "extra": {"x": 1}}],
+            [{"image_url": {"url": None, "extra": 1}}],
+            [], None,
+        ):
+            self.handler.response_body = body(images)
+            self.assertEqual(client.complete("hello"), "answer")
+        self.handler.response_body = {"choices": [{"message": {"content": "answer"}}]}
+        self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
