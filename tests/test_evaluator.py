@@ -1485,6 +1485,44 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_timings_and_citations_are_not_dropped(self):
+        # Top-level timings and citations whose shapes
+        # were malformed beside real content were
+        # ignored, scoring a reply whose timing or
+        # citation state cannot be read as a clean
+        # answer. Valid, empty, null, omitted and
+        # unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for value in ("junk", 123, [], True, {"prompt_n": -1}, {"prompt_n": True}, {"prompt_n": 1.5}, {"predicted_n": "x"}, {"cache_n": None, "prompt_ms": "x"}, {"prompt_ms": -1}, {"predicted_per_second": True}, {"draft_n_accepted": -1}):
+            self.handler.response_body = {"timings": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"timings": {"cache_n": 0, "prompt_n": 10, "prompt_ms": 12.5, "prompt_per_token_ms": 1.25, "prompt_per_second": 800, "predicted_n": 5, "predicted_ms": 20, "predicted_per_token_ms": 4.0, "predicted_per_second": 250.0, "extra": {"x": 1}}, "choices": [choice]},
+            {"timings": {"prompt_n": None, "prompt_ms": None}, "choices": [choice]},
+            {"timings": {}, "choices": [choice]},
+            {"timings": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"title": 123}], [{"start_index": -1}], [{"url_citation": "junk"}]):
+            self.handler.response_body = {"citations": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"citations": ["https://example.com"], "choices": [choice]},
+            {"citations": [{"url": "https://example.com", "title": "Example", "start_index": 0, "end_index": 6, "extra": {"x": 1}}], "choices": [choice]},
+            {"citations": [{"title": ""}], "choices": [choice]},
+            {"citations": [{"url": None, "title": None, "index": None}], "choices": [choice]},
+            {"citations": [], "choices": [choice]},
+            {"citations": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

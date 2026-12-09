@@ -4813,6 +4813,89 @@ class OpenAICompatibleClient:
                                     "response prompt_logprobs "
                                     "decoded_token is not text"
                                 )
+                timings = body.get("timings")
+                if timings is not None:
+                    # Timings that are not an object, or
+                    # whose known count and duration fields
+                    # are malformed, carry a serving-speed
+                    # state that cannot be read, as
+                    # malformed usage accounting cannot:
+                    # ignoring them beside real text scores
+                    # a reply whose timing state is broken
+                    # as a clean answer. An object (even an
+                    # empty one, with unknown extra fields),
+                    # and a null or omitted field, stay
+                    # accepted, as compatible runtimes may
+                    # send neither.
+                    if not isinstance(timings, dict):
+                        raise TypeError(
+                            "response timings is not an object"
+                        )
+                    for count_field in (
+                        "cache_n",
+                        "prompt_n",
+                        "predicted_n",
+                        "draft_n",
+                        "draft_n_accepted",
+                    ):
+                        count = timings.get(count_field)
+                        if count is not None and (
+                            isinstance(count, bool)
+                            or not isinstance(count, int)
+                            or count < 0
+                        ):
+                            raise TypeError(
+                                f"response timings {count_field} "
+                                "is not a count"
+                            )
+                    for duration_field in (
+                        "prompt_ms",
+                        "prompt_per_token_ms",
+                        "prompt_per_second",
+                        "predicted_ms",
+                        "predicted_per_token_ms",
+                        "predicted_per_second",
+                    ):
+                        duration = timings.get(duration_field)
+                        if duration is not None and (
+                            isinstance(duration, bool)
+                            or not isinstance(duration, (int, float))
+                            or not math.isfinite(duration)
+                            or duration < 0
+                        ):
+                            raise TypeError(
+                                f"response timings {duration_field} "
+                                "is not a duration"
+                            )
+                citations = body.get("citations")
+                if citations is not None and (
+                    not isinstance(citations, list)
+                    or any(
+                        not (
+                            (isinstance(citation, str) and citation.strip())
+                            or (isinstance(citation, dict) and citation)
+                        )
+                        for citation in citations
+                    )
+                ):
+                    # Top-level citations that are not a
+                    # list of non-blank text or non-empty
+                    # objects cannot be read as the reply's
+                    # sources, as malformed message
+                    # citations cannot: ignoring them
+                    # beside real text scores a reply whose
+                    # citation state is broken as a clean
+                    # answer. A list of citation text or
+                    # objects, an empty list, and a null or
+                    # omitted field stay accepted, as
+                    # compatible runtimes spell their
+                    # citations either way, and unknown
+                    # extra fields stay accepted too.
+                    raise TypeError("response citations are not a list")
+                if isinstance(citations, list):
+                    _validate_annotation_inner_fields(
+                        citations, "response", label="citation"
+                    )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
                 # The request asks for one completion:
