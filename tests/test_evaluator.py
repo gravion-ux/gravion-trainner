@@ -1131,6 +1131,99 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [choice]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_usage_input_output_fields_are_not_dropped(self):
+        # Usage input/output token counts and token-detail
+        # fields that were malformed beside real content
+        # were ignored, scoring a reply whose token
+        # accounting cannot be read as a clean answer.
+        # Valid, empty, null, omitted and unknown-extra
+        # shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"index": 0, "finish_reason": "stop", "message": {"content": "answer"}}
+        for usage in (
+            {"input_tokens": "3"},
+            {"input_tokens": -1},
+            {"output_tokens": True},
+            {"output_tokens": 2.0},
+            {"input_tokens_details": "junk"},
+            {"input_tokens_details": []},
+            {"output_tokens_details": 123},
+            {"input_token_details": "junk"},
+            {"output_token_details": []},
+            {"input_tokens_details": {"cached_tokens": "2"}},
+            {"input_tokens_details": {"audio_tokens": -1}},
+            {"input_token_details": {"cache_read_tokens": True}},
+            {"output_tokens_details": {"reasoning_tokens": 1.5}},
+            {"output_tokens_details": {"text_tokens": -1}},
+            {"output_token_details": {"reasoning_tokens": "1"}},
+        ):
+            self.handler.response_body = {"usage": usage, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"usage": {"input_tokens": 3, "output_tokens": 2, "total_tokens": 5, "input_tokens_details": {"cached_tokens": 2, "audio_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 1}}, "choices": [choice]},
+            {"usage": {"input_token_details": {"cached_tokens": 1}, "output_token_details": {"reasoning_tokens": 0}}, "choices": [choice]},
+            {"usage": {"input_tokens": None, "output_tokens": None, "input_tokens_details": {"cached_tokens": None}, "output_tokens_details": None}, "choices": [choice]},
+            {"usage": {"input_tokens_details": {}, "extra": {"x": 1}}, "choices": [choice]},
+            {"usage": {}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_filter_and_finish_details_are_not_dropped(self):
+        # Choice and prompt filter results and choice
+        # finish details whose inner fields were
+        # malformed beside real content were ignored,
+        # scoring a reply whose safety or stopping state
+        # cannot be read as a clean answer. Valid, empty,
+        # null, omitted and unknown-extra shapes stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for body in (
+            {"choices": [{**choice, "content_filter_results": "junk"}]},
+            {"choices": [{**choice, "content_filter_results": []}]},
+            {"choices": [{**choice, "content_filter_results": {"hate": "junk"}}]},
+            {"choices": [{**choice, "content_filter_results": {"hate": {"filtered": "yes"}}}]},
+            {"choices": [{**choice, "content_filter_results": {"violence": {"severity": 123}}}]},
+            {"choices": [{**choice, "content_filter_results": {"violence": {"severity": "  "}}}]},
+            {"choices": [{**choice, "content_filter_results": {"jailbreak": {"detected": "no"}}}]},
+            {"choices": [{**choice, "content_filter_results": {"protected_material_code": {"citation": "junk"}}}]},
+            {"choices": [{**choice, "content_filter_results": {"protected_material_code": {"citation": {"URL": 123}}}}]},
+            {"choices": [{**choice, "content_filter_results": {"error": "junk"}}]},
+            {"choices": [{**choice, "content_filter_results": {"error": {"code": [], "message": "x"}}}]},
+            {"prompt_filter_results": "junk", "choices": [choice]},
+            {"prompt_filter_results": [123], "choices": [choice]},
+            {"prompt_filter_results": [{}], "choices": [choice]},
+            {"prompt_filter_results": [{"prompt_index": "0"}], "choices": [choice]},
+            {"prompt_filter_results": [{"prompt_index": -1}], "choices": [choice]},
+            {"prompt_filter_results": [{"prompt_index": True}], "choices": [choice]},
+            {"prompt_filter_results": [{"prompt_index": 0, "content_filter_results": "junk"}], "choices": [choice]},
+            {"prompt_filter_results": [{"prompt_index": 0, "content_filter_results": {"sexual": {"filtered": 1}}}], "choices": [choice]},
+            {"choices": [{**choice, "finish_details": "junk"}]},
+            {"choices": [{**choice, "finish_details": []}]},
+            {"choices": [{**choice, "finish_details": {"type": 123}}]},
+            {"choices": [{**choice, "finish_details": {"reason": "  "}}]},
+            {"choices": [{**choice, "finish_details": {"stop_reason": []}}]},
+            {"choices": [{**choice, "finish_details": {"filtered": "yes"}}]},
+            {"choices": [{**choice, "finish_details": {"truncated": 0}}]},
+        ):
+            self.handler.response_body = body
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"choices": [{**choice, "content_filter_results": {"hate": {"filtered": False, "severity": "safe"}, "jailbreak": {"filtered": False, "detected": False}, "protected_material_code": {"filtered": False, "detected": False, "citation": {"URL": "https://example.com", "license": "MIT"}}}}]},
+            {"prompt_filter_results": [{"prompt_index": 0, "content_filter_results": {"violence": {"filtered": False, "severity": "safe"}}}], "choices": [choice]},
+            {"choices": [{**choice, "finish_details": {"type": "stop", "reason": "stop", "filtered": False, "truncated": False}}]},
+            {"prompt_filter_results": [], "choices": [{**choice, "content_filter_results": {}, "finish_details": {}}]},
+            {"prompt_filter_results": None, "choices": [{**choice, "content_filter_results": None, "finish_details": None}]},
+            {"prompt_filter_results": [{"prompt_index": None, "content_filter_results": None, "extra": {"x": 1}}], "choices": [{**choice, "content_filter_results": {"hate": None, "extra_category": {"anything": 1}}, "finish_details": {"type": None, "extra": {"x": 1}}}]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

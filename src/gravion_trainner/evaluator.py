@@ -2955,6 +2955,92 @@ def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
             )
 
 
+def _validate_content_filter_results(results: Any, where: str) -> None:
+    # Content filter results whose known category
+    # objects or inner fields are malformed carry a
+    # filtering state that cannot be read: a category
+    # that is not an object, a filtered or detected
+    # flag that is not a boolean, or a severity that
+    # is not usable text names a broken safety state,
+    # as a malformed finish reason does. Valid, empty,
+    # null and omitted shapes and unknown extra fields
+    # stay accepted, as compatible runtimes may send
+    # any of those shapes or spell extra categories
+    # their own way.
+    if results is None:
+        return
+    if not isinstance(results, dict):
+        raise TypeError(f"{where} content_filter_results is not an object")
+    for category in (
+        "hate",
+        "self_harm",
+        "sexual",
+        "violence",
+        "jailbreak",
+        "protected_material_text",
+        "protected_material_code",
+        "custom_blocklists",
+    ):
+        entry = results.get(category)
+        if entry is None:
+            continue
+        if not isinstance(entry, dict):
+            raise TypeError(
+                f"{where} content_filter_results {category} is not an object"
+            )
+        for flag_field in ("filtered", "detected"):
+            flag = entry.get(flag_field)
+            if flag is not None and not isinstance(flag, bool):
+                raise TypeError(
+                    f"{where} content_filter_results {category} "
+                    f"{flag_field} is not a boolean"
+                )
+        severity = entry.get("severity")
+        if severity is not None and (
+            not isinstance(severity, str) or not severity.strip()
+        ):
+            raise TypeError(
+                f"{where} content_filter_results {category} "
+                "severity is not text"
+            )
+        citation = entry.get("citation")
+        if citation is not None:
+            if not isinstance(citation, dict):
+                raise TypeError(
+                    f"{where} content_filter_results {category} "
+                    "citation is not an object"
+                )
+            for text_field in ("URL", "url", "license"):
+                value = citation.get(text_field)
+                if value is not None and (
+                    not isinstance(value, str) or not value.strip()
+                ):
+                    raise TypeError(
+                        f"{where} content_filter_results {category} "
+                        f"citation {text_field} is not text"
+                    )
+    error = results.get("error")
+    if error is not None:
+        if not isinstance(error, dict):
+            raise TypeError(
+                f"{where} content_filter_results error is not an object"
+            )
+        code = error.get("code")
+        if code is not None and (
+            isinstance(code, bool)
+            or not isinstance(code, (str, int))
+            or (isinstance(code, str) and not code.strip())
+        ):
+            raise TypeError(
+                f"{where} content_filter_results error code is not text"
+            )
+        message = error.get("message")
+        if message is not None and not isinstance(message, str):
+            raise TypeError(
+                f"{where} content_filter_results error message is not text"
+            )
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Do not forward model API credentials to redirected destinations."""
 
@@ -4333,14 +4419,26 @@ class OpenAICompatibleClient:
                     # omitted usage field, stay accepted.
                     raise TypeError("response usage is not an object")
                 if isinstance(usage, dict):
+                    # The input/output spelling names the
+                    # same token accounting as the
+                    # prompt/completion spelling: malformed
+                    # counts there are the same broken cost
+                    # state. Valid counts, and null or
+                    # omitted counts, stay accepted, as
+                    # compatible runtimes may send either
+                    # spelling or neither.
                     for count_field in (
                         "prompt_tokens",
                         "completion_tokens",
                         "total_tokens",
+                        "input_tokens",
+                        "output_tokens",
                     ):
                         if count_field not in usage:
                             continue
                         count = usage[count_field]
+                        if count is None:
+                            continue
                         if (
                             isinstance(count, bool)
                             or not isinstance(count, int)
@@ -4370,6 +4468,48 @@ class OpenAICompatibleClient:
                                 "rejected_prediction_tokens",
                             ),
                         ),
+                        (
+                            "input_tokens_details",
+                            (
+                                "cached_tokens",
+                                "audio_tokens",
+                                "cache_creation_tokens",
+                                "cache_read_tokens",
+                                "text_tokens",
+                                "image_tokens",
+                            ),
+                        ),
+                        (
+                            "output_tokens_details",
+                            (
+                                "reasoning_tokens",
+                                "audio_tokens",
+                                "text_tokens",
+                                "accepted_prediction_tokens",
+                                "rejected_prediction_tokens",
+                            ),
+                        ),
+                        (
+                            "input_token_details",
+                            (
+                                "cached_tokens",
+                                "audio_tokens",
+                                "cache_creation_tokens",
+                                "cache_read_tokens",
+                                "text_tokens",
+                                "image_tokens",
+                            ),
+                        ),
+                        (
+                            "output_token_details",
+                            (
+                                "reasoning_tokens",
+                                "audio_tokens",
+                                "text_tokens",
+                                "accepted_prediction_tokens",
+                                "rejected_prediction_tokens",
+                            ),
+                        ),
                     ):
                         details = usage.get(details_field)
                         if details is None:
@@ -4393,6 +4533,8 @@ class OpenAICompatibleClient:
                             if count_field not in details:
                                 continue
                             count = details[count_field]
+                            if count is None:
+                                continue
                             if (
                                 isinstance(count, bool)
                                 or not isinstance(count, int)
@@ -4410,6 +4552,43 @@ class OpenAICompatibleClient:
                                     f"response usage {details_field} "
                                     f"{count_field} is not a count"
                                 )
+                prompt_filter_results = body.get("prompt_filter_results")
+                if prompt_filter_results is not None:
+                    # Prompt filter results that are not a
+                    # list of non-empty objects, or whose
+                    # prompt index or inner filter fields
+                    # are malformed, carry a filtering
+                    # state that cannot be read: ignoring
+                    # them beside real text scores a reply
+                    # whose safety state is broken as a
+                    # clean answer. A list of result
+                    # objects, an empty list, and a null or
+                    # omitted field stay accepted, as
+                    # compatible runtimes may send neither,
+                    # and unknown extra fields stay
+                    # accepted too.
+                    if not isinstance(prompt_filter_results, list) or any(
+                        not isinstance(entry, dict) or not entry
+                        for entry in prompt_filter_results
+                    ):
+                        raise TypeError(
+                            "response prompt_filter_results is not a list"
+                        )
+                    for entry in prompt_filter_results:
+                        prompt_index = entry.get("prompt_index")
+                        if prompt_index is not None and (
+                            isinstance(prompt_index, bool)
+                            or not isinstance(prompt_index, int)
+                            or prompt_index < 0
+                        ):
+                            raise TypeError(
+                                "response prompt_filter_results "
+                                "prompt_index is not an index"
+                            )
+                        _validate_content_filter_results(
+                            entry.get("content_filter_results"),
+                            "response prompt_filter_results",
+                        )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
                 # The request asks for one completion:
@@ -4493,6 +4672,59 @@ class OpenAICompatibleClient:
                     # stay accepted, as compatible runtimes
                     # may send any of those shapes.
                     raise TypeError("choice text is not text")
+                # Choice filter results whose category or
+                # inner fields are malformed carry a
+                # filtering state that cannot be read, as
+                # prompt filter results do: ignoring them
+                # beside real text scores a reply whose
+                # safety state is broken as a clean
+                # answer. Valid, empty, null and omitted
+                # shapes and unknown extra fields stay
+                # accepted.
+                _validate_content_filter_results(
+                    choice.get("content_filter_results"), "choice"
+                )
+                finish_details = choice.get("finish_details")
+                if finish_details is not None:
+                    # Finish details that are not an
+                    # object, or whose terminal-state text
+                    # or flag fields are malformed, name a
+                    # stopping state nobody can read, as a
+                    # malformed stop reason does: ignoring
+                    # them beside real text scores a reply
+                    # whose stopping state is broken as a
+                    # clean answer. An object (even an
+                    # empty one), valid, null and omitted
+                    # inner fields, and unknown extra
+                    # fields stay accepted, as compatible
+                    # runtimes may spell their terminal
+                    # states their own way.
+                    if not isinstance(finish_details, dict):
+                        raise TypeError(
+                            "choice finish_details is not an object"
+                        )
+                    for text_field in (
+                        "type",
+                        "reason",
+                        "finish_reason",
+                        "native_finish_reason",
+                        "stop_reason",
+                    ):
+                        value = finish_details.get(text_field)
+                        if value is not None and (
+                            not isinstance(value, str) or not value.strip()
+                        ):
+                            raise TypeError(
+                                f"choice finish_details {text_field} "
+                                "is not text"
+                            )
+                    for flag_field in ("filtered", "truncated"):
+                        flag = finish_details.get(flag_field)
+                        if flag is not None and not isinstance(flag, bool):
+                            raise TypeError(
+                                f"choice finish_details {flag_field} "
+                                "is not a boolean"
+                            )
                 logprobs = choice.get("logprobs")
                 if logprobs is not None and not isinstance(logprobs, dict):
                     # A logprobs field that is not an object
