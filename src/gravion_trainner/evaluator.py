@@ -2916,8 +2916,8 @@ def _validate_annotation_inner_fields(
 def _validate_source_entries(entries: Any, field: str, label: str) -> None:
     # Top-level search results, sources, references,
     # retrieval results, annotations, documents,
-    # grounding, web search results, evidence and
-    # context that are not
+    # grounding, web search results, evidence, context,
+    # retrieved documents and chunks that are not
     # a list of non-blank text or non-empty objects, or
     # whose inner link, snippet, score or rank fields
     # are malformed, cannot be read as the reply's
@@ -4989,6 +4989,14 @@ class OpenAICompatibleClient:
                 )
                 _validate_source_entries(
                     body.get("context"), "context", "context"
+                )
+                _validate_source_entries(
+                    body.get("retrieved_documents"),
+                    "retrieved_documents",
+                    "retrieved document",
+                )
+                _validate_source_entries(
+                    body.get("chunks"), "chunks", "chunk"
                 )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
