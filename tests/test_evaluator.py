@@ -1053,6 +1053,84 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [choice]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_reasoning_details_inner_fields_are_not_dropped(self):
+        # Reasoning detail objects whose inner fields
+        # were malformed beside real content were dropped
+        # silently, scoring a reply whose reasoning state
+        # cannot be read as a clean answer. Valid, null
+        # and omitted inner fields and unknown extra
+        # fields stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for value in (
+            [{"type": 123, "text": "thinking"}],
+            [{"type": "", "text": "thinking"}],
+            [{"type": "  ", "text": "thinking"}],
+            [{"type": "reasoning.text", "text": 123}],
+            [{"type": "reasoning.summary", "summary": []}],
+            [{"type": "reasoning.encrypted", "data": {}}],
+            [{"type": "reasoning.text", "text": "t", "id": ""}],
+            [{"type": "reasoning.text", "text": "t", "format": 123}],
+            [{"type": "reasoning.text", "text": "t", "signature": True}],
+            [{"type": "reasoning.text", "text": "t", "index": -1}],
+            [{"type": "reasoning.text", "text": "t", "index": "0"}],
+            [{"type": "reasoning.text", "text": "t", "index": True}],
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning_details": value}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for message in (
+            {"content": "answer", "reasoning_details": [{"type": "reasoning.text", "text": "thinking", "id": "r1", "format": "plain", "signature": "sig", "index": 0}]},
+            {"content": "answer", "reasoning_details": [{"type": "reasoning.summary", "summary": "short"}]},
+            {"content": "answer", "reasoning_details": [{"type": "reasoning.encrypted", "data": "blob"}]},
+            {"content": "answer", "reasoning_details": [{"text": "thinking"}]},
+            {"content": "answer", "reasoning_details": [{"type": "reasoning.text"}]},
+            {"content": "answer", "reasoning_details": [{"type": None, "text": None, "index": None}]},
+            {"content": "answer", "reasoning_details": [{"type": "reasoning.text", "text": "", "extra": {"x": 1}}]},
+            {"content": "answer", "reasoning_details": []},
+            {"content": "answer", "reasoning_details": None},
+            {"content": "answer"},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_legacy_logprobs_inner_fields_are_not_dropped(self):
+        # Legacy logprobs parallel lists whose values
+        # were malformed beside real content were dropped
+        # silently, scoring a reply whose probability
+        # state cannot be read as a clean answer. Valid
+        # lists, null entries naming no probability,
+        # empty lists, and null or omitted fields stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for value in (
+            {"tokens": "abc"},
+            {"tokens": [123]},
+            {"tokens": [None]},
+            {"token_logprobs": "x"},
+            {"token_logprobs": ["x"]},
+            {"token_logprobs": [True]},
+            {"top_logprobs": [123]},
+            {"top_logprobs": [{"a": "x"}]},
+            {"top_logprobs": [{"a": True}]},
+            {"text_offset": "0"},
+            {"text_offset": [-1]},
+            {"text_offset": ["0"]},
+            {"text_offset": [True]},
+        ):
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "logprobs": value, "message": {"content": "answer"}}]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for choice in (
+            {"finish_reason": "stop", "logprobs": {"tokens": ["a", "b"], "token_logprobs": [None, -0.1], "top_logprobs": [None, {"b": -0.1}], "text_offset": [0, 1]}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"tokens": [], "token_logprobs": [], "top_logprobs": [], "text_offset": []}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"tokens": None, "token_logprobs": None, "top_logprobs": None, "text_offset": None}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": {"extra": {"x": 1}}, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "logprobs": None, "message": {"content": "answer"}},
+            {"finish_reason": "stop", "message": {"content": "answer"}},
+        ):
+            self.handler.response_body = {"choices": [choice]}
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

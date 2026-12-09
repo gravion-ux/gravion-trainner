@@ -4591,6 +4591,80 @@ class OpenAICompatibleClient:
                                 raise TypeError(
                                     "choice logprobs bytes is not a byte list"
                                 )
+                    # The legacy logprobs spelling carries
+                    # parallel tokens, token_logprobs,
+                    # top_logprobs and text_offset lists
+                    # instead of entry objects: malformed
+                    # values there are the same broken
+                    # probability state, and ignoring them
+                    # beside real text scores a reply whose
+                    # probabilities cannot be read as a
+                    # clean answer. Valid lists (a null
+                    # token_logprobs or top_logprobs entry
+                    # names no probability for that token),
+                    # empty lists, and null or omitted
+                    # fields stay accepted, as compatible
+                    # runtimes may send either spelling.
+                    legacy_tokens = logprobs.get("tokens")
+                    if legacy_tokens is not None and (
+                        not isinstance(legacy_tokens, list)
+                        or any(
+                            not isinstance(token, str)
+                            for token in legacy_tokens
+                        )
+                    ):
+                        raise TypeError(
+                            "choice logprobs tokens is not a text list"
+                        )
+                    legacy_token_logprobs = logprobs.get("token_logprobs")
+                    if legacy_token_logprobs is not None and (
+                        not isinstance(legacy_token_logprobs, list)
+                        or any(
+                            value is not None
+                            and (
+                                isinstance(value, bool)
+                                or not isinstance(value, (int, float))
+                                or not math.isfinite(value)
+                            )
+                            for value in legacy_token_logprobs
+                        )
+                    ):
+                        raise TypeError(
+                            "choice logprobs token_logprobs is not a number list"
+                        )
+                    legacy_top_logprobs = logprobs.get("top_logprobs")
+                    if legacy_top_logprobs is not None and (
+                        not isinstance(legacy_top_logprobs, list)
+                        or any(
+                            entry is not None
+                            and (
+                                not isinstance(entry, dict)
+                                or any(
+                                    isinstance(value, bool)
+                                    or not isinstance(value, (int, float))
+                                    or not math.isfinite(value)
+                                    for value in entry.values()
+                                )
+                            )
+                            for entry in legacy_top_logprobs
+                        )
+                    ):
+                        raise TypeError(
+                            "choice logprobs top_logprobs is not a probability list"
+                        )
+                    legacy_text_offset = logprobs.get("text_offset")
+                    if legacy_text_offset is not None and (
+                        not isinstance(legacy_text_offset, list)
+                        or any(
+                            isinstance(value, bool)
+                            or not isinstance(value, int)
+                            or value < 0
+                            for value in legacy_text_offset
+                        )
+                    ):
+                        raise TypeError(
+                            "choice logprobs text_offset is not an offset list"
+                        )
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if finish_reason in ("length", "content_filter", "tool_calls", "function_call"):
                 # A reply cut off by the length limit,
@@ -4832,6 +4906,54 @@ class OpenAICompatibleClient:
                     # an empty list, and a null or omitted
                     # field stay accepted.
                     raise TypeError("message reasoning_details is not a list")
+                if isinstance(reasoning_details, list):
+                    # Detail objects whose inner fields are
+                    # malformed carry reasoning that cannot
+                    # be read: a type, identity, format or
+                    # signature that is not usable text, a
+                    # text, summary or data payload that is
+                    # not text, or an index that is not a
+                    # non-negative integer names a broken
+                    # reasoning state, as a malformed
+                    # reasoning_details list itself does.
+                    # Valid, null and omitted inner fields
+                    # and unknown extra fields stay
+                    # accepted, as compatible runtimes may
+                    # send any of those shapes.
+                    for detail in reasoning_details:
+                        for text_field in (
+                            "type",
+                            "id",
+                            "format",
+                            "signature",
+                        ):
+                            value = detail.get(text_field)
+                            if value is not None and (
+                                not isinstance(value, str)
+                                or not value.strip()
+                            ):
+                                raise TypeError(
+                                    "message reasoning_details "
+                                    f"{text_field} is not text"
+                                )
+                        for text_field in ("text", "summary", "data"):
+                            value = detail.get(text_field)
+                            if value is not None and not isinstance(
+                                value, str
+                            ):
+                                raise TypeError(
+                                    "message reasoning_details "
+                                    f"{text_field} is not text"
+                                )
+                        detail_index = detail.get("index")
+                        if detail_index is not None and (
+                            isinstance(detail_index, bool)
+                            or not isinstance(detail_index, int)
+                            or detail_index < 0
+                        ):
+                            raise TypeError(
+                                "message reasoning_details index is not an index"
+                            )
                 thinking = message.get("thinking")
                 if thinking is not None and not isinstance(thinking, str):
                     # The thinking alias carries the same
