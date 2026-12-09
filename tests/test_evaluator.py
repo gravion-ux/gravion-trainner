@@ -1224,6 +1224,78 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_thinking_blocks_are_not_dropped(self):
+        # Thinking blocks whose shape or inner fields were
+        # malformed beside real content were ignored,
+        # scoring a reply whose thinking state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        def body(blocks):
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "thinking_blocks": blocks}}]}
+        for blocks in (
+            "junk", [123], [{}],
+            [{"type": 123, "thinking": "x"}],
+            [{"type": "  ", "thinking": "x"}],
+            [{"type": "thinking", "thinking": 123}],
+            [{"type": "thinking", "thinking": "x", "signature": 123}],
+            [{"type": "thinking", "thinking": "x", "signature": "  "}],
+            [{"type": "redacted_thinking", "data": []}],
+        ):
+            self.handler.response_body = body(blocks)
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for blocks in (
+            [{"type": "thinking", "thinking": "x", "signature": "sig"}],
+            [{"type": "redacted_thinking", "data": "blob"}],
+            [{"type": None, "thinking": "", "signature": None, "extra": {"x": 1}}],
+            [], None,
+        ):
+            self.handler.response_body = body(blocks)
+            self.assertEqual(client.complete("hello"), "answer")
+        self.handler.response_body = {"choices": [{"message": {"content": "answer"}}]}
+        self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_usage_cost_fields_are_not_dropped(self):
+        # Usage cost, flag, breakdown, server-tool and
+        # cache-creation fields whose shapes were malformed
+        # beside real content were ignored, scoring a reply
+        # whose cost state cannot be read as a clean answer.
+        # Valid, empty, null, omitted and unknown-extra
+        # shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for usage in (
+            {"cost": "x"}, {"cost": -1}, {"cost": True},
+            {"is_byok": "yes"}, {"is_byok": 1},
+            {"cost_details": "junk"},
+            {"cost_details": {"upstream_inference_cost": "x"}},
+            {"cost_details": {"upstream_inference_prompt_cost": -0.5}},
+            {"cost_details": {"upstream_inference_completions_cost": True}},
+            {"server_tool_use": "junk"},
+            {"server_tool_use": {"web_search_requests": "x"}},
+            {"server_tool_use": {"web_fetch_requests": -1}},
+            {"cache_creation": []},
+            {"cache_creation": {"ephemeral_5m_input_tokens": 1.5}},
+            {"cache_creation": {"ephemeral_1h_input_tokens": True}},
+        ):
+            self.handler.response_body = {"usage": usage, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for usage in (
+            {"cost": 0, "is_byok": False,
+             "cost_details": {"upstream_inference_cost": 0.001, "upstream_inference_prompt_cost": 0, "upstream_inference_completions_cost": 0.001},
+             "server_tool_use": {"web_search_requests": 0, "web_fetch_requests": 2},
+             "cache_creation": {"ephemeral_5m_input_tokens": 10, "ephemeral_1h_input_tokens": 0}},
+            {"cost": None, "is_byok": None, "cost_details": None, "server_tool_use": None, "cache_creation": None},
+            {"cost_details": {}, "server_tool_use": {}, "cache_creation": {}, "extra": {"x": 1}},
+            {},
+        ):
+            self.handler.response_body = {"usage": usage, "choices": [choice]}
+            self.assertEqual(client.complete("hello"), "answer")
+        self.handler.response_body = {"choices": [choice]}
+        self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

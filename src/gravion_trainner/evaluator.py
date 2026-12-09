@@ -4552,6 +4552,83 @@ class OpenAICompatibleClient:
                                     f"response usage {details_field} "
                                     f"{count_field} is not a count"
                                 )
+                    # The cost spelling names the same
+                    # accounting as the token counts: a
+                    # malformed cost, bring-your-own-key
+                    # flag, cost breakdown, server-tool
+                    # count or cache-creation count beside
+                    # real text is broken cost state, and
+                    # ignoring it scores the reply as a
+                    # clean answer. Valid, empty, null and
+                    # omitted fields and unknown extra
+                    # fields stay accepted, as compatible
+                    # runtimes may send any of those shapes.
+                    cost = usage.get("cost")
+                    if cost is not None and (
+                        isinstance(cost, bool)
+                        or not isinstance(cost, (int, float))
+                        or not math.isfinite(cost)
+                        or cost < 0
+                    ):
+                        raise TypeError("response usage cost is not a cost")
+                    is_byok = usage.get("is_byok")
+                    if is_byok is not None and not isinstance(is_byok, bool):
+                        raise TypeError(
+                            "response usage is_byok is not a boolean"
+                        )
+                    cost_details = usage.get("cost_details")
+                    if cost_details is not None:
+                        if not isinstance(cost_details, dict):
+                            raise TypeError(
+                                "response usage cost_details is not an object"
+                            )
+                        for cost_field in (
+                            "upstream_inference_cost",
+                            "upstream_inference_prompt_cost",
+                            "upstream_inference_completions_cost",
+                        ):
+                            value = cost_details.get(cost_field)
+                            if value is not None and (
+                                isinstance(value, bool)
+                                or not isinstance(value, (int, float))
+                                or not math.isfinite(value)
+                                or value < 0
+                            ):
+                                raise TypeError(
+                                    "response usage cost_details "
+                                    f"{cost_field} is not a cost"
+                                )
+                    for counts_field, count_fields in (
+                        (
+                            "server_tool_use",
+                            ("web_search_requests", "web_fetch_requests"),
+                        ),
+                        (
+                            "cache_creation",
+                            (
+                                "ephemeral_5m_input_tokens",
+                                "ephemeral_1h_input_tokens",
+                            ),
+                        ),
+                    ):
+                        counts = usage.get(counts_field)
+                        if counts is None:
+                            continue
+                        if not isinstance(counts, dict):
+                            raise TypeError(
+                                f"response usage {counts_field} is not an object"
+                            )
+                        for count_field in count_fields:
+                            count = counts.get(count_field)
+                            if count is not None and (
+                                isinstance(count, bool)
+                                or not isinstance(count, int)
+                                or count < 0
+                            ):
+                                raise TypeError(
+                                    f"response usage {counts_field} "
+                                    f"{count_field} is not a count"
+                                )
                 prompt_filter_results = body.get("prompt_filter_results")
                 if prompt_filter_results is not None:
                     # Prompt filter results that are not a
@@ -5196,6 +5273,56 @@ class OpenAICompatibleClient:
                     # text (even empty), and a null or omitted
                     # field, stay accepted.
                     raise TypeError("message thinking is not text")
+                thinking_blocks = message.get("thinking_blocks")
+                if thinking_blocks is not None and (
+                    not isinstance(thinking_blocks, list)
+                    or any(
+                        not isinstance(block, dict) or not block
+                        for block in thinking_blocks
+                    )
+                ):
+                    # Thinking blocks that are not a list
+                    # of non-empty objects cannot be read
+                    # as the reply's thinking state, as
+                    # malformed reasoning details cannot:
+                    # ignoring them beside real text scores
+                    # a reply whose thinking state is broken
+                    # as a clean answer. A list of block
+                    # objects, an empty list, and a null or
+                    # omitted field stay accepted.
+                    raise TypeError("message thinking_blocks is not a list")
+                if isinstance(thinking_blocks, list):
+                    # Block objects whose inner fields are
+                    # malformed carry thinking that cannot
+                    # be read: a type or signature that is
+                    # not usable text, or a thinking or
+                    # data payload that is not text, names
+                    # a broken thinking state, as a
+                    # malformed thinking_blocks list itself
+                    # does. Valid, null and omitted inner
+                    # fields and unknown extra fields stay
+                    # accepted, as compatible runtimes may
+                    # send any of those shapes.
+                    for block in thinking_blocks:
+                        for text_field in ("type", "signature"):
+                            value = block.get(text_field)
+                            if value is not None and (
+                                not isinstance(value, str)
+                                or not value.strip()
+                            ):
+                                raise TypeError(
+                                    "message thinking_blocks "
+                                    f"{text_field} is not text"
+                                )
+                        for text_field in ("thinking", "data"):
+                            value = block.get(text_field)
+                            if value is not None and not isinstance(
+                                value, str
+                            ):
+                                raise TypeError(
+                                    "message thinking_blocks "
+                                    f"{text_field} is not text"
+                                )
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
