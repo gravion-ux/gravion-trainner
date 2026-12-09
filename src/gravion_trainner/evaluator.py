@@ -2920,7 +2920,8 @@ def _validate_source_entries(entries: Any, field: str, label: str) -> None:
     # retrieved documents, chunks, passages, retrieved
     # passages, source documents, supporting evidence,
     # retrieved context, retrieved chunks, supporting
-    # documents, context chunks and source passages
+    # documents, context chunks, source passages,
+    # supporting passages and retrieved sources
     # that are not
     # a list of non-blank text or non-empty objects, or
     # whose inner link, snippet, score or rank fields
@@ -5144,6 +5145,16 @@ class OpenAICompatibleClient:
                     body.get("source_passages"),
                     "source_passages",
                     "source passage",
+                )
+                _validate_source_entries(
+                    body.get("supporting_passages"),
+                    "supporting_passages",
+                    "supporting passage",
+                )
+                _validate_source_entries(
+                    body.get("retrieved_sources"),
+                    "retrieved_sources",
+                    "retrieved source",
                 )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
