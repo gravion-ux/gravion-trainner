@@ -1349,6 +1349,47 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         self.handler.response_body = {"choices": [{"message": {"content": "answer"}}]}
         self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_choice_stop_sequence_is_not_dropped(self):
+        # A choice stop_sequence whose shape was
+        # malformed beside real content was ignored,
+        # scoring a reply whose stopping trigger cannot
+        # be read as a clean answer. Valid, empty,
+        # whitespace, null, omitted and unknown-extra
+        # shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        def body(value):
+            return {"choices": [{"finish_reason": "stop", "stop_sequence": value, "message": {"content": "answer"}}]}
+        for value in (123, [], {}, True):
+            self.handler.response_body = body(value)
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for value in ("END", "", "  ", "\n\n", None):
+            self.handler.response_body = body(value)
+            self.assertEqual(client.complete("hello"), "answer")
+        self.handler.response_body = {"choices": [{"finish_reason": "stop", "extra": {"x": 1}, "message": {"content": "answer"}}]}
+        self.assertEqual(client.complete("hello"), "answer")
+
+    def test_malformed_response_metadata_is_not_dropped(self):
+        # Top-level metadata whose shape was malformed
+        # beside real content was ignored, scoring a
+        # reply whose attached state cannot be read as
+        # a clean answer. Valid, empty, null, omitted
+        # and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for value in ("junk", 123, [], True):
+            self.handler.response_body = {"metadata": value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {"metadata": {"trace": "t-1", "extra": {"x": 1}}, "choices": [choice]},
+            {"metadata": {}, "choices": [choice]},
+            {"metadata": None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

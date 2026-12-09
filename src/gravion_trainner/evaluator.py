@@ -4432,6 +4432,19 @@ class OpenAICompatibleClient:
                         raise TypeError(
                             f"response {provenance_field} is not text"
                         )
+                metadata = body.get("metadata")
+                if metadata is not None and not isinstance(metadata, dict):
+                    # Metadata that is not an object cannot
+                    # be read as the reply's attached state,
+                    # as a malformed usage field cannot:
+                    # ignoring it beside real text scores a
+                    # reply whose attached state is broken
+                    # as a clean answer. An object (even an
+                    # empty one, with any inner fields), and
+                    # a null or omitted field, stay
+                    # accepted, as compatible runtimes may
+                    # attach their own shapes.
+                    raise TypeError("response metadata is not an object")
                 usage = body.get("usage")
                 if usage is not None and not isinstance(usage, dict):
                     # A usage field that is not an object
@@ -4761,6 +4774,22 @@ class OpenAICompatibleClient:
                     # compatible runtimes spell their terminal
                     # states their own way.
                     raise TypeError("choice stop_reason is not text")
+                stop_sequence = choice.get("stop_sequence")
+                if stop_sequence is not None and not isinstance(
+                    stop_sequence, str
+                ):
+                    # A stop sequence that is present but
+                    # not text names a stopping trigger
+                    # nobody can read, as a malformed stop
+                    # reason does: ignoring it beside real
+                    # text scores a reply whose stopping
+                    # state is broken as a clean answer.
+                    # Any text stays accepted, even empty
+                    # or whitespace-only, as a matched
+                    # sequence may itself be whitespace; a
+                    # null or omitted field stays accepted
+                    # too.
+                    raise TypeError("choice stop_sequence is not text")
                 choice_text = choice.get("text")
                 if choice_text is not None and not isinstance(choice_text, str):
                     # The legacy text carrier beside the
