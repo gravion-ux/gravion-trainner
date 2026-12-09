@@ -2913,6 +2913,61 @@ def _validate_annotation_inner_fields(
                     raise TypeError(f"{where} {label} {index_field} is not an index")
 
 
+def _validate_source_entries(entries: Any, field: str, label: str) -> None:
+    # Top-level search results and sources that are not
+    # a list of non-blank text or non-empty objects, or
+    # whose inner link, snippet, score or rank fields
+    # are malformed, cannot be read as the reply's
+    # retrieved evidence, as malformed citations
+    # cannot: ignoring them beside real text scores a
+    # reply whose evidence state is broken as a clean
+    # answer. A list of entry text or objects, an
+    # empty list, and a null or omitted field stay
+    # accepted, as compatible runtimes spell their
+    # evidence either way, and unknown extra fields
+    # stay accepted too.
+    if entries is None:
+        return
+    if not isinstance(entries, list) or any(
+        not (
+            (isinstance(entry, str) and entry.strip())
+            or (isinstance(entry, dict) and entry)
+        )
+        for entry in entries
+    ):
+        raise TypeError(f"response {field} are not a list")
+    _validate_annotation_inner_fields(entries, "response", label=label)
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        link = entry.get("link")
+        if link is not None and (
+            not isinstance(link, str) or not link.strip()
+        ):
+            raise TypeError(f"response {label} link is not text")
+        for text_field in ("snippet", "content"):
+            value = entry.get(text_field)
+            if value is not None and not isinstance(value, str):
+                raise TypeError(
+                    f"response {label} {text_field} is not text"
+                )
+        score = entry.get("score")
+        if score is not None and (
+            isinstance(score, bool)
+            or not isinstance(score, (int, float))
+            or not math.isfinite(score)
+            or score < 0
+        ):
+            raise TypeError(f"response {label} score is not a score")
+        rank = entry.get("rank")
+        if rank is not None and (
+            isinstance(rank, bool)
+            or not isinstance(rank, int)
+            or rank < 0
+        ):
+            raise TypeError(f"response {label} rank is not a rank")
+
+
 def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
     # Known media and file content parts whose carrier or
     # inner fields are malformed carry a modality that
@@ -4896,6 +4951,14 @@ class OpenAICompatibleClient:
                     _validate_annotation_inner_fields(
                         citations, "response", label="citation"
                     )
+                _validate_source_entries(
+                    body.get("search_results"),
+                    "search_results",
+                    "search result",
+                )
+                _validate_source_entries(
+                    body.get("sources"), "sources", "source"
+                )
             choices = body["choices"]
             if isinstance(choices, list) and len(choices) > 1:
                 # The request asks for one completion:
