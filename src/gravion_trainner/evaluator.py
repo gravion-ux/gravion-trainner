@@ -4447,6 +4447,22 @@ class OpenAICompatibleClient:
                     # omitted delta stays accepted, as
                     # compatible runtimes may send one.
                     raise TypeError("choice carries a delta beside its message")
+                native_finish_reason = choice.get("native_finish_reason")
+                if native_finish_reason is not None and (
+                    not isinstance(native_finish_reason, str)
+                    or not native_finish_reason.strip()
+                ):
+                    # A native finish reason that is present
+                    # but not usable text names a terminal
+                    # state nobody can read, as a malformed
+                    # finish_reason does: ignoring it beside
+                    # real text scores a reply whose stopping
+                    # state is broken as a clean answer. Any
+                    # non-blank provider spelling, and a null
+                    # or omitted field, stay accepted, as
+                    # compatible runtimes spell their native
+                    # terminal states their own way.
+                    raise TypeError("choice native_finish_reason is not text")
                 logprobs = choice.get("logprobs")
                 if logprobs is not None and not isinstance(logprobs, dict):
                     # A logprobs field that is not an object
@@ -4741,6 +4757,24 @@ class OpenAICompatibleClient:
                     # identity, and a null or omitted
                     # field, stay accepted.
                     raise TypeError("message tool_call_id is not text")
+                reasoning_details = message.get("reasoning_details")
+                if reasoning_details is not None and (
+                    not isinstance(reasoning_details, list)
+                    or any(
+                        not isinstance(detail, dict) or not detail
+                        for detail in reasoning_details
+                    )
+                ):
+                    # Reasoning details that are not a list
+                    # of non-empty objects cannot be read as
+                    # the reply's reasoning state, as
+                    # malformed annotations cannot: ignoring
+                    # them beside real text scores a reply
+                    # whose reasoning state is broken as a
+                    # clean answer. A list of detail objects,
+                    # an empty list, and a null or omitted
+                    # field stay accepted.
+                    raise TypeError("message reasoning_details is not a list")
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
