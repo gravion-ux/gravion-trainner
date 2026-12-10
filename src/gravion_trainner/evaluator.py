@@ -5487,6 +5487,16 @@ class OpenAICompatibleClient:
                     "source_context",
                     "source context",
                 )
+                _validate_source_entries(
+                    body.get("search_context"),
+                    "search_context",
+                    "search context",
+                )
+                _validate_source_entries(
+                    body.get("web_search_context"),
+                    "web_search_context",
+                    "web search context",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
