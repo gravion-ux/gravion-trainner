@@ -5477,6 +5477,16 @@ class OpenAICompatibleClient:
                     "supporting_context",
                     "supporting context",
                 )
+                _validate_source_entries(
+                    body.get("evidence_context"),
+                    "evidence_context",
+                    "evidence context",
+                )
+                _validate_source_entries(
+                    body.get("source_context"),
+                    "source_context",
+                    "source context",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
