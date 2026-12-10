@@ -5307,6 +5307,16 @@ class OpenAICompatibleClient:
                     "retrieval_passages",
                     "retrieval passage",
                 )
+                _validate_source_entries(
+                    body.get("retrieval_chunks"),
+                    "retrieval_chunks",
+                    "retrieval chunk",
+                )
+                _validate_source_entries(
+                    body.get("retrieval_evidence"),
+                    "retrieval_evidence",
+                    "retrieval evidence",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
