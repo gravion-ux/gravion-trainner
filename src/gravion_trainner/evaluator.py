@@ -5417,6 +5417,16 @@ class OpenAICompatibleClient:
                     "citation_passages",
                     "citation passage",
                 )
+                _validate_source_entries(
+                    body.get("citation_chunks"),
+                    "citation_chunks",
+                    "citation chunk",
+                )
+                _validate_source_entries(
+                    body.get("citation_evidence"),
+                    "citation_evidence",
+                    "citation evidence",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
