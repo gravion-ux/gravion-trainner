@@ -2931,7 +2931,8 @@ def _validate_source_entries(entries: Any, field: str, label: str) -> None:
     # evidence documents, evidence references,
     # context references, source references,
     # supporting references, retrieved references,
-    # context citations and source citations
+    # context citations, source citations,
+    # evidence citations and retrieval references
     # that are not
     # a list of non-blank text or non-empty objects, or
     # whose inner link, snippet, score or rank fields
@@ -5265,6 +5266,16 @@ class OpenAICompatibleClient:
                     body.get("source_citations"),
                     "source_citations",
                     "source citation",
+                )
+                _validate_source_entries(
+                    body.get("evidence_citations"),
+                    "evidence_citations",
+                    "evidence citation",
+                )
+                _validate_source_entries(
+                    body.get("retrieval_references"),
+                    "retrieval_references",
+                    "retrieval reference",
                 )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
