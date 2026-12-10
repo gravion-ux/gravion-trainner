@@ -5317,6 +5317,16 @@ class OpenAICompatibleClient:
                     "retrieval_evidence",
                     "retrieval evidence",
                 )
+                _validate_source_entries(
+                    body.get("retrieval_context"),
+                    "retrieval_context",
+                    "retrieval context",
+                )
+                _validate_source_entries(
+                    body.get("retrieval_annotations"),
+                    "retrieval_annotations",
+                    "retrieval annotation",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
