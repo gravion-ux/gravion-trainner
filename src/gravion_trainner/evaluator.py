@@ -5347,6 +5347,16 @@ class OpenAICompatibleClient:
                     "source_annotations",
                     "source annotation",
                 )
+                _validate_source_entries(
+                    body.get("retrieved_results"),
+                    "retrieved_results",
+                    "retrieved result",
+                )
+                _validate_source_entries(
+                    body.get("retrieved_annotations"),
+                    "retrieved_annotations",
+                    "retrieved annotation",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
