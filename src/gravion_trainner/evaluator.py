@@ -5467,6 +5467,16 @@ class OpenAICompatibleClient:
                     "grounding_chunks",
                     "grounding chunk",
                 )
+                _validate_source_entries(
+                    body.get("grounding_citations"),
+                    "grounding_citations",
+                    "grounding citation",
+                )
+                _validate_source_entries(
+                    body.get("supporting_context"),
+                    "supporting_context",
+                    "supporting context",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
