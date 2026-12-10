@@ -5287,6 +5287,16 @@ class OpenAICompatibleClient:
                     "retrieved_citations",
                     "retrieved citation",
                 )
+                _validate_source_entries(
+                    body.get("retrieval_citations"),
+                    "retrieval_citations",
+                    "retrieval citation",
+                )
+                _validate_source_entries(
+                    body.get("retrieval_sources"),
+                    "retrieval_sources",
+                    "retrieval source",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
