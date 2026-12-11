@@ -5751,6 +5751,26 @@ class OpenAICompatibleClient:
                     "retrieval_proofs",
                     "retrieval proof",
                 )
+                _validate_source_entries(
+                    body.get("context_extracts"),
+                    "context_extracts",
+                    "context extract",
+                )
+                _validate_source_entries(
+                    body.get("context_proofs"),
+                    "context_proofs",
+                    "context proof",
+                )
+                _validate_source_entries(
+                    body.get("supporting_extracts"),
+                    "supporting_extracts",
+                    "supporting extract",
+                )
+                _validate_source_entries(
+                    body.get("supporting_proofs"),
+                    "supporting_proofs",
+                    "supporting proof",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
