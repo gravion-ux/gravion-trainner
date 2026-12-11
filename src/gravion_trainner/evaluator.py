@@ -5661,6 +5661,16 @@ class OpenAICompatibleClient:
                     "search_hits",
                     "search hit",
                 )
+                _validate_source_entries(
+                    body.get("search_data"),
+                    "search_data",
+                    "search datum",
+                )
+                _validate_source_entries(
+                    body.get("search_details"),
+                    "search_details",
+                    "search detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
