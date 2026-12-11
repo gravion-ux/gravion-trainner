@@ -2987,6 +2987,37 @@ def _validate_source_entries(entries: Any, field: str, label: str) -> None:
             raise TypeError(f"response {label} rank is not a rank")
 
 
+def _validate_search_entry_point(entry_point: Any) -> None:
+    # A top-level search entry point may be spelled as
+    # a list of entries, as the other search fields are,
+    # or as the entry-point object grounding_metadata
+    # carries, with rendered content: a non-empty object
+    # whose rendered content, when present, is text. An
+    # empty object, or an object whose rendered content
+    # is not text, names a broken evidence state, as a
+    # malformed list does: ignoring it beside real text
+    # scores a reply whose evidence state cannot be read
+    # as a clean answer. The list, empty-list, null and
+    # omitted shapes stay accepted, as compatible
+    # runtimes spell their entry point either way, and
+    # unknown extra fields stay accepted too.
+    if isinstance(entry_point, dict):
+        if not entry_point:
+            raise TypeError(
+                "response search_entry_point is not an object"
+            )
+        rendered = entry_point.get("rendered_content")
+        if rendered is not None and not isinstance(rendered, str):
+            raise TypeError(
+                "response search_entry_point rendered_content "
+                "is not text"
+            )
+        return
+    _validate_source_entries(
+        entry_point, "search_entry_point", "search entry point"
+    )
+
+
 def _validate_grounding_metadata(metadata: Any) -> None:
     # Top-level grounding_metadata that is not an object,
     # or whose known inner lists (web search queries,
@@ -5527,15 +5558,18 @@ class OpenAICompatibleClient:
                     "search_chunks",
                     "search chunk",
                 )
-                _validate_source_entries(
-                    body.get("search_entry_point"),
-                    "search_entry_point",
-                    "search entry point",
+                _validate_search_entry_point(
+                    body.get("search_entry_point")
                 )
                 _validate_source_entries(
                     body.get("search_passages"),
                     "search_passages",
                     "search passage",
+                )
+                _validate_source_entries(
+                    body.get("search_annotations"),
+                    "search_annotations",
+                    "search annotation",
                 )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")

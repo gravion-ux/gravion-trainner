@@ -2810,6 +2810,59 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = body
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_malformed_search_annotations_are_not_dropped(self):
+        # Top-level search_annotations whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "search_annotations"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {field: ["https://example.com"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_top_level_search_entry_point_object_form(self):
+        # A top-level search_entry_point spelled as the
+        # entry-point object grounding_metadata carries,
+        # with rendered content, was rejected outright
+        # beside real content, while an object whose
+        # rendered content is not text was dropped
+        # silently: both name a broken evidence state.
+        # The list, empty-list, null and omitted shapes
+        # stay accepted, as do readable object forms.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "search_entry_point"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}], {"rendered_content": 123}, {"rendered_content": True}, {"rendered_content": ["<div>"]}, {"rendered_content": {"html": "x"}}):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {field: {"rendered_content": "<div>text</div>"}, "choices": [choice]},
+            {field: {"rendered_content": "<div>text</div>", "extra": {"x": 1}}, "choices": [choice]},
+            {field: {"rendered_content": ""}, "choices": [choice]},
+            {field: {"rendered_content": None}, "choices": [choice]},
+            {field: {"extra": {"x": 1}}, "choices": [choice]},
+            {field: ["https://example.com"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
