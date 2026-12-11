@@ -5591,6 +5591,16 @@ class OpenAICompatibleClient:
                     "search_highlights",
                     "search highlight",
                 )
+                _validate_source_entries(
+                    body.get("search_links"),
+                    "search_links",
+                    "search link",
+                )
+                _validate_source_entries(
+                    body.get("search_answers"),
+                    "search_answers",
+                    "search answer",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
