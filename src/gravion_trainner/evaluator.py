@@ -5571,6 +5571,16 @@ class OpenAICompatibleClient:
                     "search_annotations",
                     "search annotation",
                 )
+                _validate_source_entries(
+                    body.get("search_queries"),
+                    "search_queries",
+                    "search query",
+                )
+                _validate_source_entries(
+                    body.get("web_search_queries"),
+                    "web_search_queries",
+                    "web search query",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
