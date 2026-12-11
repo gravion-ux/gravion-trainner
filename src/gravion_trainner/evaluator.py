@@ -5527,6 +5527,16 @@ class OpenAICompatibleClient:
                     "search_chunks",
                     "search chunk",
                 )
+                _validate_source_entries(
+                    body.get("search_entry_point"),
+                    "search_entry_point",
+                    "search entry point",
+                )
+                _validate_source_entries(
+                    body.get("search_passages"),
+                    "search_passages",
+                    "search passage",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
