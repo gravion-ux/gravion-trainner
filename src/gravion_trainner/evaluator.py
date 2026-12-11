@@ -5611,6 +5611,16 @@ class OpenAICompatibleClient:
                     "search_excerpts",
                     "search excerpt",
                 )
+                _validate_source_entries(
+                    body.get("search_findings"),
+                    "search_findings",
+                    "search finding",
+                )
+                _validate_source_entries(
+                    body.get("search_quotes"),
+                    "search_quotes",
+                    "search quote",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
