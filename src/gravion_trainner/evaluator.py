@@ -5701,6 +5701,16 @@ class OpenAICompatibleClient:
                     "grounding_proofs",
                     "grounding proof",
                 )
+                _validate_source_entries(
+                    body.get("citation_extracts"),
+                    "citation_extracts",
+                    "citation extract",
+                )
+                _validate_source_entries(
+                    body.get("citation_proofs"),
+                    "citation_proofs",
+                    "citation proof",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
