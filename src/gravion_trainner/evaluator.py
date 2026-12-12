@@ -6231,6 +6231,26 @@ class OpenAICompatibleClient:
                     "audio_details",
                     "audio detail",
                 )
+                _validate_source_entries(
+                    body.get("audio_snippets"),
+                    "audio_snippets",
+                    "audio snippet",
+                )
+                _validate_source_entries(
+                    body.get("audio_excerpts"),
+                    "audio_excerpts",
+                    "audio excerpt",
+                )
+                _validate_source_entries(
+                    body.get("video_items"),
+                    "video_items",
+                    "video item",
+                )
+                _validate_source_entries(
+                    body.get("video_records"),
+                    "video_records",
+                    "video record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
