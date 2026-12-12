@@ -5951,6 +5951,26 @@ class OpenAICompatibleClient:
                     "evidence_excerpts",
                     "evidence excerpt",
                 )
+                _validate_source_entries(
+                    body.get("source_data"),
+                    "source_data",
+                    "source data",
+                )
+                _validate_source_entries(
+                    body.get("source_details"),
+                    "source_details",
+                    "source detail",
+                )
+                _validate_source_entries(
+                    body.get("source_snippets"),
+                    "source_snippets",
+                    "source snippet",
+                )
+                _validate_source_entries(
+                    body.get("source_excerpts"),
+                    "source_excerpts",
+                    "source excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
