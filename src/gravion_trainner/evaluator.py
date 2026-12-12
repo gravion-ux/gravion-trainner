@@ -6071,6 +6071,26 @@ class OpenAICompatibleClient:
                     "attachment_records",
                     "attachment record",
                 )
+                _validate_source_entries(
+                    body.get("attachment_data"),
+                    "attachment_data",
+                    "attachment data",
+                )
+                _validate_source_entries(
+                    body.get("attachment_details"),
+                    "attachment_details",
+                    "attachment detail",
+                )
+                _validate_source_entries(
+                    body.get("attachment_snippets"),
+                    "attachment_snippets",
+                    "attachment snippet",
+                )
+                _validate_source_entries(
+                    body.get("attachment_excerpts"),
+                    "attachment_excerpts",
+                    "attachment excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
