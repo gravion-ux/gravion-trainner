@@ -5891,6 +5891,26 @@ class OpenAICompatibleClient:
                     "supporting_records",
                     "supporting record",
                 )
+                _validate_source_entries(
+                    body.get("reference_data"),
+                    "reference_data",
+                    "reference data",
+                )
+                _validate_source_entries(
+                    body.get("reference_details"),
+                    "reference_details",
+                    "reference detail",
+                )
+                _validate_source_entries(
+                    body.get("reference_snippets"),
+                    "reference_snippets",
+                    "reference snippet",
+                )
+                _validate_source_entries(
+                    body.get("reference_excerpts"),
+                    "reference_excerpts",
+                    "reference excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
