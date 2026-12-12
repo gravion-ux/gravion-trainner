@@ -6011,6 +6011,26 @@ class OpenAICompatibleClient:
                     "proof_records",
                     "proof record",
                 )
+                _validate_source_entries(
+                    body.get("proof_data"),
+                    "proof_data",
+                    "proof data",
+                )
+                _validate_source_entries(
+                    body.get("proof_details"),
+                    "proof_details",
+                    "proof detail",
+                )
+                _validate_source_entries(
+                    body.get("proof_snippets"),
+                    "proof_snippets",
+                    "proof snippet",
+                )
+                _validate_source_entries(
+                    body.get("proof_excerpts"),
+                    "proof_excerpts",
+                    "proof excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
