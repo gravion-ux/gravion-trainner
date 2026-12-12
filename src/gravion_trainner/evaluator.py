@@ -6171,6 +6171,26 @@ class OpenAICompatibleClient:
                     "upload_details",
                     "upload detail",
                 )
+                _validate_source_entries(
+                    body.get("upload_snippets"),
+                    "upload_snippets",
+                    "upload snippet",
+                )
+                _validate_source_entries(
+                    body.get("upload_excerpts"),
+                    "upload_excerpts",
+                    "upload excerpt",
+                )
+                _validate_source_entries(
+                    body.get("image_items"),
+                    "image_items",
+                    "image item",
+                )
+                _validate_source_entries(
+                    body.get("image_records"),
+                    "image_records",
+                    "image record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
