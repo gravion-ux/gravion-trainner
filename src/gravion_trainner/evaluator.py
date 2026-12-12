@@ -6031,6 +6031,26 @@ class OpenAICompatibleClient:
                     "proof_excerpts",
                     "proof excerpt",
                 )
+                _validate_source_entries(
+                    body.get("document_items"),
+                    "document_items",
+                    "document item",
+                )
+                _validate_source_entries(
+                    body.get("document_records"),
+                    "document_records",
+                    "document record",
+                )
+                _validate_source_entries(
+                    body.get("document_data"),
+                    "document_data",
+                    "document data",
+                )
+                _validate_source_entries(
+                    body.get("document_details"),
+                    "document_details",
+                    "document detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
