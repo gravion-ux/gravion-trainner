@@ -6111,6 +6111,26 @@ class OpenAICompatibleClient:
                     "file_snippets",
                     "file snippet",
                 )
+                _validate_source_entries(
+                    body.get("file_data"),
+                    "file_data",
+                    "file data",
+                )
+                _validate_source_entries(
+                    body.get("file_excerpts"),
+                    "file_excerpts",
+                    "file excerpt",
+                )
+                _validate_source_entries(
+                    body.get("media_items"),
+                    "media_items",
+                    "media item",
+                )
+                _validate_source_entries(
+                    body.get("media_records"),
+                    "media_records",
+                    "media record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
