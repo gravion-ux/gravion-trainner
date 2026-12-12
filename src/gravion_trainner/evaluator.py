@@ -5831,6 +5831,26 @@ class OpenAICompatibleClient:
                     "citation_excerpts",
                     "citation excerpt",
                 )
+                _validate_source_entries(
+                    body.get("grounding_items"),
+                    "grounding_items",
+                    "grounding item",
+                )
+                _validate_source_entries(
+                    body.get("grounding_records"),
+                    "grounding_records",
+                    "grounding record",
+                )
+                _validate_source_entries(
+                    body.get("citation_items"),
+                    "citation_items",
+                    "citation item",
+                )
+                _validate_source_entries(
+                    body.get("citation_records"),
+                    "citation_records",
+                    "citation record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
