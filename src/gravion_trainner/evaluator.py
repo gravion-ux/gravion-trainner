@@ -6391,6 +6391,26 @@ class OpenAICompatibleClient:
                     "memo_excerpts",
                     "memo excerpt",
                 )
+                _validate_source_entries(
+                    body.get("journal_items"),
+                    "journal_items",
+                    "journal item",
+                )
+                _validate_source_entries(
+                    body.get("journal_records"),
+                    "journal_records",
+                    "journal record",
+                )
+                _validate_source_entries(
+                    body.get("journal_data"),
+                    "journal_data",
+                    "journal data",
+                )
+                _validate_source_entries(
+                    body.get("journal_details"),
+                    "journal_details",
+                    "journal detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
