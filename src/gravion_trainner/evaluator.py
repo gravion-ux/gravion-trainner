@@ -6311,6 +6311,26 @@ class OpenAICompatibleClient:
                     "presentation_records",
                     "presentation record",
                 )
+                _validate_source_entries(
+                    body.get("presentation_data"),
+                    "presentation_data",
+                    "presentation data",
+                )
+                _validate_source_entries(
+                    body.get("presentation_details"),
+                    "presentation_details",
+                    "presentation detail",
+                )
+                _validate_source_entries(
+                    body.get("presentation_snippets"),
+                    "presentation_snippets",
+                    "presentation snippet",
+                )
+                _validate_source_entries(
+                    body.get("presentation_excerpts"),
+                    "presentation_excerpts",
+                    "presentation excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
