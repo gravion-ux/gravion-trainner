@@ -6551,6 +6551,26 @@ class OpenAICompatibleClient:
                     "vault_records",
                     "vault record",
                 )
+                _validate_source_entries(
+                    body.get("vault_data"),
+                    "vault_data",
+                    "vault data",
+                )
+                _validate_source_entries(
+                    body.get("vault_details"),
+                    "vault_details",
+                    "vault detail",
+                )
+                _validate_source_entries(
+                    body.get("vault_snippets"),
+                    "vault_snippets",
+                    "vault snippet",
+                )
+                _validate_source_entries(
+                    body.get("vault_excerpts"),
+                    "vault_excerpts",
+                    "vault excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
