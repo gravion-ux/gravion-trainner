@@ -6351,6 +6351,26 @@ class OpenAICompatibleClient:
                     "note_details",
                     "note detail",
                 )
+                _validate_source_entries(
+                    body.get("note_snippets"),
+                    "note_snippets",
+                    "note snippet",
+                )
+                _validate_source_entries(
+                    body.get("note_excerpts"),
+                    "note_excerpts",
+                    "note excerpt",
+                )
+                _validate_source_entries(
+                    body.get("memo_items"),
+                    "memo_items",
+                    "memo item",
+                )
+                _validate_source_entries(
+                    body.get("memo_records"),
+                    "memo_records",
+                    "memo record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
