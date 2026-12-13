@@ -6511,6 +6511,26 @@ class OpenAICompatibleClient:
                     "record_excerpts",
                     "record excerpt",
                 )
+                _validate_source_entries(
+                    body.get("archive_items"),
+                    "archive_items",
+                    "archive item",
+                )
+                _validate_source_entries(
+                    body.get("archive_records"),
+                    "archive_records",
+                    "archive record",
+                )
+                _validate_source_entries(
+                    body.get("archive_data"),
+                    "archive_data",
+                    "archive data",
+                )
+                _validate_source_entries(
+                    body.get("archive_details"),
+                    "archive_details",
+                    "archive detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
