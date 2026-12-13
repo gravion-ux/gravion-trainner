@@ -6471,6 +6471,26 @@ class OpenAICompatibleClient:
                     "log_details",
                     "log detail",
                 )
+                _validate_source_entries(
+                    body.get("log_snippets"),
+                    "log_snippets",
+                    "log snippet",
+                )
+                _validate_source_entries(
+                    body.get("log_excerpts"),
+                    "log_excerpts",
+                    "log excerpt",
+                )
+                _validate_source_entries(
+                    body.get("record_items"),
+                    "record_items",
+                    "record item",
+                )
+                _validate_source_entries(
+                    body.get("record_records"),
+                    "record_records",
+                    "record record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
