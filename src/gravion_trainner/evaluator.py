@@ -6431,6 +6431,26 @@ class OpenAICompatibleClient:
                     "diary_records",
                     "diary record",
                 )
+                _validate_source_entries(
+                    body.get("diary_data"),
+                    "diary_data",
+                    "diary data",
+                )
+                _validate_source_entries(
+                    body.get("diary_details"),
+                    "diary_details",
+                    "diary detail",
+                )
+                _validate_source_entries(
+                    body.get("diary_snippets"),
+                    "diary_snippets",
+                    "diary snippet",
+                )
+                _validate_source_entries(
+                    body.get("diary_excerpts"),
+                    "diary_excerpts",
+                    "diary excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
