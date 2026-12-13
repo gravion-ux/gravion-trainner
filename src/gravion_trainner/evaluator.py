@@ -6291,6 +6291,26 @@ class OpenAICompatibleClient:
                     "spreadsheet_details",
                     "spreadsheet detail",
                 )
+                _validate_source_entries(
+                    body.get("spreadsheet_snippets"),
+                    "spreadsheet_snippets",
+                    "spreadsheet snippet",
+                )
+                _validate_source_entries(
+                    body.get("spreadsheet_excerpts"),
+                    "spreadsheet_excerpts",
+                    "spreadsheet excerpt",
+                )
+                _validate_source_entries(
+                    body.get("presentation_items"),
+                    "presentation_items",
+                    "presentation item",
+                )
+                _validate_source_entries(
+                    body.get("presentation_records"),
+                    "presentation_records",
+                    "presentation record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
