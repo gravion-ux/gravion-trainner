@@ -6251,6 +6251,26 @@ class OpenAICompatibleClient:
                     "video_records",
                     "video record",
                 )
+                _validate_source_entries(
+                    body.get("video_data"),
+                    "video_data",
+                    "video data",
+                )
+                _validate_source_entries(
+                    body.get("video_details"),
+                    "video_details",
+                    "video detail",
+                )
+                _validate_source_entries(
+                    body.get("video_snippets"),
+                    "video_snippets",
+                    "video snippet",
+                )
+                _validate_source_entries(
+                    body.get("video_excerpts"),
+                    "video_excerpts",
+                    "video excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
