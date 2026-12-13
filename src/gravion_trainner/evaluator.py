@@ -6371,6 +6371,26 @@ class OpenAICompatibleClient:
                     "memo_records",
                     "memo record",
                 )
+                _validate_source_entries(
+                    body.get("memo_data"),
+                    "memo_data",
+                    "memo data",
+                )
+                _validate_source_entries(
+                    body.get("memo_details"),
+                    "memo_details",
+                    "memo detail",
+                )
+                _validate_source_entries(
+                    body.get("memo_snippets"),
+                    "memo_snippets",
+                    "memo snippet",
+                )
+                _validate_source_entries(
+                    body.get("memo_excerpts"),
+                    "memo_excerpts",
+                    "memo excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
