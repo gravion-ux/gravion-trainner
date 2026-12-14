@@ -6931,6 +6931,26 @@ class OpenAICompatibleClient:
                     "standby_excerpts",
                     "standby excerpt",
                 )
+                _validate_source_entries(
+                    body.get("spare_items"),
+                    "spare_items",
+                    "spare item",
+                )
+                _validate_source_entries(
+                    body.get("spare_records"),
+                    "spare_records",
+                    "spare record",
+                )
+                _validate_source_entries(
+                    body.get("spare_data"),
+                    "spare_data",
+                    "spare data",
+                )
+                _validate_source_entries(
+                    body.get("spare_details"),
+                    "spare_details",
+                    "spare detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
