@@ -6731,6 +6731,26 @@ class OpenAICompatibleClient:
                     "mirror_records",
                     "mirror record",
                 )
+                _validate_source_entries(
+                    body.get("mirror_data"),
+                    "mirror_data",
+                    "mirror data",
+                )
+                _validate_source_entries(
+                    body.get("mirror_details"),
+                    "mirror_details",
+                    "mirror detail",
+                )
+                _validate_source_entries(
+                    body.get("mirror_snippets"),
+                    "mirror_snippets",
+                    "mirror snippet",
+                )
+                _validate_source_entries(
+                    body.get("mirror_excerpts"),
+                    "mirror_excerpts",
+                    "mirror excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
