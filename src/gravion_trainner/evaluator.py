@@ -6791,6 +6791,26 @@ class OpenAICompatibleClient:
                     "duplicate_records",
                     "duplicate record",
                 )
+                _validate_source_entries(
+                    body.get("duplicate_data"),
+                    "duplicate_data",
+                    "duplicate data",
+                )
+                _validate_source_entries(
+                    body.get("duplicate_details"),
+                    "duplicate_details",
+                    "duplicate detail",
+                )
+                _validate_source_entries(
+                    body.get("duplicate_snippets"),
+                    "duplicate_snippets",
+                    "duplicate snippet",
+                )
+                _validate_source_entries(
+                    body.get("duplicate_excerpts"),
+                    "duplicate_excerpts",
+                    "duplicate excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
