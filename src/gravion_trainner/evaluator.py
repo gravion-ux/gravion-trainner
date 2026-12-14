@@ -6871,6 +6871,26 @@ class OpenAICompatibleClient:
                     "fallback_excerpts",
                     "fallback excerpt",
                 )
+                _validate_source_entries(
+                    body.get("reserve_items"),
+                    "reserve_items",
+                    "reserve item",
+                )
+                _validate_source_entries(
+                    body.get("reserve_records"),
+                    "reserve_records",
+                    "reserve record",
+                )
+                _validate_source_entries(
+                    body.get("reserve_data"),
+                    "reserve_data",
+                    "reserve data",
+                )
+                _validate_source_entries(
+                    body.get("reserve_details"),
+                    "reserve_details",
+                    "reserve detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
