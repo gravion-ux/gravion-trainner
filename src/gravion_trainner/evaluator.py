@@ -6951,6 +6951,26 @@ class OpenAICompatibleClient:
                     "spare_details",
                     "spare detail",
                 )
+                _validate_source_entries(
+                    body.get("spare_snippets"),
+                    "spare_snippets",
+                    "spare snippet",
+                )
+                _validate_source_entries(
+                    body.get("spare_excerpts"),
+                    "spare_excerpts",
+                    "spare excerpt",
+                )
+                _validate_source_entries(
+                    body.get("auxiliary_items"),
+                    "auxiliary_items",
+                    "auxiliary item",
+                )
+                _validate_source_entries(
+                    body.get("auxiliary_records"),
+                    "auxiliary_records",
+                    "auxiliary record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
