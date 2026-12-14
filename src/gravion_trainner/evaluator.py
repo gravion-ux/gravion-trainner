@@ -6591,6 +6591,26 @@ class OpenAICompatibleClient:
                     "store_details",
                     "store detail",
                 )
+                _validate_source_entries(
+                    body.get("store_snippets"),
+                    "store_snippets",
+                    "store snippet",
+                )
+                _validate_source_entries(
+                    body.get("store_excerpts"),
+                    "store_excerpts",
+                    "store excerpt",
+                )
+                _validate_source_entries(
+                    body.get("storage_items"),
+                    "storage_items",
+                    "storage item",
+                )
+                _validate_source_entries(
+                    body.get("storage_records"),
+                    "storage_records",
+                    "storage record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
