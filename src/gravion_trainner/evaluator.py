@@ -6631,6 +6631,26 @@ class OpenAICompatibleClient:
                     "storage_excerpts",
                     "storage excerpt",
                 )
+                _validate_source_entries(
+                    body.get("backup_data"),
+                    "backup_data",
+                    "backup data",
+                )
+                _validate_source_entries(
+                    body.get("backup_details"),
+                    "backup_details",
+                    "backup detail",
+                )
+                _validate_source_entries(
+                    body.get("backup_snippets"),
+                    "backup_snippets",
+                    "backup snippet",
+                )
+                _validate_source_entries(
+                    body.get("backup_excerpts"),
+                    "backup_excerpts",
+                    "backup excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
