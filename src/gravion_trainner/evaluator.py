@@ -6811,6 +6811,26 @@ class OpenAICompatibleClient:
                     "duplicate_excerpts",
                     "duplicate excerpt",
                 )
+                _validate_source_entries(
+                    body.get("echo_items"),
+                    "echo_items",
+                    "echo item",
+                )
+                _validate_source_entries(
+                    body.get("echo_records"),
+                    "echo_records",
+                    "echo record",
+                )
+                _validate_source_entries(
+                    body.get("echo_data"),
+                    "echo_data",
+                    "echo data",
+                )
+                _validate_source_entries(
+                    body.get("echo_details"),
+                    "echo_details",
+                    "echo detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
