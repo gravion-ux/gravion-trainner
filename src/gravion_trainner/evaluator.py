@@ -6851,6 +6851,26 @@ class OpenAICompatibleClient:
                     "fallback_records",
                     "fallback record",
                 )
+                _validate_source_entries(
+                    body.get("fallback_data"),
+                    "fallback_data",
+                    "fallback data",
+                )
+                _validate_source_entries(
+                    body.get("fallback_details"),
+                    "fallback_details",
+                    "fallback detail",
+                )
+                _validate_source_entries(
+                    body.get("fallback_snippets"),
+                    "fallback_snippets",
+                    "fallback snippet",
+                )
+                _validate_source_entries(
+                    body.get("fallback_excerpts"),
+                    "fallback_excerpts",
+                    "fallback excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
