@@ -6751,6 +6751,26 @@ class OpenAICompatibleClient:
                     "mirror_excerpts",
                     "mirror excerpt",
                 )
+                _validate_source_entries(
+                    body.get("replica_items"),
+                    "replica_items",
+                    "replica item",
+                )
+                _validate_source_entries(
+                    body.get("replica_records"),
+                    "replica_records",
+                    "replica record",
+                )
+                _validate_source_entries(
+                    body.get("replica_data"),
+                    "replica_data",
+                    "replica data",
+                )
+                _validate_source_entries(
+                    body.get("replica_details"),
+                    "replica_details",
+                    "replica detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
