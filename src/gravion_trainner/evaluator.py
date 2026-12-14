@@ -7031,6 +7031,26 @@ class OpenAICompatibleClient:
                     "ancillary_records",
                     "ancillary record",
                 )
+                _validate_source_entries(
+                    body.get("ancillary_data"),
+                    "ancillary_data",
+                    "ancillary data",
+                )
+                _validate_source_entries(
+                    body.get("ancillary_details"),
+                    "ancillary_details",
+                    "ancillary detail",
+                )
+                _validate_source_entries(
+                    body.get("ancillary_snippets"),
+                    "ancillary_snippets",
+                    "ancillary snippet",
+                )
+                _validate_source_entries(
+                    body.get("ancillary_excerpts"),
+                    "ancillary_excerpts",
+                    "ancillary excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
