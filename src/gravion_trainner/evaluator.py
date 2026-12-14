@@ -6711,6 +6711,26 @@ class OpenAICompatibleClient:
                     "restore_details",
                     "restore detail",
                 )
+                _validate_source_entries(
+                    body.get("restore_snippets"),
+                    "restore_snippets",
+                    "restore snippet",
+                )
+                _validate_source_entries(
+                    body.get("restore_excerpts"),
+                    "restore_excerpts",
+                    "restore excerpt",
+                )
+                _validate_source_entries(
+                    body.get("mirror_items"),
+                    "mirror_items",
+                    "mirror item",
+                )
+                _validate_source_entries(
+                    body.get("mirror_records"),
+                    "mirror_records",
+                    "mirror record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
