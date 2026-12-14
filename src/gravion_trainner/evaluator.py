@@ -6671,6 +6671,26 @@ class OpenAICompatibleClient:
                     "snapshot_records",
                     "snapshot record",
                 )
+                _validate_source_entries(
+                    body.get("snapshot_data"),
+                    "snapshot_data",
+                    "snapshot data",
+                )
+                _validate_source_entries(
+                    body.get("snapshot_details"),
+                    "snapshot_details",
+                    "snapshot detail",
+                )
+                _validate_source_entries(
+                    body.get("snapshot_snippets"),
+                    "snapshot_snippets",
+                    "snapshot snippet",
+                )
+                _validate_source_entries(
+                    body.get("snapshot_excerpts"),
+                    "snapshot_excerpts",
+                    "snapshot excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
