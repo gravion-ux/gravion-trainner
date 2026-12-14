@@ -6831,6 +6831,26 @@ class OpenAICompatibleClient:
                     "echo_details",
                     "echo detail",
                 )
+                _validate_source_entries(
+                    body.get("echo_snippets"),
+                    "echo_snippets",
+                    "echo snippet",
+                )
+                _validate_source_entries(
+                    body.get("echo_excerpts"),
+                    "echo_excerpts",
+                    "echo excerpt",
+                )
+                _validate_source_entries(
+                    body.get("fallback_items"),
+                    "fallback_items",
+                    "fallback item",
+                )
+                _validate_source_entries(
+                    body.get("fallback_records"),
+                    "fallback_records",
+                    "fallback record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
