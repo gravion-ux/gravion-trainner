@@ -6891,6 +6891,26 @@ class OpenAICompatibleClient:
                     "reserve_details",
                     "reserve detail",
                 )
+                _validate_source_entries(
+                    body.get("reserve_snippets"),
+                    "reserve_snippets",
+                    "reserve snippet",
+                )
+                _validate_source_entries(
+                    body.get("reserve_excerpts"),
+                    "reserve_excerpts",
+                    "reserve excerpt",
+                )
+                _validate_source_entries(
+                    body.get("standby_items"),
+                    "standby_items",
+                    "standby item",
+                )
+                _validate_source_entries(
+                    body.get("standby_records"),
+                    "standby_records",
+                    "standby record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
