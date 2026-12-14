@@ -6911,6 +6911,26 @@ class OpenAICompatibleClient:
                     "standby_records",
                     "standby record",
                 )
+                _validate_source_entries(
+                    body.get("standby_data"),
+                    "standby_data",
+                    "standby data",
+                )
+                _validate_source_entries(
+                    body.get("standby_details"),
+                    "standby_details",
+                    "standby detail",
+                )
+                _validate_source_entries(
+                    body.get("standby_snippets"),
+                    "standby_snippets",
+                    "standby snippet",
+                )
+                _validate_source_entries(
+                    body.get("standby_excerpts"),
+                    "standby_excerpts",
+                    "standby excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
