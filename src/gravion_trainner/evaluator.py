@@ -7231,6 +7231,26 @@ class OpenAICompatibleClient:
                     "remaining_excerpts",
                     "remaining excerpt",
                 )
+                _validate_source_entries(
+                    body.get("leftover_items"),
+                    "leftover_items",
+                    "leftover item",
+                )
+                _validate_source_entries(
+                    body.get("leftover_records"),
+                    "leftover_records",
+                    "leftover record",
+                )
+                _validate_source_entries(
+                    body.get("leftover_data"),
+                    "leftover_data",
+                    "leftover data",
+                )
+                _validate_source_entries(
+                    body.get("leftover_details"),
+                    "leftover_details",
+                    "leftover detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
