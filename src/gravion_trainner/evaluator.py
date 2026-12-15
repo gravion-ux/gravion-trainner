@@ -7251,6 +7251,26 @@ class OpenAICompatibleClient:
                     "leftover_details",
                     "leftover detail",
                 )
+                _validate_source_entries(
+                    body.get("leftover_snippets"),
+                    "leftover_snippets",
+                    "leftover snippet",
+                )
+                _validate_source_entries(
+                    body.get("leftover_excerpts"),
+                    "leftover_excerpts",
+                    "leftover excerpt",
+                )
+                _validate_source_entries(
+                    body.get("residual_items"),
+                    "residual_items",
+                    "residual item",
+                )
+                _validate_source_entries(
+                    body.get("residual_records"),
+                    "residual_records",
+                    "residual record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
