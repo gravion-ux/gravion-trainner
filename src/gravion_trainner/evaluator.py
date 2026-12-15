@@ -7301,6 +7301,26 @@ class OpenAICompatibleClient:
                     "outstanding_records",
                     "outstanding record",
                 )
+                _validate_source_entries(
+                    body.get("outstanding_data"),
+                    "outstanding_data",
+                    "outstanding data",
+                )
+                _validate_source_entries(
+                    body.get("outstanding_details"),
+                    "outstanding_details",
+                    "outstanding detail",
+                )
+                _validate_source_entries(
+                    body.get("outstanding_snippets"),
+                    "outstanding_snippets",
+                    "outstanding snippet",
+                )
+                _validate_source_entries(
+                    body.get("outstanding_excerpts"),
+                    "outstanding_excerpts",
+                    "outstanding excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
