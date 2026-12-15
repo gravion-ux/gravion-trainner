@@ -10359,6 +10359,102 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         ):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_further_items_are_not_dropped(self):
+        # Top-level further_items whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "further_items"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_further_records_are_not_dropped(self):
+        # Top-level further_records whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "further_records"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_further_data_are_not_dropped(self):
+        # Top-level further_data whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "further_data"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_further_details_are_not_dropped(self):
+        # Top-level further_details whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "further_details"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
