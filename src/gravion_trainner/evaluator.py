@@ -7271,6 +7271,16 @@ class OpenAICompatibleClient:
                     "residual_records",
                     "residual record",
                 )
+                _validate_source_entries(
+                    body.get("residual_data"),
+                    "residual_data",
+                    "residual data",
+                )
+                _validate_source_entries(
+                    body.get("residual_details"),
+                    "residual_details",
+                    "residual detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
