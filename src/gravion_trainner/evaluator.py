@@ -7361,6 +7361,26 @@ class OpenAICompatibleClient:
                     "secondary_records",
                     "secondary record",
                 )
+                _validate_source_entries(
+                    body.get("secondary_data"),
+                    "secondary_data",
+                    "secondary data",
+                )
+                _validate_source_entries(
+                    body.get("secondary_details"),
+                    "secondary_details",
+                    "secondary detail",
+                )
+                _validate_source_entries(
+                    body.get("secondary_snippets"),
+                    "secondary_snippets",
+                    "secondary snippet",
+                )
+                _validate_source_entries(
+                    body.get("secondary_excerpts"),
+                    "secondary_excerpts",
+                    "secondary excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
