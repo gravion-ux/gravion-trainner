@@ -7071,6 +7071,26 @@ class OpenAICompatibleClient:
                     "extra_details",
                     "extra detail",
                 )
+                _validate_source_entries(
+                    body.get("extra_snippets"),
+                    "extra_snippets",
+                    "extra snippet",
+                )
+                _validate_source_entries(
+                    body.get("extra_excerpts"),
+                    "extra_excerpts",
+                    "extra excerpt",
+                )
+                _validate_source_entries(
+                    body.get("additional_items"),
+                    "additional_items",
+                    "additional item",
+                )
+                _validate_source_entries(
+                    body.get("additional_records"),
+                    "additional_records",
+                    "additional record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
