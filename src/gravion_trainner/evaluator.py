@@ -7401,6 +7401,16 @@ class OpenAICompatibleClient:
                     "tertiary_details",
                     "tertiary detail",
                 )
+                _validate_source_entries(
+                    body.get("tertiary_snippets"),
+                    "tertiary_snippets",
+                    "tertiary snippet",
+                )
+                _validate_source_entries(
+                    body.get("tertiary_excerpts"),
+                    "tertiary_excerpts",
+                    "tertiary excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
