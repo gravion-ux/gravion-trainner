@@ -7691,6 +7691,26 @@ class OpenAICompatibleClient:
                     "redundant_records",
                     "redundant record",
                 )
+                _validate_source_entries(
+                    body.get("redundant_data"),
+                    "redundant_data",
+                    "redundant data",
+                )
+                _validate_source_entries(
+                    body.get("redundant_details"),
+                    "redundant_details",
+                    "redundant detail",
+                )
+                _validate_source_entries(
+                    body.get("redundant_snippets"),
+                    "redundant_snippets",
+                    "redundant snippet",
+                )
+                _validate_source_entries(
+                    body.get("redundant_excerpts"),
+                    "redundant_excerpts",
+                    "redundant excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )

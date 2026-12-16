@@ -13549,6 +13549,130 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         ):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_redundant_data_are_not_dropped(self):
+        # Top-level redundant_data whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_data"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+    def test_valid_redundant_data_stay_accepted(self):
+        # Valid, empty, null, omitted and unknown-extra
+        # top-level redundant_data shapes beside real content
+        # stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_data"
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_redundant_details_are_not_dropped(self):
+        # Top-level redundant_details whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_details"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+    def test_valid_redundant_details_stay_accepted(self):
+        # Valid, empty, null, omitted and unknown-extra
+        # top-level redundant_details shapes beside real content
+        # stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_details"
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_redundant_snippets_are_not_dropped(self):
+        # Top-level redundant_snippets whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_snippets"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+    def test_valid_redundant_snippets_stay_accepted(self):
+        # Valid, empty, null, omitted and unknown-extra
+        # top-level redundant_snippets shapes beside real content
+        # stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_snippets"
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
+    def test_malformed_redundant_excerpts_are_not_dropped(self):
+        # Top-level redundant_excerpts whose shapes were
+        # malformed beside real content were ignored,
+        # scoring a reply whose evidence state cannot be
+        # read as a clean answer. Valid, empty, null,
+        # omitted and unknown-extra shapes stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_excerpts"
+        for value in ("junk", 123, {}, True, [123], [""], ["  "], [[]], [None], [{}], [{"url": 123}], [{"url": ""}], [{"link": 123}], [{"link": ""}], [{"title": 123}], [{"snippet": 123}], [{"content": 123}], [{"score": "x"}], [{"score": -1}], [{"score": True}], [{"rank": -1}], [{"rank": 1.5}], [{"index": -1}]):
+            self.handler.response_body = {field: value, "choices": [choice]}
+            with self.assertRaisesRegex(RuntimeError, "unexpected chat-completions"):
+                client.complete("hello")
+    def test_valid_redundant_excerpts_stay_accepted(self):
+        # Valid, empty, null, omitted and unknown-extra
+        # top-level redundant_excerpts shapes beside real content
+        # stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        field = "redundant_excerpts"
+        for body in (
+            {field: ["what is gravity"], "choices": [choice]},
+            {field: [{"url": "https://example.com", "link": "https://example.com", "title": "Example", "snippet": "text", "content": "body", "score": 0.9, "rank": 1, "index": 0, "extra": {"x": 1}}], "choices": [choice]},
+            {field: [{"title": "", "snippet": "", "score": 0, "rank": 0}], "choices": [choice]},
+            {field: [{"url": None, "link": None, "title": None, "snippet": None, "score": None, "rank": None}], "choices": [choice]},
+            {field: [], "choices": [choice]},
+            {field: None, "extra": {"x": 1}, "choices": [choice]},
+            {"choices": [choice]},
+        ):
+            self.handler.response_body = body
+            self.assertEqual(client.complete("hello"), "answer")
     def test_http_error_is_reported_without_body_leak(self):
         self.handler.status = 401
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
