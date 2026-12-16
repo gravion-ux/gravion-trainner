@@ -7611,6 +7611,26 @@ class OpenAICompatibleClient:
                     "tangential_details",
                     "tangential detail",
                 )
+                _validate_source_entries(
+                    body.get("tangential_snippets"),
+                    "tangential_snippets",
+                    "tangential snippet",
+                )
+                _validate_source_entries(
+                    body.get("tangential_excerpts"),
+                    "tangential_excerpts",
+                    "tangential excerpt",
+                )
+                _validate_source_entries(
+                    body.get("extraneous_items"),
+                    "extraneous_items",
+                    "extraneous item",
+                )
+                _validate_source_entries(
+                    body.get("extraneous_records"),
+                    "extraneous_records",
+                    "extraneous record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
