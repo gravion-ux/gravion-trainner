@@ -7631,6 +7631,26 @@ class OpenAICompatibleClient:
                     "extraneous_records",
                     "extraneous record",
                 )
+                _validate_source_entries(
+                    body.get("extraneous_data"),
+                    "extraneous_data",
+                    "extraneous data",
+                )
+                _validate_source_entries(
+                    body.get("extraneous_details"),
+                    "extraneous_details",
+                    "extraneous detail",
+                )
+                _validate_source_entries(
+                    body.get("extraneous_snippets"),
+                    "extraneous_snippets",
+                    "extraneous snippet",
+                )
+                _validate_source_entries(
+                    body.get("extraneous_excerpts"),
+                    "extraneous_excerpts",
+                    "extraneous excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
