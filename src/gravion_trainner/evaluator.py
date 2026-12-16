@@ -7531,6 +7531,26 @@ class OpenAICompatibleClient:
                     "minor_excerpts",
                     "minor excerpt",
                 )
+                _validate_source_entries(
+                    body.get("subordinate_items"),
+                    "subordinate_items",
+                    "subordinate item",
+                )
+                _validate_source_entries(
+                    body.get("subordinate_records"),
+                    "subordinate_records",
+                    "subordinate record",
+                )
+                _validate_source_entries(
+                    body.get("subordinate_data"),
+                    "subordinate_data",
+                    "subordinate data",
+                )
+                _validate_source_entries(
+                    body.get("subordinate_details"),
+                    "subordinate_details",
+                    "subordinate detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
