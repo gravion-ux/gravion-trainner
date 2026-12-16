@@ -7471,6 +7471,26 @@ class OpenAICompatibleClient:
                     "marginal_excerpts",
                     "marginal excerpt",
                 )
+                _validate_source_entries(
+                    body.get("incidental_items"),
+                    "incidental_items",
+                    "incidental item",
+                )
+                _validate_source_entries(
+                    body.get("incidental_records"),
+                    "incidental_records",
+                    "incidental record",
+                )
+                _validate_source_entries(
+                    body.get("incidental_data"),
+                    "incidental_data",
+                    "incidental data",
+                )
+                _validate_source_entries(
+                    body.get("incidental_details"),
+                    "incidental_details",
+                    "incidental detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
