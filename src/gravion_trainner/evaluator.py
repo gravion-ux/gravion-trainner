@@ -7571,6 +7571,26 @@ class OpenAICompatibleClient:
                     "fringe_records",
                     "fringe record",
                 )
+                _validate_source_entries(
+                    body.get("fringe_data"),
+                    "fringe_data",
+                    "fringe data",
+                )
+                _validate_source_entries(
+                    body.get("fringe_details"),
+                    "fringe_details",
+                    "fringe detail",
+                )
+                _validate_source_entries(
+                    body.get("fringe_snippets"),
+                    "fringe_snippets",
+                    "fringe snippet",
+                )
+                _validate_source_entries(
+                    body.get("fringe_excerpts"),
+                    "fringe_excerpts",
+                    "fringe excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
