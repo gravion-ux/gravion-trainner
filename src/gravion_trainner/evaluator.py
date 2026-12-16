@@ -7511,6 +7511,26 @@ class OpenAICompatibleClient:
                     "minor_records",
                     "minor record",
                 )
+                _validate_source_entries(
+                    body.get("minor_data"),
+                    "minor_data",
+                    "minor data",
+                )
+                _validate_source_entries(
+                    body.get("minor_details"),
+                    "minor_details",
+                    "minor detail",
+                )
+                _validate_source_entries(
+                    body.get("minor_snippets"),
+                    "minor_snippets",
+                    "minor snippet",
+                )
+                _validate_source_entries(
+                    body.get("minor_excerpts"),
+                    "minor_excerpts",
+                    "minor excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
