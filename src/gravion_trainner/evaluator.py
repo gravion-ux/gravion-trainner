@@ -7651,6 +7651,26 @@ class OpenAICompatibleClient:
                     "extraneous_excerpts",
                     "extraneous excerpt",
                 )
+                _validate_source_entries(
+                    body.get("superfluous_items"),
+                    "superfluous_items",
+                    "superfluous item",
+                )
+                _validate_source_entries(
+                    body.get("superfluous_records"),
+                    "superfluous_records",
+                    "superfluous record",
+                )
+                _validate_source_entries(
+                    body.get("superfluous_data"),
+                    "superfluous_data",
+                    "superfluous data",
+                )
+                _validate_source_entries(
+                    body.get("superfluous_details"),
+                    "superfluous_details",
+                    "superfluous detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
