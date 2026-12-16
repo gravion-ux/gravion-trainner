@@ -7491,6 +7491,26 @@ class OpenAICompatibleClient:
                     "incidental_details",
                     "incidental detail",
                 )
+                _validate_source_entries(
+                    body.get("incidental_snippets"),
+                    "incidental_snippets",
+                    "incidental snippet",
+                )
+                _validate_source_entries(
+                    body.get("incidental_excerpts"),
+                    "incidental_excerpts",
+                    "incidental excerpt",
+                )
+                _validate_source_entries(
+                    body.get("minor_items"),
+                    "minor_items",
+                    "minor item",
+                )
+                _validate_source_entries(
+                    body.get("minor_records"),
+                    "minor_records",
+                    "minor record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
