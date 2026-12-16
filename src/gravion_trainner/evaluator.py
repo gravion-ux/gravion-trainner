@@ -7591,6 +7591,26 @@ class OpenAICompatibleClient:
                     "fringe_excerpts",
                     "fringe excerpt",
                 )
+                _validate_source_entries(
+                    body.get("tangential_items"),
+                    "tangential_items",
+                    "tangential item",
+                )
+                _validate_source_entries(
+                    body.get("tangential_records"),
+                    "tangential_records",
+                    "tangential record",
+                )
+                _validate_source_entries(
+                    body.get("tangential_data"),
+                    "tangential_data",
+                    "tangential data",
+                )
+                _validate_source_entries(
+                    body.get("tangential_details"),
+                    "tangential_details",
+                    "tangential detail",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
