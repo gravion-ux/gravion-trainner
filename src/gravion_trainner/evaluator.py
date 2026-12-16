@@ -7431,6 +7431,26 @@ class OpenAICompatibleClient:
                     "peripheral_details",
                     "peripheral detail",
                 )
+                _validate_source_entries(
+                    body.get("peripheral_snippets"),
+                    "peripheral_snippets",
+                    "peripheral snippet",
+                )
+                _validate_source_entries(
+                    body.get("peripheral_excerpts"),
+                    "peripheral_excerpts",
+                    "peripheral excerpt",
+                )
+                _validate_source_entries(
+                    body.get("marginal_items"),
+                    "marginal_items",
+                    "marginal item",
+                )
+                _validate_source_entries(
+                    body.get("marginal_records"),
+                    "marginal_records",
+                    "marginal record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
