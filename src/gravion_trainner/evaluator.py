@@ -7451,6 +7451,26 @@ class OpenAICompatibleClient:
                     "marginal_records",
                     "marginal record",
                 )
+                _validate_source_entries(
+                    body.get("marginal_data"),
+                    "marginal_data",
+                    "marginal data",
+                )
+                _validate_source_entries(
+                    body.get("marginal_details"),
+                    "marginal_details",
+                    "marginal detail",
+                )
+                _validate_source_entries(
+                    body.get("marginal_snippets"),
+                    "marginal_snippets",
+                    "marginal snippet",
+                )
+                _validate_source_entries(
+                    body.get("marginal_excerpts"),
+                    "marginal_excerpts",
+                    "marginal excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
