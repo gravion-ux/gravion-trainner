@@ -7551,6 +7551,26 @@ class OpenAICompatibleClient:
                     "subordinate_details",
                     "subordinate detail",
                 )
+                _validate_source_entries(
+                    body.get("subordinate_snippets"),
+                    "subordinate_snippets",
+                    "subordinate snippet",
+                )
+                _validate_source_entries(
+                    body.get("subordinate_excerpts"),
+                    "subordinate_excerpts",
+                    "subordinate excerpt",
+                )
+                _validate_source_entries(
+                    body.get("fringe_items"),
+                    "fringe_items",
+                    "fringe item",
+                )
+                _validate_source_entries(
+                    body.get("fringe_records"),
+                    "fringe_records",
+                    "fringe record",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
