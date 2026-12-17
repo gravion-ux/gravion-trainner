@@ -148,3 +148,11 @@ This repository holds one project from the four-project Gravion Toolkit. The pro
 | **This repository** | Evaluate AI models against a JSONL dataset and report quality | https://github.com/gravion-ux/gravion-trainner/tree/main |
 
 The four projects are **development foundations and MVP scaffolds**, not production services. They do not provide anonymity guarantees, CAPTCHA or anti-bot bypass, universal model retraining, or a managed multi-tenant sharing relay. See [the shared security notes](docs/SECURITY.md), [the threat model](docs/THREAT-MODEL.md) and [the roadmap](docs/ROADMAP.md) for the boundaries and the planned work.
+
+## Local Gravion models
+
+Gravion catalog models can be evaluated fully offline, with no API key:
+`gravion_trainner.gravion_local.load_gravion_responder(weights_path)`
+loads Gravion JSON weights and returns the plain responder callable the
+evaluator and improvement checks accept. Any model object exposing
+`predict(prompt, threshold)` can be wrapped with `gravion_responder()`.
