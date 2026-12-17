@@ -7801,6 +7801,36 @@ class OpenAICompatibleClient:
                     "gratuitous_excerpts",
                     "gratuitous excerpt",
                 )
+                _validate_source_entries(
+                    body.get("surplus_items"),
+                    "surplus_items",
+                    "surplus item",
+                )
+                _validate_source_entries(
+                    body.get("surplus_records"),
+                    "surplus_records",
+                    "surplus record",
+                )
+                _validate_source_entries(
+                    body.get("surplus_data"),
+                    "surplus_data",
+                    "surplus data",
+                )
+                _validate_source_entries(
+                    body.get("surplus_details"),
+                    "surplus_details",
+                    "surplus detail",
+                )
+                _validate_source_entries(
+                    body.get("surplus_snippets"),
+                    "surplus_snippets",
+                    "surplus snippet",
+                )
+                _validate_source_entries(
+                    body.get("surplus_excerpts"),
+                    "surplus_excerpts",
+                    "surplus excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
