@@ -7981,6 +7981,36 @@ class OpenAICompatibleClient:
                     "undue_excerpts",
                     "undue excerpt",
                 )
+                _validate_source_entries(
+                    body.get("overmuch_items"),
+                    "overmuch_items",
+                    "overmuch item",
+                )
+                _validate_source_entries(
+                    body.get("overmuch_records"),
+                    "overmuch_records",
+                    "overmuch record",
+                )
+                _validate_source_entries(
+                    body.get("overmuch_data"),
+                    "overmuch_data",
+                    "overmuch data",
+                )
+                _validate_source_entries(
+                    body.get("overmuch_details"),
+                    "overmuch_details",
+                    "overmuch detail",
+                )
+                _validate_source_entries(
+                    body.get("overmuch_snippets"),
+                    "overmuch_snippets",
+                    "overmuch snippet",
+                )
+                _validate_source_entries(
+                    body.get("overmuch_excerpts"),
+                    "overmuch_excerpts",
+                    "overmuch excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
