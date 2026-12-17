@@ -7951,6 +7951,36 @@ class OpenAICompatibleClient:
                     "inordinate_excerpts",
                     "inordinate excerpt",
                 )
+                _validate_source_entries(
+                    body.get("undue_items"),
+                    "undue_items",
+                    "undue item",
+                )
+                _validate_source_entries(
+                    body.get("undue_records"),
+                    "undue_records",
+                    "undue record",
+                )
+                _validate_source_entries(
+                    body.get("undue_data"),
+                    "undue_data",
+                    "undue data",
+                )
+                _validate_source_entries(
+                    body.get("undue_details"),
+                    "undue_details",
+                    "undue detail",
+                )
+                _validate_source_entries(
+                    body.get("undue_snippets"),
+                    "undue_snippets",
+                    "undue snippet",
+                )
+                _validate_source_entries(
+                    body.get("undue_excerpts"),
+                    "undue_excerpts",
+                    "undue excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
