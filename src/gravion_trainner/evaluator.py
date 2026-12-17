@@ -7741,6 +7741,36 @@ class OpenAICompatibleClient:
                     "unnecessary_excerpts",
                     "unnecessary excerpt",
                 )
+                _validate_source_entries(
+                    body.get("needless_items"),
+                    "needless_items",
+                    "needless item",
+                )
+                _validate_source_entries(
+                    body.get("needless_records"),
+                    "needless_records",
+                    "needless record",
+                )
+                _validate_source_entries(
+                    body.get("needless_data"),
+                    "needless_data",
+                    "needless data",
+                )
+                _validate_source_entries(
+                    body.get("needless_details"),
+                    "needless_details",
+                    "needless detail",
+                )
+                _validate_source_entries(
+                    body.get("needless_snippets"),
+                    "needless_snippets",
+                    "needless snippet",
+                )
+                _validate_source_entries(
+                    body.get("needless_excerpts"),
+                    "needless_excerpts",
+                    "needless excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
