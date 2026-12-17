@@ -1,0 +1,24 @@
+{"text": "my login password reset link never arrived in email", "label": "support"}
+{"text": "cannot sign in account locked after password change", "label": "support"}
+{"text": "reset password email missing check spam folder please", "label": "support"}
+{"text": "login page shows error when entering correct password", "label": "support"}
+{"text": "forgot password and recovery email is not coming", "label": "support"}
+{"text": "account access blocked need password reset help", "label": "support"}
+{"text": "sign in fails every time with invalid credentials message", "label": "support"}
+{"text": "password reset token expired before I could use it", "label": "support"}
+{"text": "invoice amount charged twice on my credit card", "label": "billing"}
+{"text": "refund for duplicate payment on last month invoice", "label": "billing"}
+{"text": "billing cycle changed and price increased without notice", "label": "billing"}
+{"text": "need tax invoice copy for annual subscription payment", "label": "billing"}
+{"text": "card declined but subscription renewed charge pending", "label": "billing"}
+{"text": "discount coupon not applied to checkout total price", "label": "billing"}
+{"text": "payment receipt missing for yearly plan purchase", "label": "billing"}
+{"text": "upgrade plan prorated charge calculation looks wrong", "label": "billing"}
+{"text": "parcel delivery delayed courier tracking not updating", "label": "shipping"}
+{"text": "package arrived damaged box crushed during transit", "label": "shipping"}
+{"text": "wrong address on shipment need delivery change", "label": "shipping"}
+{"text": "order dispatched but courier has not picked parcel", "label": "shipping"}
+{"text": "delivery agent marked delivered package never received", "label": "shipping"}
+{"text": "international shipping customs delay on my parcel", "label": "shipping"}
+{"text": "return pickup scheduled courier did not arrive", "label": "shipping"}
+{"text": "tracking number invalid for dispatched order shipment", "label": "shipping"}

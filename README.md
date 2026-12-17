@@ -151,6 +151,31 @@ This repository holds one project from the four-project Gravion Toolkit. The pro
 
 The four projects are **development foundations and MVP scaffolds**, not production services. They do not provide anonymity guarantees, CAPTCHA or anti-bot bypass, universal model retraining, or a managed multi-tenant sharing relay. See [the shared security notes](docs/SECURITY.md), [the threat model](docs/THREAT-MODEL.md) and [the roadmap](docs/ROADMAP.md) for the boundaries and the planned work.
 
+## Private-data training demo
+
+Train a Gravion classifier on your own company data, on your own
+machine. Your data never leaves the machine: this path makes no
+network calls at all.
+
+```bash
+python3 -m gravion_trainner.cli private-demo \
+  --source data/private-demo-sample.jsonl \
+  --output reports/private-demo.json
+```
+
+`--source` accepts a folder of label subfolders containing
+`.txt`/`.md` documents, a `.jsonl` file of `{"text", "label"}`
+records, or a `.csv` with `text,label` columns. The report gives an
+honest before/after: a majority-class baseline that saw no training
+data versus the locally trained sparse n-gram classifier, both
+measured on a leakage-clean holdout the model never trained on.
+On the bundled 24-document sample (support/billing/shipping) the
+demo measures 0.3333 before and 0.8333 after.
+
+Honest limits: this is a classifier over the labels you provide —
+it routes and classifies your documents (tickets, enquiries, notes).
+It is not a free-text language model and does not generate prose.
+
 ## Local Gravion models
 
 Gravion catalog models can be evaluated fully offline, with no API key:

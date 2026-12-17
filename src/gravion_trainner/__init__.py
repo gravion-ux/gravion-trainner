@@ -26,6 +26,7 @@ Public API
 ``select_checkpoint``         promote/keep/rollback from checkpoint history
 ``gravion_responder``         wrap a local Gravion model as a responder
 ``load_gravion_responder``    load Gravion JSON weights as a responder
+``train_private_demo``        train locally on your own labelled data, no network
 """
 from .accuracy import accuracy_report, compact_report, promotion_gate
 from .evaluator import (
@@ -62,12 +63,14 @@ from .parameters import (
     count_parameters_in_npz_file,
     count_parameters_in_paths,
 )
+from .private_data import PrivateDataError, load_private_documents, train_private_demo
 from .projects import project_registry
 
 __all__ = [
     "EvalCase",
     "GravionLocalError",
     "OpenAICompatibleClient",
+    "PrivateDataError",
     "__version__",
     "accuracy_report",
     "build_preference_pairs",
@@ -88,6 +91,7 @@ __all__ = [
     "load_dataset",
     "load_gravion_responder",
     "load_mistakes",
+    "load_private_documents",
     "mistake_fingerprint",
     "mistake_regression_cases",
     "project_registry",
@@ -97,6 +101,7 @@ __all__ = [
     "select_checkpoint",
     "stratified_holdout_split",
     "summarize_mistakes",
+    "train_private_demo",
 ]
 
 __version__ = "0.3.0"

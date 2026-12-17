@@ -35,6 +35,7 @@ from .parameters import (
     count_catalog_parameters,
     count_parameters_in_paths,
 )
+from .private_data import train_private_demo
 from .projects import project_registry
 
 
@@ -123,6 +124,13 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--current")
     cmd.add_argument("--tolerance", type=float, default=0.0)
     cmd.add_argument("--output")
+
+    cmd = sub.add_parser("private-demo")
+    cmd.add_argument("--source", required=True,
+                     help="label-folder directory, .jsonl or .csv of your own data")
+    cmd.add_argument("--output", required=True)
+    cmd.add_argument("--holdout-fraction", type=float, default=0.25)
+    cmd.add_argument("--seed", type=int, default=42)
 
     cmd = sub.add_parser("accuracy")
     cmd.add_argument("--records", required=True)
@@ -366,6 +374,23 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     )
                 )
+            print(f"Report: {output}")
+            return 0
+
+        if args.command == "private-demo":
+            report = train_private_demo(
+                args.source,
+                holdout_fraction=args.holdout_fraction,
+                seed=args.seed,
+            )
+            output = _write_json(args.output, report)
+            print(json.dumps({
+                "documents": report["documents"],
+                "labels": report["labels"],
+                "before_accuracy": report["before"]["accuracy"],
+                "after_accuracy": report["after"]["accuracy"],
+                "network_used": report["network_used"],
+            }, sort_keys=True))
             print(f"Report: {output}")
             return 0
 
