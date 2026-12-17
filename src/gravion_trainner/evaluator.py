@@ -7891,6 +7891,36 @@ class OpenAICompatibleClient:
                     "overabundant_excerpts",
                     "overabundant excerpt",
                 )
+                _validate_source_entries(
+                    body.get("excess_items"),
+                    "excess_items",
+                    "excess item",
+                )
+                _validate_source_entries(
+                    body.get("excess_records"),
+                    "excess_records",
+                    "excess record",
+                )
+                _validate_source_entries(
+                    body.get("excess_data"),
+                    "excess_data",
+                    "excess data",
+                )
+                _validate_source_entries(
+                    body.get("excess_details"),
+                    "excess_details",
+                    "excess detail",
+                )
+                _validate_source_entries(
+                    body.get("excess_snippets"),
+                    "excess_snippets",
+                    "excess snippet",
+                )
+                _validate_source_entries(
+                    body.get("excess_excerpts"),
+                    "excess_excerpts",
+                    "excess excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
