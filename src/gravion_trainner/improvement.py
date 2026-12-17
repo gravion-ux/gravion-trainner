@@ -3183,3 +3183,171 @@ def dialogue_cross_check(
         "results": results,
         "notice": "Disagreements are review candidates, not proof of which responder is right.",
     }
+
+
+def select_checkpoint(
+    history: list[dict[str, Any]],
+    current: str | None = None,
+    tolerance: float = 0.0,
+) -> dict[str, Any]:
+    """Decide promote, keep or roll back from checkpoint history.
+
+    ``experiment_gate`` judges one candidate against one baseline;
+    a training run produces a history, and the deployed checkpoint
+    can end up worse than an earlier one. Each history record names
+    a checkpoint, its fixed-holdout score and whether its
+    regression tests passed. Only test-passing checkpoints are
+    eligible, the best eligible score wins (earliest on a tie, so
+    an equal later checkpoint never churns the deployment), and:
+
+    - no current checkpoint: ``promote`` the best eligible one;
+    - current is the best, or within ``tolerance`` of it: ``keep``;
+    - a better eligible checkpoint came after current: ``promote``;
+    - current regressed past ``tolerance`` (or its tests failed)
+      against an earlier best: ``rollback`` to that best;
+    - nothing eligible: ``rollback`` with no selection when a
+      current checkpoint is deployed, else ``none`` — a broken
+      deployment is named, never silently kept.
+    """
+
+    def exact(value: Any, name: str) -> Fraction:
+        if isinstance(value, bool) or not isinstance(
+            value, (int, float, Decimal, Fraction)
+        ):
+            raise ValueError(f"{name} must be a finite number")
+        if isinstance(value, float):
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be a finite number")
+            return Fraction(Decimal(str(value)))
+        if isinstance(value, Decimal):
+            if not value.is_finite():
+                raise ValueError(f"{name} must be a finite number")
+            if value.as_tuple().exponent < -10_000:
+                return Fraction(float(value))
+        return Fraction(value)
+
+    exact_tolerance = exact(tolerance, "tolerance")
+    if not 0 <= exact_tolerance <= 1:
+        raise ValueError("tolerance must be between 0 and 1")
+    if not isinstance(history, (list, tuple)) or not history:
+        raise ValueError("history must be a non-empty list of checkpoints")
+    if current is not None and (
+        not isinstance(current, str) or not current.strip()
+    ):
+        raise ValueError("current must be a non-empty checkpoint name")
+
+    records: list[dict[str, Any]] = []
+    seen_names: set[str] = set()
+    for index, record in enumerate(history):
+        if not isinstance(record, dict):
+            raise ValueError(f"checkpoint {index} must be an object")
+        name = record.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"checkpoint {index} name must be a non-empty string")
+        if name in seen_names:
+            raise ValueError(f"duplicate checkpoint name: {name}")
+        seen_names.add(name)
+        if "holdout_score" not in record:
+            raise ValueError(f"checkpoint {name} is missing holdout_score")
+        score = exact(record["holdout_score"], f"checkpoint {name} holdout_score")
+        if not 0 <= score <= 1:
+            raise ValueError(
+                f"checkpoint {name} holdout_score must be between 0 and 1"
+            )
+        if not isinstance(record.get("tests_passed"), bool):
+            raise ValueError(f"checkpoint {name} tests_passed must be a boolean")
+        records.append(
+            {
+                "name": name,
+                "score": score,
+                "tests_passed": record["tests_passed"],
+                "index": index,
+            }
+        )
+
+    current_record = None
+    if current is not None:
+        for record in records:
+            if record["name"] == current:
+                current_record = record
+                break
+        if current_record is None:
+            raise ValueError(f"current checkpoint not in history: {current}")
+
+    eligible = [record for record in records if record["tests_passed"]]
+    best = None
+    for record in eligible:
+        if best is None or record["score"] > best["score"]:
+            best = record
+
+    def verdict(decision: str, selected: Any, reason: str) -> dict[str, Any]:
+        return {
+            "decision": decision,
+            "selected": selected["name"] if selected else None,
+            "current": current,
+            "best_score": round(float(best["score"]), 4) if best else None,
+            "current_score": (
+                round(float(current_record["score"]), 4)
+                if current_record
+                else None
+            ),
+            "delta": (
+                round(float(best["score"] - current_record["score"]), 4)
+                if best and current_record
+                else None
+            ),
+            "eligible_count": len(eligible),
+            "history_count": len(records),
+            "reason": reason,
+        }
+
+    if best is None:
+        if current_record is not None:
+            return verdict(
+                "rollback",
+                None,
+                "No checkpoint passed its regression tests; the "
+                "deployed checkpoint must be rolled back and no "
+                "eligible replacement exists.",
+            )
+        return verdict(
+            "none",
+            None,
+            "No checkpoint passed its regression tests; nothing "
+            "is eligible to promote.",
+        )
+    if current_record is None:
+        return verdict(
+            "promote",
+            best,
+            "Best test-passing checkpoint on the fixed holdout.",
+        )
+    if best["name"] == current_record["name"]:
+        return verdict(
+            "keep",
+            best,
+            "Current checkpoint is the best test-passing checkpoint.",
+        )
+    if (
+        current_record["tests_passed"]
+        and best["score"] - current_record["score"] <= exact_tolerance
+    ):
+        return verdict(
+            "keep",
+            current_record,
+            "Current checkpoint is within tolerance of the best "
+            "test-passing checkpoint; avoiding deployment churn.",
+        )
+    if best["index"] > current_record["index"]:
+        return verdict(
+            "promote",
+            best,
+            "A later test-passing checkpoint beats the current "
+            "checkpoint on the fixed holdout beyond tolerance.",
+        )
+    return verdict(
+        "rollback",
+        best,
+        "Current checkpoint regressed beyond tolerance against "
+        "an earlier test-passing checkpoint; roll back to it.",
+    )

@@ -1,0 +1,295 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import gravion_trainner
+from gravion_trainner import (
+    EvalCase,
+    check_split_leakage,
+    load_dataset,
+    select_checkpoint,
+    stratified_holdout_split,
+)
+from gravion_trainner.cli import main
+
+
+def make_cases(intent, count, start=0):
+    return [
+        EvalCase(
+            case_id=f"{intent}-{index}",
+            prompt=f"unique {intent} question number {index} about topic{index}",
+            expected_contains=[f"answer{index}"],
+            intent=intent,
+        )
+        for index in range(start, start + count)
+    ]
+
+
+class StratifiedHoldoutSplitTests(unittest.TestCase):
+    def test_split_is_stratified_deterministic_and_order_independent(self):
+        cases = make_cases("billing", 10) + make_cases("login", 10, 100)
+        train, holdout, report = stratified_holdout_split(
+            cases, holdout_fraction=0.2, seed=7
+        )
+        self.assertEqual(report["train_count"], 16)
+        self.assertEqual(report["holdout_count"], 4)
+        self.assertEqual(
+            report["per_intent"]["billing"],
+            {"total": 10, "train": 8, "holdout": 2},
+        )
+        self.assertEqual(
+            report["per_intent"]["login"],
+            {"total": 10, "train": 8, "holdout": 2},
+        )
+        # Same seed, reversed input: identical membership.
+        train2, holdout2, _ = stratified_holdout_split(
+            list(reversed(cases)), holdout_fraction=0.2, seed=7
+        )
+        self.assertEqual(
+            {case.case_id for case in holdout},
+            {case.case_id for case in holdout2},
+        )
+        self.assertEqual(
+            {case.case_id for case in train},
+            {case.case_id for case in train2},
+        )
+        # No case is lost or duplicated across the split.
+        self.assertEqual(
+            sorted(case.case_id for case in train + holdout),
+            sorted(case.case_id for case in cases),
+        )
+
+    def test_small_intents_keep_both_sides_and_singletons_stay_in_train(self):
+        cases = make_cases("pair", 2) + make_cases("solo", 1, 50)
+        train, holdout, report = stratified_holdout_split(cases, seed=1)
+        self.assertEqual(report["per_intent"]["pair"]["holdout"], 1)
+        self.assertEqual(report["per_intent"]["pair"]["train"], 1)
+        self.assertEqual(report["singleton_intents"], ["solo"])
+        self.assertIn("solo-50", {case.case_id for case in train})
+        self.assertEqual(len(holdout), 1)
+
+    def test_all_singletons_refuse_an_empty_holdout(self):
+        cases = make_cases("a", 1) + make_cases("b", 1, 10)
+        with self.assertRaises(ValueError):
+            stratified_holdout_split(cases)
+
+    def test_leaked_holdout_cases_move_back_to_train(self):
+        cases = make_cases("billing", 10)
+        # An exact content duplicate under a different id: whichever
+        # side it lands on, the other copy must not stay in holdout.
+        twin = EvalCase(
+            case_id="billing-twin",
+            prompt=cases[0].prompt,
+            expected_contains=list(cases[0].expected_contains),
+            intent="billing",
+        )
+        train, holdout, report = stratified_holdout_split(
+            cases + [twin], holdout_fraction=0.5, seed=3
+        )
+        self.assertEqual(check_split_leakage(train, holdout), [])
+        held_ids = {case.case_id for case in holdout}
+        # The twins are never separated across the split:
+        # both train, or both hold out together.
+        self.assertEqual("billing-0" in held_ids, "billing-twin" in held_ids)
+        if report["leakage_removed"]:
+            for case_id in report["leakage_removed"]:
+                self.assertIn(case_id, {case.case_id for case in train})
+
+    def test_invalid_inputs_are_named_errors(self):
+        cases = make_cases("billing", 4)
+        for fraction in (0, 1, -0.5, float("nan"), True, "0.2"):
+            with self.assertRaises(ValueError):
+                stratified_holdout_split(cases, holdout_fraction=fraction)
+        with self.assertRaises(ValueError):
+            stratified_holdout_split(cases, seed=True)
+        with self.assertRaises(ValueError):
+            stratified_holdout_split([])
+        with self.assertRaises(ValueError):
+            stratified_holdout_split(cases + cases[:1])
+
+
+class CheckSplitLeakageTests(unittest.TestCase):
+    def test_exact_and_near_duplicates_are_reported(self):
+        train = make_cases("billing", 3)
+        exact = EvalCase(
+            "held-exact", train[0].prompt, list(train[0].expected_contains),
+            "billing",
+        )
+        long_train = EvalCase(
+            "train-long",
+            "how do i reset my account password when the email "
+            "link has expired and support is closed today",
+            ["reset"],
+            "billing",
+        )
+        train = train + [long_train]
+        near = EvalCase(
+            "held-near",
+            long_train.prompt + " please",
+            ["reset"],
+            "other-intent",
+        )
+        clean = EvalCase(
+            "held-clean", "completely different words here", ["zzz"], "billing"
+        )
+        leaks = check_split_leakage(train, [exact, near, clean])
+        by_holdout = {leak["holdout_id"]: leak for leak in leaks}
+        self.assertEqual(by_holdout["held-exact"]["kind"], "exact")
+        self.assertEqual(by_holdout["held-near"]["kind"], "near")
+        self.assertNotIn("held-clean", by_holdout)
+
+    def test_clean_split_reports_no_leakage(self):
+        cases = make_cases("billing", 6)
+        self.assertEqual(check_split_leakage(cases[:3], cases[3:]), [])
+
+
+class SelectCheckpointTests(unittest.TestCase):
+    history = [
+        {"name": "ckpt-1", "holdout_score": 0.80, "tests_passed": True},
+        {"name": "ckpt-2", "holdout_score": 0.85, "tests_passed": True},
+        {"name": "ckpt-3", "holdout_score": 0.82, "tests_passed": True},
+    ]
+
+    def test_promote_best_without_current(self):
+        decision = select_checkpoint(self.history)
+        self.assertEqual(decision["decision"], "promote")
+        self.assertEqual(decision["selected"], "ckpt-2")
+
+    def test_keep_when_current_is_best(self):
+        decision = select_checkpoint(self.history, current="ckpt-2")
+        self.assertEqual(decision["decision"], "keep")
+        self.assertEqual(decision["selected"], "ckpt-2")
+
+    def test_rollback_when_current_regressed(self):
+        decision = select_checkpoint(self.history, current="ckpt-3")
+        self.assertEqual(decision["decision"], "rollback")
+        self.assertEqual(decision["selected"], "ckpt-2")
+        self.assertEqual(decision["delta"], 0.03)
+
+    def test_promote_when_better_checkpoint_is_newer(self):
+        decision = select_checkpoint(self.history, current="ckpt-1")
+        self.assertEqual(decision["decision"], "promote")
+        self.assertEqual(decision["selected"], "ckpt-2")
+
+    def test_tolerance_keeps_current_and_avoids_churn(self):
+        decision = select_checkpoint(
+            self.history, current="ckpt-3", tolerance=0.05
+        )
+        self.assertEqual(decision["decision"], "keep")
+        self.assertEqual(decision["selected"], "ckpt-3")
+
+    def test_failed_tests_are_never_eligible(self):
+        history = [
+            {"name": "good", "holdout_score": 0.70, "tests_passed": True},
+            {"name": "flashy", "holdout_score": 0.99, "tests_passed": False},
+        ]
+        decision = select_checkpoint(history, current="flashy")
+        self.assertEqual(decision["decision"], "rollback")
+        self.assertEqual(decision["selected"], "good")
+        self.assertEqual(decision["eligible_count"], 1)
+
+    def test_no_eligible_checkpoint_names_the_broken_deployment(self):
+        history = [
+            {"name": "bad", "holdout_score": 0.99, "tests_passed": False},
+        ]
+        self.assertEqual(
+            select_checkpoint(history, current="bad")["decision"], "rollback"
+        )
+        self.assertIsNone(select_checkpoint(history, current="bad")["selected"])
+        self.assertEqual(select_checkpoint(history)["decision"], "none")
+
+    def test_tie_prefers_the_earliest_checkpoint(self):
+        history = [
+            {"name": "first", "holdout_score": 0.9, "tests_passed": True},
+            {"name": "second", "holdout_score": 0.9, "tests_passed": True},
+        ]
+        self.assertEqual(select_checkpoint(history)["selected"], "first")
+
+    def test_invalid_history_is_a_named_error(self):
+        with self.assertRaises(ValueError):
+            select_checkpoint([])
+        with self.assertRaises(ValueError):
+            select_checkpoint(self.history, current="missing")
+        with self.assertRaises(ValueError):
+            select_checkpoint(
+                [{"name": "x", "holdout_score": 1.5, "tests_passed": True}]
+            )
+        with self.assertRaises(ValueError):
+            select_checkpoint([{"name": "x", "holdout_score": 0.5}])
+        with self.assertRaises(ValueError):
+            select_checkpoint(self.history + self.history[:1])
+        with self.assertRaises(ValueError):
+            select_checkpoint(self.history, tolerance=-0.1)
+
+
+class CliSplitAndCheckpointTests(unittest.TestCase):
+    def test_split_command_writes_loadable_train_and_holdout(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = root / "data.jsonl"
+            rows = [
+                {
+                    "id": case.case_id,
+                    "prompt": case.prompt,
+                    "expected_contains": case.expected_contains,
+                    "intent": case.intent,
+                }
+                for case in make_cases("billing", 10) + make_cases("login", 10, 100)
+            ]
+            dataset.write_text(
+                "".join(json.dumps(row) + "\n" for row in rows),
+                encoding="utf-8",
+            )
+            status = main(
+                [
+                    "split",
+                    "--dataset", str(dataset),
+                    "--train-output", str(root / "train.jsonl"),
+                    "--holdout-output", str(root / "holdout.jsonl"),
+                    "--seed", "7",
+                ]
+            )
+            self.assertEqual(status, 0)
+            train = load_dataset(root / "train.jsonl")
+            holdout = load_dataset(root / "holdout.jsonl")
+            self.assertEqual(len(train) + len(holdout), 20)
+            self.assertEqual(check_split_leakage(train, holdout), [])
+
+    def test_checkpoint_command_reports_rollback(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            history = root / "history.json"
+            history.write_text(
+                json.dumps({"checkpoints": SelectCheckpointTests.history}),
+                encoding="utf-8",
+            )
+            output = root / "decision.json"
+            status = main(
+                [
+                    "checkpoint",
+                    "--history", str(history),
+                    "--current", "ckpt-3",
+                    "--output", str(output),
+                ]
+            )
+            self.assertEqual(status, 0)
+            decision = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(decision["decision"], "rollback")
+            self.assertEqual(decision["selected"], "ckpt-2")
+
+    def test_new_api_is_exported(self):
+        for name in (
+            "stratified_holdout_split",
+            "check_split_leakage",
+            "select_checkpoint",
+            "gravion_responder",
+            "load_gravion_responder",
+            "GravionLocalError",
+        ):
+            self.assertIn(name, gravion_trainner.__all__)
+            self.assertTrue(hasattr(gravion_trainner, name))
+
+
+if __name__ == "__main__":
+    unittest.main()

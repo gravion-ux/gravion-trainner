@@ -18,6 +18,7 @@ from .evaluator import (
     evaluate,
     load_dataset,
 )
+from .holdout import stratified_holdout_split
 from .improvement import (
     _preference_pairs_from_unique,
     _regression_cases_from_unique,
@@ -26,6 +27,7 @@ from .improvement import (
     dialogue_cross_check,
     load_mistakes,
     propose_methods,
+    select_checkpoint,
 )
 from .parameters import (
     DEFAULT_TARGET_PARAMETERS,
@@ -108,6 +110,19 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--base-url")
     cmd.add_argument("--model-a", required=True)
     cmd.add_argument("--model-b", required=True)
+
+    cmd = sub.add_parser("split")
+    cmd.add_argument("--dataset", required=True)
+    cmd.add_argument("--train-output", required=True)
+    cmd.add_argument("--holdout-output", required=True)
+    cmd.add_argument("--holdout-fraction", type=float, default=0.2)
+    cmd.add_argument("--seed", type=int, default=42)
+
+    cmd = sub.add_parser("checkpoint")
+    cmd.add_argument("--history", required=True)
+    cmd.add_argument("--current")
+    cmd.add_argument("--tolerance", type=float, default=0.0)
+    cmd.add_argument("--output")
 
     cmd = sub.add_parser("accuracy")
     cmd.add_argument("--records", required=True)
@@ -352,6 +367,60 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 )
             print(f"Report: {output}")
+            return 0
+
+        if args.command == "split":
+            cases = load_dataset(args.dataset)
+            train, holdout, report = stratified_holdout_split(
+                cases,
+                holdout_fraction=args.holdout_fraction,
+                seed=args.seed,
+            )
+            for output_path, split_cases in (
+                (args.train_output, train),
+                (args.holdout_output, holdout),
+            ):
+                lines = "".join(
+                    json.dumps(
+                        {
+                            "id": case.case_id,
+                            "prompt": case.prompt,
+                            "expected_contains": case.expected_contains,
+                            "intent": case.intent,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                    for case in split_cases
+                )
+                destination = Path(output_path)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_text(lines, encoding="utf-8")
+            print(json.dumps(report, sort_keys=True))
+            return 0
+
+        if args.command == "checkpoint":
+            history_path = Path(args.history)
+            if history_path.stat().st_size > MAX_DATASET_BYTES:
+                raise ValueError(
+                    f"History file exceeds the {MAX_DATASET_BYTES}-byte limit"
+                )
+            try:
+                history = json.loads(
+                    history_path.read_text(encoding="utf-8-sig"),
+                    object_pairs_hook=_reject_duplicate_keys,
+                )
+            except (json.JSONDecodeError, RecursionError) as exc:
+                raise ValueError("History file must contain valid JSON") from exc
+            if isinstance(history, dict):
+                history = history.get("checkpoints")
+            decision = select_checkpoint(
+                history, current=args.current, tolerance=args.tolerance
+            )
+            if args.output:
+                output = _write_json(args.output, decision)
+                print(f"Report: {output}")
+            print(json.dumps(decision, sort_keys=True))
             return 0
     except (OSError, ValueError, RuntimeError, http.client.HTTPException) as exc:
         print(f"gravion-trainner: {exc}", file=sys.stderr)

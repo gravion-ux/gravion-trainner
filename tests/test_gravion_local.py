@@ -36,6 +36,42 @@ class GravionLocalTests(unittest.TestCase):
             with self.assertRaises(GravionLocalError):
                 load_gravion_responder(path)
 
+    def test_invalid_threshold_is_rejected_before_any_prediction(self):
+        for threshold in (-0.1, 1.5, float("nan"), float("inf"), True, "0.3"):
+            with self.assertRaises(GravionLocalError):
+                gravion_responder(FakeModel(), threshold=threshold)
+            with self.assertRaises(GravionLocalError):
+                load_gravion_responder("/nonexistent/weights.json",
+                                       threshold=threshold)
+
+    def test_whitespace_prediction_uses_fallback(self):
+        class BlankModel:
+            def predict(self, prompt, threshold=0.3):
+                return "   "
+
+        respond = gravion_responder(BlankModel(), fallback="no-match")
+        self.assertEqual(respond("anything"), "no-match")
+
+    def test_prediction_failure_is_a_named_local_error(self):
+        class BrokenModel:
+            def predict(self, prompt, threshold=0.3):
+                raise RuntimeError("weights corrupted")
+
+        respond = gravion_responder(BrokenModel())
+        with self.assertRaises(GravionLocalError):
+            respond("anything")
+
+    def test_non_string_fallback_is_rejected(self):
+        with self.assertRaises(GravionLocalError):
+            gravion_responder(FakeModel(), fallback=None)
+
+    def test_duplicate_weights_keys_are_rejected(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.json"
+            path.write_text('{"a": 1, "a": 2}', encoding="utf-8")
+            with self.assertRaises(GravionLocalError):
+                load_gravion_responder(path)
+
 
 if __name__ == "__main__":
     unittest.main()

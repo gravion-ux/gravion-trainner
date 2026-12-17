@@ -21,6 +21,11 @@ Public API
 ``mistake_regression_cases``  regression cases built from fixed mistakes
 ``check_mistake_regressions`` verify fixed mistakes stay fixed
 ``compact_report``            short structured progress summary
+``stratified_holdout_split``  deterministic stratified train/holdout split
+``check_split_leakage``       exact/near duplicates shared across a split
+``select_checkpoint``         promote/keep/rollback from checkpoint history
+``gravion_responder``         wrap a local Gravion model as a responder
+``load_gravion_responder``    load Gravion JSON weights as a responder
 """
 from .accuracy import accuracy_report, compact_report, promotion_gate
 from .evaluator import (
@@ -32,6 +37,12 @@ from .evaluator import (
     load_dataset,
     score_output,
 )
+from .gravion_local import (
+    GravionLocalError,
+    gravion_responder,
+    load_gravion_responder,
+)
+from .holdout import check_split_leakage, stratified_holdout_split
 from .improvement import (
     build_preference_pairs,
     check_mistake_regressions,
@@ -42,6 +53,7 @@ from .improvement import (
     mistake_fingerprint,
     mistake_regression_cases,
     propose_methods,
+    select_checkpoint,
     summarize_mistakes,
 )
 from .parameters import (
@@ -54,6 +66,7 @@ from .projects import project_registry
 
 __all__ = [
     "EvalCase",
+    "GravionLocalError",
     "OpenAICompatibleClient",
     "__version__",
     "accuracy_report",
@@ -61,6 +74,7 @@ __all__ = [
     "capacity_plan",
     "case_fingerprint",
     "check_mistake_regressions",
+    "check_split_leakage",
     "compact_report",
     "count_catalog_parameters",
     "count_parameters_in_npz_file",
@@ -70,7 +84,9 @@ __all__ = [
     "dialogue_cross_check",
     "evaluate",
     "experiment_gate",
+    "gravion_responder",
     "load_dataset",
+    "load_gravion_responder",
     "load_mistakes",
     "mistake_fingerprint",
     "mistake_regression_cases",
@@ -78,6 +94,8 @@ __all__ = [
     "promotion_gate",
     "propose_methods",
     "score_output",
+    "select_checkpoint",
+    "stratified_holdout_split",
     "summarize_mistakes",
 ]
 

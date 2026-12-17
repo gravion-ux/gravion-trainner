@@ -11,24 +11,73 @@ By Priyanshu Kumar Thakur.
 from __future__ import annotations
 
 import json
+import math
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable
 
 
 class GravionLocalError(RuntimeError):
-    """Raised when a local Gravion model cannot be loaded."""
+    """Raised when a local Gravion model cannot be loaded or run."""
+
+
+def _validated_threshold(threshold: float) -> float:
+    # A threshold outside 0..1 (or NaN, which compares
+    # false against every confidence) would silently
+    # accept or reject every prediction, so the run
+    # would measure the threshold typo, not the model.
+    if isinstance(threshold, bool) or not isinstance(
+        threshold, (int, float, Decimal, Fraction)
+    ):
+        raise GravionLocalError("threshold must be a number between 0 and 1")
+    if isinstance(threshold, float) and not math.isfinite(threshold):
+        raise GravionLocalError("threshold must be a number between 0 and 1")
+    if isinstance(threshold, Decimal) and not threshold.is_finite():
+        raise GravionLocalError("threshold must be a number between 0 and 1")
+    if not 0 <= threshold <= 1:
+        raise GravionLocalError("threshold must be a number between 0 and 1")
+    return float(threshold)
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # A weights object carrying the same key twice keeps
+    # only the last value under a plain decode, so part
+    # of the stored model would vanish silently, as in
+    # the dataset and mistake loaders.
+    decoded: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in decoded:
+            raise ValueError(f"JSON object repeats key: {key}")
+        decoded[key] = value
+    return decoded
 
 
 def gravion_responder(model: Any, *, threshold: float = 0.3,
                       fallback: str = "") -> Callable[[str], str]:
     """Wrap a Gravion model object as a responder callable."""
+    checked_threshold = _validated_threshold(threshold)
+    if not isinstance(fallback, str):
+        raise GravionLocalError("fallback must be a string")
     predict = getattr(model, "predict", None)
     if not callable(predict):
         raise GravionLocalError("model has no callable predict(prompt, threshold)")
 
     def respond(prompt: str) -> str:
-        result = predict(prompt, threshold=threshold)
-        return result if isinstance(result, str) and result else fallback
+        try:
+            result = predict(prompt, threshold=checked_threshold)
+        except GravionLocalError:
+            raise
+        except Exception as exc:
+            raise GravionLocalError(
+                f"local model prediction failed: {exc}"
+            ) from exc
+        # A whitespace-only prediction is no answer, the
+        # same as None: returning it would score as a
+        # real response instead of the caller's fallback.
+        if isinstance(result, str) and result.strip():
+            return result
+        return fallback
 
     return respond
 
@@ -37,12 +86,18 @@ def load_gravion_responder(weights_path: str | Path, *,
                            threshold: float = 0.3,
                            fallback: str = "") -> Callable[[str], str]:
     """Load Gravion JSON weights via the gravion_ai package, if installed."""
+    checked_threshold = _validated_threshold(threshold)
+    if not isinstance(fallback, str):
+        raise GravionLocalError("fallback must be a string")
     path = Path(weights_path)
     if not path.is_file():
         raise GravionLocalError(f"weights file not found: {path}")
     try:
-        artifact = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        artifact = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+        )
+    except (OSError, ValueError) as exc:
         raise GravionLocalError(f"cannot read weights JSON: {exc}") from exc
     if not isinstance(artifact, dict):
         raise GravionLocalError("weights JSON must be an object artifact")
@@ -54,4 +109,4 @@ def load_gravion_responder(weights_path: str | Path, *,
             "pass a model object to gravion_responder() directly"
         ) from exc
     model = GravionCoreLocalModel(artifact, source=str(path))
-    return gravion_responder(model, threshold=threshold, fallback=fallback)
+    return gravion_responder(model, threshold=checked_threshold, fallback=fallback)
