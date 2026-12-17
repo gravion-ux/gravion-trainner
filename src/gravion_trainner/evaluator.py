@@ -7711,6 +7711,36 @@ class OpenAICompatibleClient:
                     "redundant_excerpts",
                     "redundant excerpt",
                 )
+                _validate_source_entries(
+                    body.get("unnecessary_items"),
+                    "unnecessary_items",
+                    "unnecessary item",
+                )
+                _validate_source_entries(
+                    body.get("unnecessary_records"),
+                    "unnecessary_records",
+                    "unnecessary record",
+                )
+                _validate_source_entries(
+                    body.get("unnecessary_data"),
+                    "unnecessary_data",
+                    "unnecessary data",
+                )
+                _validate_source_entries(
+                    body.get("unnecessary_details"),
+                    "unnecessary_details",
+                    "unnecessary detail",
+                )
+                _validate_source_entries(
+                    body.get("unnecessary_snippets"),
+                    "unnecessary_snippets",
+                    "unnecessary snippet",
+                )
+                _validate_source_entries(
+                    body.get("unnecessary_excerpts"),
+                    "unnecessary_excerpts",
+                    "unnecessary excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
