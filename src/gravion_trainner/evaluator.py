@@ -7921,6 +7921,36 @@ class OpenAICompatibleClient:
                     "excess_excerpts",
                     "excess excerpt",
                 )
+                _validate_source_entries(
+                    body.get("inordinate_items"),
+                    "inordinate_items",
+                    "inordinate item",
+                )
+                _validate_source_entries(
+                    body.get("inordinate_records"),
+                    "inordinate_records",
+                    "inordinate record",
+                )
+                _validate_source_entries(
+                    body.get("inordinate_data"),
+                    "inordinate_data",
+                    "inordinate data",
+                )
+                _validate_source_entries(
+                    body.get("inordinate_details"),
+                    "inordinate_details",
+                    "inordinate detail",
+                )
+                _validate_source_entries(
+                    body.get("inordinate_snippets"),
+                    "inordinate_snippets",
+                    "inordinate snippet",
+                )
+                _validate_source_entries(
+                    body.get("inordinate_excerpts"),
+                    "inordinate_excerpts",
+                    "inordinate excerpt",
+                )
                 _validate_grounding_metadata(
                     body.get("grounding_metadata")
                 )
