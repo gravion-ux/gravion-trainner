@@ -141,7 +141,17 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+2264/U+2265 and almost equal U+2248 for equals,
 # infinity U+221E, square root U+221A, plus-minus
 # U+00B1 and minus-or-plus U+2213 for plus, and tilde
-# operator U+223C for tilde.
+# operator U+223C for tilde. So do the arrows pasted from
+# flow and menu text -- left/up/right/down and left-right
+# U+2190-U+2194, rightwards double U+21D2, long rightwards
+# U+27F6, heavy wide-headed rightwards U+2794, and the
+# black right-pointing triangle U+25B6 that stands in for
+# one -- and the star, suit, shape and check marks pasted
+# from rating and checklist text: black/white star
+# U+2605/U+2606 for asterisk, heart/diamond/club/spade
+# suits U+2665/U+2666/U+2663/U+2660, black square
+# U+25A0 and black circle U+25CF for the bullet, and
+# check/ballot marks U+2713/U+2714/U+2717/U+2718.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -154,7 +164,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\u00f7\u2715\u2716\u204e\u2219\u22c5"
     r"\u2020\u2021\u00a7\u00b6\u2030\u203b"
     r"\u00a2\u00a3\u00a4\u00a5\u20ac\u00a9\u00ae\u00b0\u2031"
-    r"\u2260\u2264\u2265\u2248\u221e\u221a\u00b1\u2213\u223c]+"
+    r"\u2260\u2264\u2265\u2248\u221e\u221a\u00b1\u2213\u223c"
+    r"\u2190-\u2194\u21d2\u27f6\u2794\u25b6"
+    r"\u2605\u2606\u2665\u2666\u2663\u2660\u25a0\u25cf"
+    r"\u2713\u2714\u2717\u2718]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -235,7 +248,12 @@ def _normalise_label(label: str) -> str:
     # registered, degree, per ten thousand), and the math
     # relation operators (not equal, less/greater-or-equal,
     # almost equal, infinity, square root, plus-minus,
-    # minus-or-plus, tilde operator). A
+    # minus-or-plus, tilde operator), the arrows (left/up/
+    # right/down, left-right, rightwards double, long and
+    # heavy wide-headed rightwards, right-pointing
+    # triangle), and the star/suit/shape/check marks
+    # (black/white star, heart/diamond/club/spade suits,
+    # black square/circle, check and ballot marks). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
