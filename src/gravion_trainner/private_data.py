@@ -131,7 +131,17 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # documents join headings with: dagger U+2020, double
 # dagger U+2021, section sign U+00A7, pilcrow U+00B6,
 # per mille U+2030 for percent, and reference mark
-# U+203B.
+# U+203B. So do the currency and sign marks pasted from
+# price and legal text -- cent U+00A2, pound U+00A3,
+# currency sign U+00A4, yen U+00A5 and euro U+20AC for
+# the dollar joiner, copyright U+00A9, registered
+# U+00AE, degree U+00B0, and per ten thousand U+2031
+# for percent -- and the math relation operators pasted
+# from formulas: not equal U+2260, less/greater-or-equal
+# U+2264/U+2265 and almost equal U+2248 for equals,
+# infinity U+221E, square root U+221A, plus-minus
+# U+00B1 and minus-or-plus U+2213 for plus, and tilde
+# operator U+223C for tilde.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -142,7 +152,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\u27cc\u29fa\u2042\u2217\u22c6\u00d7\u2572"
     r"\u00a6\u2016\u2758\u2040\u203f\u2054"
     r"\u00f7\u2715\u2716\u204e\u2219\u22c5"
-    r"\u2020\u2021\u00a7\u00b6\u2030\u203b]+"
+    r"\u2020\u2021\u00a7\u00b6\u2030\u203b"
+    r"\u00a2\u00a3\u00a4\u00a5\u20ac\u00a9\u00ae\u00b0\u2031"
+    r"\u2260\u2264\u2265\u2248\u221e\u221a\u00b1\u2213\u223c]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -216,9 +228,14 @@ def _normalise_label(label: str) -> str:
     # vertical bar, character tie, undertie, inverted
     # undertie), the division/multiply/dot operators
     # (division sign, multiplication X forms, low asterisk,
-    # bullet and dot operators), and the typographic marks
+    # bullet and dot operators), the typographic marks
     # (dagger, double dagger, section sign, pilcrow, per
-    # mille, reference mark). A
+    # mille, reference mark), the currency/sign marks
+    # (cent, pound, currency sign, yen, euro, copyright,
+    # registered, degree, per ten thousand), and the math
+    # relation operators (not equal, less/greater-or-equal,
+    # almost equal, infinity, square root, plus-minus,
+    # minus-or-plus, tilde operator). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
