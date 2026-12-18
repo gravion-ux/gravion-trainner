@@ -82,9 +82,15 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # dot/bullet look-alikes typed in menus and lists: katakana
 # middle dot U+30FB (its halfwidth form U+FF65 folds to it
 # under NFKC), hyphenation point U+2027, triangular bullet
-# U+2023 and hyphen bullet U+2043.
+# U+2023 and hyphen bullet U+2043. The joiners of tags and
+# team names do the same: the plus of a URL/tag spelling
+# ("customer+support") and the ampersand of a prose team
+# name ("customer&support"), whose fullwidth forms fold to
+# "+" and "&" under NFKC. So do the at-sign of a handle
+# ("customer@support") and the hash of a channel or tag
+# ("customer#support"), fullwidth forms folding likewise.
 _LABEL_SEPARATORS = re.compile(
-    r"[\s_.\-/:|\\;,"
+    r"[\s_.\-/:|\\;,+&@#"
     r"\u2010-\u2015\u2212\u2044\u2215\u00b7\u2022"
     r"\u30fb\u2027\u2023\u2043]+"
 )
@@ -145,8 +151,10 @@ def _normalise_label(label: str) -> str:
     # exports and Windows paths, the fraction/division
     # slash and middle-dot/bullet look-alikes of slash and
     # dot, the semicolon/comma of delimited exports and
-    # lists, and the katakana-middle-dot, hyphenation-point
-    # and triangular/hyphen-bullet look-alikes. A
+    # lists, the katakana-middle-dot, hyphenation-point
+    # and triangular/hyphen-bullet look-alikes, the
+    # plus/ampersand of tag and team-name spellings, and
+    # the at-sign/hash of handle and channel spellings. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
