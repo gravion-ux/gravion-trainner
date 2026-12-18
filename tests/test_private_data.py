@@ -215,6 +215,77 @@ class PrivateDataTests(unittest.TestCase):
         with self.assertRaisesRegex(PrivateDataError, "no words"):
             dotless.predict("istanbul")
 
+    def test_label_case_and_fullwidth_variants_merge(self):
+        # Regression: "Billing", "billing" and fullwidth
+        # "ｂｉｌｌｉｎｇ" were three distinct labels, so loading
+        # rejected the data as thin-labelled and fit() split one
+        # class's evidence across phantom labels.
+        docs = [
+            {"text": "refund invoice payment", "label": "Billing"},
+            {"text": "refund charge payment", "label": "billing"},
+            {"text": "invoice bill payment", "label": "ｂｉｌｌｉｎｇ"},
+            {"text": "password login reset", "label": "Account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"billing", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"billing": 3, "account": 2})
+        self.assertEqual(model.predict("refund invoice"), "billing")
+        # Doubled internal spaces are the same label too, while
+        # accents stay distinct classes.
+        spaced = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "customer  support"},
+            {"text": "refund charge payment",
+             "label": "Customer Support"},
+            {"text": "caf\u00e9 menu today", "label": "Caf\u00e9"},
+            {"text": "cafe menu today", "label": "Cafe"},
+        ])
+        self.assertEqual(dict(spaced.label_counts),
+                         {"customer support": 2, "caf\u00e9": 1,
+                          "cafe": 1})
+        # A label of only invisible joiners is no label at all.
+        with self.assertRaisesRegex(PrivateDataError, "label"):
+            PrivateClassifier().fit(
+                [{"text": "refund invoice", "label": "\u200b\u00ad"}]
+            )
+
+    def test_zero_width_and_soft_hyphen_do_not_split_words(self):
+        # Regression: a zero-width space or soft hyphen inside a
+        # word (common from copy-paste and word processors) split
+        # "hello" into "hel" + "lo", so the document matched no
+        # trained word at predict time, and vice versa at fit time.
+        model = PrivateClassifier().fit([
+            {"text": "hello invoice payment", "label": "billing"},
+            {"text": "hello refund charge", "label": "billing"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ])
+        for spelling in ("hel\u200blo", "hel\u00adlo",
+                         "hel\u2060lo", "hel\ufefflo"):
+            self.assertEqual(model.predict(spelling), "billing",
+                             repr(spelling))
+        pasted = PrivateClassifier().fit([
+            {"text": "hel\u200blo invoice payment", "label": "billing"},
+            {"text": "hel\u00adlo refund charge", "label": "billing"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ])
+        self.assertEqual(pasted.predict("hello"), "billing")
+        # Zero-width non-joiner changes meaning in some scripts
+        # and must not be silently removed.
+        with self.assertRaisesRegex(PrivateDataError, "no words"):
+            model.predict("hel\u200clo")
+
     def test_empty_text_predict_raises_instead_of_prior_label(self):
         # Regression: empty/punctuation-only input silently returned
         # the class-prior label as if it were a routing decision.

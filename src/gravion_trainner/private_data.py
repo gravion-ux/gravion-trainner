@@ -38,6 +38,14 @@ from typing import Any
 # Devanagari), so non-Latin company documents tokenise instead of
 # silently producing an empty feature set.
 _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
+# Invisible format characters that copy-paste and word processors
+# sprinkle inside words: zero-width space, soft hyphen, word
+# joiner and a stray byte-order mark. They carry no meaning of
+# their own, so they must not split one word into two unrelated
+# features. Zero-width non-joiner/joiner are NOT removed: they
+# change shaping and meaning in scripts such as Persian and
+# Devanagari.
+_INVISIBLE_JOINERS = str.maketrans("", "", "\u200b\u00ad\u2060\ufeff")
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
 
@@ -56,7 +64,9 @@ def _tokens(text: str) -> list[str]:
     # the existing token rules: a fullwidth underscore folds to
     # "_" and stays a separator, and accents stay distinct
     # (café is not cafe).
-    normalised = unicodedata.normalize("NFKC", text).casefold()
+    normalised = unicodedata.normalize(
+        "NFKC", text.translate(_INVISIBLE_JOINERS)
+    ).casefold()
     # "İ" (U+0130) is the one character whose casefold, "i" plus
     # combining dot above (U+0307), does not recompose: the token
     # pattern then splits "İstanbul" into "i" + "stanbul", so the
@@ -69,6 +79,24 @@ def _tokens(text: str) -> list[str]:
     words = _TOKEN.findall(normalised)
     bigrams = [f"{a} {b}" for a, b in zip(words, words[1:])]
     return words + bigrams
+
+
+def _normalise_label(label: str) -> str:
+    # The same class typed "Billing", "billing" and fullwidth
+    # "ｂｉｌｌｉｎｇ" (or with doubled spaces) is one label, not
+    # three: treated as distinct, each variant starves below the
+    # holdout minimum and the load rejects data that is really
+    # fine, while fit() splits one class's evidence across
+    # phantom labels. Fold labels the way text is folded -- NFKC,
+    # casefold, dotted-I pair, invisible joiners, collapsed
+    # whitespace -- while accents stay distinct (café is not cafe).
+    normalised = unicodedata.normalize(
+        "NFKC", label.translate(_INVISIBLE_JOINERS)
+    ).casefold()
+    normalised = unicodedata.normalize(
+        "NFKC", normalised.replace("i\u0307", "i")
+    )
+    return " ".join(normalised.split())
 
 
 def _require_usable_words(text: str, where: str) -> None:
@@ -100,7 +128,7 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
     documents: list[dict[str, str]] = []
     if path.is_dir():
         for label_dir in sorted(p for p in path.iterdir() if p.is_dir()):
-            label = label_dir.name.strip()
+            label = _normalise_label(label_dir.name)
             if not label:
                 continue
             for doc in sorted(label_dir.iterdir()):
@@ -131,10 +159,12 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
             text, label = record.get("text"), record.get("label")
             if not isinstance(text, str) or not text.strip():
                 raise PrivateDataError(f"line {number}: text must be non-empty")
-            if not isinstance(label, str) or not label.strip():
+            if not isinstance(label, str) or not _normalise_label(label):
                 raise PrivateDataError(f"line {number}: label must be non-empty")
             _require_usable_words(text, f"line {number}")
-            documents.append({"text": text.strip(), "label": label.strip()})
+            documents.append(
+                {"text": text.strip(), "label": _normalise_label(label)}
+            )
     elif path.is_file() and path.suffix.casefold() == ".csv":
         with path.open(encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
@@ -165,7 +195,7 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                         f"line {number}: more fields than the header row"
                     )
                 text = (row.get("text") or "").strip()
-                label = (row.get("label") or "").strip()
+                label = _normalise_label(row.get("label") or "")
                 if not text or not label:
                     raise PrivateDataError(
                         f"line {number}: text and label must be non-empty"
@@ -275,12 +305,12 @@ class PrivateClassifier:
                 raise PrivateDataError(
                     f"document {number}: text must be non-empty"
                 )
-            if not isinstance(label, str) or not label.strip():
+            if not isinstance(label, str) or not _normalise_label(label):
                 raise PrivateDataError(
                     f"document {number}: label must be non-empty"
                 )
             _require_usable_words(text, f"document {number}")
-            cleaned.append((label.strip(), _tokens(text)))
+            cleaned.append((_normalise_label(label), _tokens(text)))
         for label, tokens in cleaned:
             self.label_counts[label] += 1
             for token in tokens:
