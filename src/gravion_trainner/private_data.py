@@ -74,9 +74,19 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # Unicode look-alikes of slash and dot are the same choice
 # once more: fraction slash U+2044 and division slash
 # U+2215 pasted for "/", middle dot U+00B7 and bullet
-# U+2022 typed for "." in menus and lists.
+# U+2022 typed for "." in menus and lists. The list
+# separators do the same: a semicolon-delimited export
+# ("customer;support") and a comma list ("customer,support")
+# are the same class again, their fullwidth and small forms
+# folding to ";" and "," under NFKC. So do the remaining
+# dot/bullet look-alikes typed in menus and lists: katakana
+# middle dot U+30FB (its halfwidth form U+FF65 folds to it
+# under NFKC), hyphenation point U+2027, triangular bullet
+# U+2023 and hyphen bullet U+2043.
 _LABEL_SEPARATORS = re.compile(
-    r"[\s_.\-/:|\\\u2010-\u2015\u2212\u2044\u2215\u00b7\u2022]+"
+    r"[\s_.\-/:|\\;,"
+    r"\u2010-\u2015\u2212\u2044\u2215\u00b7\u2022"
+    r"\u30fb\u2027\u2023\u2043]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -132,9 +142,11 @@ def _normalise_label(label: str) -> str:
     # the Unicode dashes word processors substitute for the
     # hyphen, the dot/slash of config keys and paths, the
     # colon/pipe/backslash of namespaced keys, delimited
-    # exports and Windows paths, and the fraction/division
+    # exports and Windows paths, the fraction/division
     # slash and middle-dot/bullet look-alikes of slash and
-    # dot. A
+    # dot, the semicolon/comma of delimited exports and
+    # lists, and the katakana-middle-dot, hyphenation-point
+    # and triangular/hyphen-bullet look-alikes. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").

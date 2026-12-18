@@ -536,6 +536,119 @@ class PrivateDataTests(unittest.TestCase):
                          {"café bar": 1, "cafe bar": 1,
                           "coop": 1, "co op": 1})
 
+    def test_label_semicolon_comma_separators_merge(self):
+        # Regression: "customer;support" (semicolon-delimited
+        # export) and "customer,support" (comma list) loaded as
+        # labels distinct from "customer support", splitting one
+        # class across phantom labels the way colon/pipe
+        # variants did. Their fullwidth and small forms fold to
+        # the same ASCII separators under NFKC, so they merge
+        # too.
+        docs = [
+            {"text": "refund invoice payment",
+             "label": "customer;support"},
+            {"text": "refund charge payment",
+             "label": "customer,support"},
+            {"text": "invoice bill payment",
+             "label": "customer\uff1bsupport"},
+            {"text": "payment refund invoice",
+             "label": "customer\uff0csupport"},
+            {"text": "charge refund bill",
+             "label": "customer\ufe54support"},
+            {"text": "bill invoice charge",
+             "label": "customer\ufe50support"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 6, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # Mixed/doubled and edge separators fold too, a joined
+        # spelling stays distinct, accents stay distinct, and a
+        # label of only semicolons/commas is rejected.
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": ";,customer;;,support,;"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow", "label": "co;op"},
+            {"text": "cafe menu friday", "label": "café;bar"},
+            {"text": "cafe menu saturday", "label": "cafe,bar"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1})
+        for label in (";;;", ",,,", ";,;", "\uff1b\uff0c"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+    def test_label_unicode_dot_bullet_lookalikes_merge(self):
+        # Regression: katakana middle dot U+30FB, hyphenation
+        # point U+2027, triangular bullet U+2023 and hyphen
+        # bullet U+2043, typed for "." or a bullet in menus and
+        # lists, each loaded as its own label distinct from
+        # "customer support", splitting one class across
+        # phantom labels the way middle-dot/bullet variants
+        # did. The halfwidth katakana middle dot U+FF65 folds
+        # to U+30FB under NFKC, so it merges too.
+        separators = ("\u30fb", "\uff65", "\u2027",
+                      "\u2023", "\u2043")
+        docs = [
+            {"text": f"refund invoice payment {index}",
+             "label": f"customer{separator}support"}
+            for index, separator in enumerate(separators)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": len(separators),
+                          "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # A label of only these separators is no label at all,
+        # a joined spelling stays distinct, and accents still
+        # stay distinct.
+        for label in ("\u30fb\u30fb", "\uff65\uff65",
+                      "\u2027\u2027", "\u2023\u2023",
+                      "\u2043\u2043", "\u30fb\u2027\u2023"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+        accented = PrivateClassifier().fit([
+            {"text": "cafe menu today", "label": "café\u30fbbar"},
+            {"text": "cafe menu tomorrow", "label": "cafe\u2023bar"},
+            {"text": "cafe menu friday", "label": "coop"},
+            {"text": "cafe menu saturday", "label": "co\u2043op"},
+        ])
+        self.assertEqual(dict(accented.label_counts),
+                         {"café bar": 1, "cafe bar": 1,
+                          "coop": 1, "co op": 1})
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),
