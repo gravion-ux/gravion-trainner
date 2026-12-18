@@ -101,12 +101,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # "customer%support") -- whose fullwidth forms fold to
 # them under NFKC; none of them names a different class
 # from the space spelling, the way plus/ampersand and
-# at-sign/hash did not.
+# at-sign/hash did not. Quotes and brackets wrapping or
+# joining a label do the same: ASCII apostrophe, quotation
+# mark and grave accent, round/square/curly/angle brackets,
+# the curly and low-9 quotation marks word processors
+# substitute, single/double angle quotation marks and the
+# prime (double prime folds to two primes under NFKC, and
+# fullwidth brackets fold to their ASCII forms). So do the
+# remaining look-alikes of already-folded joiners: rule-
+# delayed U+29F4 and mathematical rising diagonal U+27CB
+# for slash, caret insertion point U+2041 for caret, and
+# triple plus U+29FB for plus.
 _LABEL_SEPARATORS = re.compile(
-    r"[\s_.\-/:|\\;,+&@#~*=%$!?^"
+    r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
+    r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
+    r"\u00ab\u00bb\u2032"
     r"\u2010-\u2015\u2212\u2044\u2215\u00b7\u2022"
     r"\u30fb\u2027\u2023\u2043\u2216\u29f5-\u29f9"
-    r"\u2571]+"
+    r"\u2571\u29f4\u2041\u27cb\u29fb]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -169,9 +181,11 @@ def _normalise_label(label: str) -> str:
     # and triangular/hyphen-bullet look-alikes, the
     # plus/ampersand of tag and team-name spellings, the
     # at-sign/hash of handle and channel spellings, the
-    # remaining slash look-alikes, and the tilde/asterisk/
+    # remaining slash look-alikes, the tilde/asterisk/
     # equals/percent/dollar/exclamation/question/caret
-    # joiners. A
+    # joiners, quote/bracket wrappers, and the rule-delayed,
+    # caret-insertion, rising-diagonal and triple-plus
+    # look-alikes. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
