@@ -113,8 +113,8 @@ __all__ = [
     "discover_slots",
     "evaluate",
     "experiment_gate",
-    "gravion_responder",
     "gate_against_baseline",
+    "gravion_responder",
     "host_resources",
     "load_dataset",
     "load_gravion_responder",
@@ -130,8 +130,8 @@ __all__ = [
     "select_checkpoint",
     "stratified_holdout_split",
     "summarize_mistakes",
-    "train_private_demo",
     "summarize_results",
+    "train_private_demo",
     "verify_slot",
 ]
 
