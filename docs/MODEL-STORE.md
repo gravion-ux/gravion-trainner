@@ -67,7 +67,7 @@ attributable without putting a third party's name in the source tree.
 ## Registering weights
 
 ```bash
-python -m gravion_trainner.cli models --action register \
+python3 -m gravion_trainner.cli models --action register \
   --slot primary \
   --weights-dir /path/to/weights \
   --parameter-count 30000000000 \
@@ -124,7 +124,7 @@ are worth knowing:
 ## Benchmarking and ranking the next methods
 
 ```bash
-python -m gravion_trainner.cli benchmark \
+python3 -m gravion_trainner.cli benchmark \
   --dataset data/sample.jsonl --slot primary \
   --store ~/.gravion/models --output reports/benchmark.json
 ```

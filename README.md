@@ -136,21 +136,21 @@ The store lives **outside** this repository — by default `~/.gravion/models`, 
 
 ```bash
 # register a directory of weights as a slot
-python -m gravion_trainner.cli models --action register \
+python3 -m gravion_trainner.cli models --action register \
   --slot primary --weights-dir /path/to/weights \
   --parameter-count 30000000000 --quantization Q4_K_M \
   --server serve --server --model --server {model} \
   --attribution /path/to/NOTICE.txt
 
 # what is installed, is it intact, and can this machine host it
-python -m gravion_trainner.cli models --action list --output reports/models.json
-python -m gravion_trainner.cli models --action verify --slot primary --output reports/verify.json
-python -m gravion_trainner.cli models --action capacity --slot primary --output reports/capacity.json
+python3 -m gravion_trainner.cli models --action list --output reports/models.json
+python3 -m gravion_trainner.cli models --action verify --slot primary --output reports/verify.json
+python3 -m gravion_trainner.cli models --action capacity --slot primary --output reports/capacity.json
 
 # benchmark an installed slot, rank the next methods, and gate a candidate
-python -m gravion_trainner.cli benchmark --dataset data/sample.jsonl \
+python3 -m gravion_trainner.cli benchmark --dataset data/sample.jsonl \
   --slot primary --store ~/.gravion/models --output reports/benchmark.json
-python -m gravion_trainner.cli benchmark --dataset data/sample.jsonl \
+python3 -m gravion_trainner.cli benchmark --dataset data/sample.jsonl \
   --slot candidate --baseline reports/benchmark.json --min-gain 0.05 \
   --output reports/candidate.json
 ```
