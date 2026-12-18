@@ -29,6 +29,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -46,7 +47,14 @@ class PrivateDataError(RuntimeError):
 
 
 def _tokens(text: str) -> list[str]:
-    words = _TOKEN.findall(text.casefold())
+    # NFC-normalise so the same word written with composed vs
+    # decomposed accents (café vs cafe + combining acute, common
+    # across operating systems and copy-paste sources) produces the
+    # same token instead of two unrelated features.
+    normalised = unicodedata.normalize(
+        "NFC", unicodedata.normalize("NFC", text).casefold()
+    )
+    words = _TOKEN.findall(normalised)
     bigrams = [f"{a} {b}" for a, b in zip(words, words[1:])]
     return words + bigrams
 
@@ -199,7 +207,14 @@ class PrivateClassifier:
                 "classifier has not been trained; call fit() first"
             )
         vocab = max(1, len(self.vocabulary))
-        tokens = _tokens(text)
+        tokens = _tokens(text) if isinstance(text, str) else []
+        if not tokens:
+            # Empty or punctuation-only input has no evidence; a
+            # silent prior-only label looks like a real routing
+            # decision to the caller.
+            raise PrivateDataError(
+                "text contains no usable words to classify"
+            )
         best_label, best_score = "", -math.inf
         for label in sorted(self.label_counts):
             counts = self.token_counts[label]

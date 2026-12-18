@@ -146,6 +146,32 @@ class PrivateDataTests(unittest.TestCase):
         with self.assertRaisesRegex(PrivateDataError, "not been trained"):
             PrivateClassifier().predict("anything")
 
+    def test_composed_and_decomposed_accents_route_the_same(self):
+        # Regression: "café" composed vs "cafe" + combining acute
+        # produced different tokens, so a document pasted from a
+        # source using decomposed accents missed its own features.
+        model = PrivateClassifier().fit([
+            {"text": "caf\u00e9 bill refund payment", "label": "billing"},
+            {"text": "caf\u00e9 invoice charge payment", "label": "billing"},
+            {"text": "password login reset account", "label": "account"},
+            {"text": "login password help account", "label": "account"},
+        ])
+        self.assertEqual(model.predict("caf\u00e9 bill"), "billing")
+        self.assertEqual(model.predict("cafe\u0301 bill"), "billing")
+
+    def test_empty_text_predict_raises_instead_of_prior_label(self):
+        # Regression: empty/punctuation-only input silently returned
+        # the class-prior label as if it were a routing decision.
+        model = PrivateClassifier().fit([
+            {"text": "refund bill payment", "label": "billing"},
+            {"text": "refund invoice payment", "label": "billing"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ])
+        for empty in ("", "   ", "!!! ???", None):
+            with self.assertRaisesRegex(PrivateDataError, "no usable words"):
+                model.predict(empty)
+
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "data.jsonl"
