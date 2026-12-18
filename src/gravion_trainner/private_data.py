@@ -179,7 +179,20 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # triangle and pointer U+25C2-U+25C5, white diamond
 # containing black small diamond, fisheye and lozenge
 # U+25C8-U+25CA, and dotted circle, circle with vertical
-# fill and bullseye U+25CC-U+25CE.
+# fill and bullseye U+25CC-U+25CE. So do the last
+# rectangle/triangle/pointer leftovers and the half,
+# inverse and quadrant circles pasted from status and
+# progress text: black rectangle U+25AC, white
+# right-pointing triangle U+25B7, black right-pointing
+# pointer U+25BA, and circle with left/right/lower/upper
+# half black, quadrant-black circles, half-black circles,
+# inverse bullet/white circle, inverse half circles,
+# quadrant arcs and half circles U+25D0-U+25E1. So do
+# the corner triangles, white bullet, half/quadrant
+# squares and circles, dotted/half triangles, large
+# circle and medium squares pasted from legend and
+# rating text U+25E2-U+25FF, completing the geometric
+# shapes block.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -201,7 +214,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\u25c0\u25c1\u25c6\u25c7\u25cb"
     r"\u25a2-\u25a9\u25ad-\u25b1"
     r"\u25b4\u25b5\u25b8\u25b9\u25bb\u25be\u25bf"
-    r"\u25c2-\u25c5\u25c8-\u25ca\u25cc-\u25ce]+"
+    r"\u25c2-\u25c5\u25c8-\u25ca\u25cc-\u25ce"
+    r"\u25ac\u25b7\u25ba\u25d0-\u25e1"
+    r"\u25e2-\u25ff]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -297,7 +312,12 @@ def _normalise_label(label: str) -> str:
     # parallelograms), and the small triangles, pointers,
     # diamonds and circles (up/right/down/left small
     # triangles, right/left pointers, containing diamond,
-    # fisheye, lozenge, dotted/filled circle, bullseye). A
+    # fisheye, lozenge, dotted/filled circle, bullseye), the
+    # black rectangle, white right-pointing triangle, black
+    # right-pointing pointer and half/inverse/quadrant
+    # circles, and the corner triangles, white bullet,
+    # half/quadrant squares and circles, dotted/half
+    # triangles, large circle and medium squares. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
