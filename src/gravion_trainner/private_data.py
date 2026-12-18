@@ -47,12 +47,24 @@ class PrivateDataError(RuntimeError):
 
 
 def _tokens(text: str) -> list[str]:
-    # NFC-normalise so the same word written with composed vs
+    # NFKC-normalise so the same word written with composed vs
     # decomposed accents (café vs cafe + combining acute, common
-    # across operating systems and copy-paste sources) produces the
-    # same token instead of two unrelated features.
+    # across operating systems and copy-paste sources) and in
+    # fullwidth forms (ｈｅｌｌｏ １２３, common from CJK input
+    # methods) produces the same token as its ASCII spelling
+    # instead of an unrelated feature. Compatibility folding keeps
+    # the existing token rules: a fullwidth underscore folds to
+    # "_" and stays a separator, and accents stay distinct
+    # (café is not cafe).
+    normalised = unicodedata.normalize("NFKC", text).casefold()
+    # "İ" (U+0130) is the one character whose casefold, "i" plus
+    # combining dot above (U+0307), does not recompose: the token
+    # pattern then splits "İstanbul" into "i" + "stanbul", so the
+    # same word in another case ("istanbul") matched nothing it
+    # trained on. Fold that pair back to plain "i"; dotless "ı"
+    # stays a distinct letter.
     normalised = unicodedata.normalize(
-        "NFC", unicodedata.normalize("NFC", text).casefold()
+        "NFKC", normalised.replace("i\u0307", "i")
     )
     words = _TOKEN.findall(normalised)
     bigrams = [f"{a} {b}" for a, b in zip(words, words[1:])]

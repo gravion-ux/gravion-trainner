@@ -159,6 +159,62 @@ class PrivateDataTests(unittest.TestCase):
         self.assertEqual(model.predict("caf\u00e9 bill"), "billing")
         self.assertEqual(model.predict("cafe\u0301 bill"), "billing")
 
+    def test_fullwidth_text_routes_same_as_ascii(self):
+        # Regression: fullwidth Latin/digits (common from CJK input
+        # methods) tokenised as unrelated features, so a document
+        # typed fullwidth matched nothing it trained on in ASCII,
+        # and the reverse.
+        model = PrivateClassifier().fit([
+            {"text": "hello invoice 123 payment", "label": "billing"},
+            {"text": "hello refund 123 charge", "label": "billing"},
+            {"text": "password login reset account", "label": "account"},
+            {"text": "login password help account", "label": "account"},
+        ])
+        self.assertEqual(model.predict("ｈｅｌｌｏ １２３"), "billing")
+        self.assertEqual(model.predict("ＨＥＬＬＯ ＩＮＶＯＩＣＥ"), "billing")
+        # A fullwidth underscore stays a separator, as ASCII "_".
+        self.assertEqual(model.predict("ｈｅｌｌｏ＿ｉｎｖｏｉｃｅ"), "billing")
+        fullwidth = PrivateClassifier().fit([
+            {"text": "ｈｅｌｌｏ ｉｎｖｏｉｃｅ １２３", "label": "billing"},
+            {"text": "ｈｅｌｌｏ ｒｅｆｕｎｄ １２３", "label": "billing"},
+            {"text": "password login reset account", "label": "account"},
+            {"text": "login password help account", "label": "account"},
+        ])
+        self.assertEqual(fullwidth.predict("hello 123"), "billing")
+        # Fullwidth punctuation alone is still no usable words.
+        with self.assertRaisesRegex(PrivateDataError, "no usable words"):
+            model.predict("！！！")
+
+    def test_dotted_capital_i_routes_same_as_plain_i(self):
+        # Regression: "İ" casefolds to "i" + combining dot above,
+        # which split "İstanbul" into "i" + "stanbul" at fit time,
+        # so "istanbul" at predict time matched no trained word.
+        model = PrivateClassifier().fit([
+            {"text": "\u0130stanbul travel guide", "label": "travel"},
+            {"text": "\u0130stanbul hotels travel", "label": "travel"},
+            {"text": "rocket moon orbit launch", "label": "space"},
+            {"text": "moon rocket orbit station", "label": "space"},
+        ])
+        for spelling in ("istanbul", "Istanbul", "ISTANBUL",
+                         "\u0130STANBUL", "i\u0307stanbul"):
+            self.assertEqual(model.predict(spelling), "travel", spelling)
+        plain = PrivateClassifier().fit([
+            {"text": "istanbul travel guide", "label": "travel"},
+            {"text": "istanbul hotels travel", "label": "travel"},
+            {"text": "rocket moon orbit launch", "label": "space"},
+            {"text": "moon rocket orbit station", "label": "space"},
+        ])
+        self.assertEqual(plain.predict("\u0130stanbul"), "travel")
+        # Dotless "ı" is a different letter and must not merge.
+        dotless = PrivateClassifier().fit([
+            {"text": "\u0131stanbul travel guide", "label": "travel"},
+            {"text": "\u0131stanbul hotels travel", "label": "travel"},
+            {"text": "rocket moon orbit launch", "label": "space"},
+            {"text": "moon rocket orbit station", "label": "space"},
+        ])
+        with self.assertRaisesRegex(PrivateDataError, "no words"):
+            dotless.predict("istanbul")
+
     def test_empty_text_predict_raises_instead_of_prior_label(self):
         # Regression: empty/punctuation-only input silently returned
         # the class-prior label as if it were a routing decision.
