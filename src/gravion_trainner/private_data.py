@@ -122,7 +122,16 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # it under NFKC), double vertical line U+2016 and light
 # vertical bar U+2758 for pipe, and character tie U+2040,
 # undertie U+203F and inverted undertie U+2054 for the
-# underscore tie.
+# underscore tie. So do the remaining division, multiply
+# and dot operators -- division sign U+00F7 for slash,
+# multiplication X U+2715 and heavy multiplication X
+# U+2716 for the cross joiner, low asterisk U+204E for
+# asterisk, and bullet operator U+2219 and dot operator
+# U+22C5 for the middle dot -- and the typographic marks
+# documents join headings with: dagger U+2020, double
+# dagger U+2021, section sign U+00A7, pilcrow U+00B6,
+# per mille U+2030 for percent, and reference mark
+# U+203B.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -131,7 +140,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\u30fb\u2027\u2023\u2043\u2216\u29f5-\u29f9"
     r"\u2571\u29f4\u2041\u27cb\u29fb"
     r"\u27cc\u29fa\u2042\u2217\u22c6\u00d7\u2572"
-    r"\u00a6\u2016\u2758\u2040\u203f\u2054]+"
+    r"\u00a6\u2016\u2758\u2040\u203f\u2054"
+    r"\u00f7\u2715\u2716\u204e\u2219\u22c5"
+    r"\u2020\u2021\u00a7\u00b6\u2030\u203b]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -203,7 +214,11 @@ def _normalise_label(label: str) -> str:
     # multiplication sign, box diagonal), and the bar/tie
     # look-alikes (broken bar, double vertical line, light
     # vertical bar, character tie, undertie, inverted
-    # undertie). A
+    # undertie), the division/multiply/dot operators
+    # (division sign, multiplication X forms, low asterisk,
+    # bullet and dot operators), and the typographic marks
+    # (dagger, double dagger, section sign, pilcrow, per
+    # mille, reference mark). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
