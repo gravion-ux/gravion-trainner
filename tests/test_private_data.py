@@ -332,6 +332,100 @@ class PrivateDataTests(unittest.TestCase):
                 [{"text": "refund invoice", "label": "_-_"}]
             )
 
+    def test_label_unicode_dash_variants_merge(self):
+        # Regression: a word processor autocorrects the hyphen
+        # in "customer-support" to a Unicode dash (or a
+        # spreadsheet pastes U+2212 minus), and each dash loaded
+        # as its own label, splitting one class across phantom
+        # labels the way the ASCII separator variants did.
+        dashes = ("\u2010", "\u2011", "\u2012", "\u2013",
+                  "\u2014", "\u2015", "\u2212")
+        docs = [
+            {"text": f"refund invoice payment {index}",
+             "label": f"customer{dash}support"}
+            for index, dash in enumerate(dashes)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": len(dashes),
+                          "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # A label of only Unicode dashes is no label at all,
+        # and accents still stay distinct.
+        with self.assertRaisesRegex(PrivateDataError, "label"):
+            PrivateClassifier().fit(
+                [{"text": "refund invoice", "label": "\u2014\u2013"}]
+            )
+        accented = PrivateClassifier().fit([
+            {"text": "cafe menu today", "label": "café\u2014bar"},
+            {"text": "cafe menu tomorrow", "label": "cafe-bar"},
+        ])
+        self.assertEqual(dict(accented.label_counts),
+                         {"café bar": 1, "cafe bar": 1})
+
+    def test_label_dot_and_slash_separators_merge(self):
+        # Regression: "customer.support" (config key) and
+        # "customer/support" (path) loaded as labels distinct
+        # from "customer support", splitting one class across
+        # phantom labels the way underscore/hyphen variants did.
+        docs = [
+            {"text": "refund invoice payment",
+             "label": "customer.support"},
+            {"text": "refund charge payment",
+             "label": "customer/support"},
+            {"text": "invoice bill payment",
+             "label": "Customer Support"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 3, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # Mixed/doubled and edge dot/slash separators fold too, a
+        # joined spelling stays distinct, accents stay distinct,
+        # and a label of only dot/slash separators is rejected.
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "./customer./support/."},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow", "label": "co/op"},
+            {"text": "cafe menu friday", "label": "café.bar"},
+            {"text": "cafe menu saturday", "label": "cafe.bar"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1})
+        for label in ("...", "///", "./."):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),

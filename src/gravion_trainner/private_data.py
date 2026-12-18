@@ -58,8 +58,16 @@ _MODIFIER_APOSTROPHES = str.maketrans(
     "\u02bc\u02b9\u02bb\u02bd", "''''"
 )
 # Word separators inside a label: folder names use underscores,
-# spreadsheets hyphens, prose spaces, for the same class.
-_LABEL_SEPARATORS = re.compile(r"[\s_-]+")
+# spreadsheets hyphens, prose spaces, for the same class. Word
+# processors autocorrect the hyphen to a Unicode dash (U+2010
+# hyphen, U+2011 non-breaking hyphen, U+2012 figure dash,
+# U+2013 en dash, U+2014 em dash, U+2015 horizontal bar) and
+# spreadsheets paste U+2212 minus for it; none of those is a
+# different class from the ASCII hyphen. Dotted and slashed
+# spellings ("customer.support" from a config key,
+# "customer/support" from a path) are the same formatting
+# choice again, so they fold too.
+_LABEL_SEPARATORS = re.compile(r"[\s_.\-/\u2010-\u2015\u2212]+")
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
 
@@ -110,9 +118,12 @@ def _normalise_label(label: str) -> str:
     # The word separator is formatting the same way: a folder
     # named "customer_support", a spreadsheet's
     # "customer-support" and prose "customer support" are one
-    # class, so separator runs fold to one space. A label of
-    # only separators is no label at all, and a joined spelling
-    # ("coop") stays distinct from a separated one ("co op").
+    # class, so separator runs fold to one space -- including
+    # the Unicode dashes word processors substitute for the
+    # hyphen, and the dot/slash of config keys and paths. A
+    # label of only separators is no label at all, and a
+    # joined spelling ("coop") stays distinct from a separated
+    # one ("co op").
     normalised = unicodedata.normalize(
         "NFKC",
         label.translate(_INVISIBLE_JOINERS).translate(
