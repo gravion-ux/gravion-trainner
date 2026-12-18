@@ -111,14 +111,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # remaining look-alikes of already-folded joiners: rule-
 # delayed U+29F4 and mathematical rising diagonal U+27CB
 # for slash, caret insertion point U+2041 for caret, and
-# triple plus U+29FB for plus.
+# triple plus U+29FB for plus. The operator spellings of
+# the same joiners do the same: long division U+27CC for
+# slash, double plus U+29FA for plus, asterism U+2042,
+# asterisk operator U+2217 and star operator U+22C6 for
+# asterisk, multiplication sign U+00D7 for the cross
+# joiner, and the box diagonal U+2572 for backslash. So
+# do the bar and tie look-alikes of pipe and underscore:
+# broken bar U+00A6 (its fullwidth form U+FFE4 folds to
+# it under NFKC), double vertical line U+2016 and light
+# vertical bar U+2758 for pipe, and character tie U+2040,
+# undertie U+203F and inverted undertie U+2054 for the
+# underscore tie.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
     r"\u00ab\u00bb\u2032"
     r"\u2010-\u2015\u2212\u2044\u2215\u00b7\u2022"
     r"\u30fb\u2027\u2023\u2043\u2216\u29f5-\u29f9"
-    r"\u2571\u29f4\u2041\u27cb\u29fb]+"
+    r"\u2571\u29f4\u2041\u27cb\u29fb"
+    r"\u27cc\u29fa\u2042\u2217\u22c6\u00d7\u2572"
+    r"\u00a6\u2016\u2758\u2040\u203f\u2054]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -183,9 +196,14 @@ def _normalise_label(label: str) -> str:
     # at-sign/hash of handle and channel spellings, the
     # remaining slash look-alikes, the tilde/asterisk/
     # equals/percent/dollar/exclamation/question/caret
-    # joiners, quote/bracket wrappers, and the rule-delayed,
+    # joiners, quote/bracket wrappers, the rule-delayed,
     # caret-insertion, rising-diagonal and triple-plus
-    # look-alikes. A
+    # look-alikes, the operator spellings (long division,
+    # double plus, asterism, asterisk/star operators,
+    # multiplication sign, box diagonal), and the bar/tie
+    # look-alikes (broken bar, double vertical line, light
+    # vertical bar, character tie, undertie, inverted
+    # undertie). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
