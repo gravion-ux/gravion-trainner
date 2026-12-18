@@ -89,10 +89,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # "+" and "&" under NFKC. So do the at-sign of a handle
 # ("customer@support") and the hash of a channel or tag
 # ("customer#support"), fullwidth forms folding likewise.
+# The remaining slash look-alikes pasted from maths and
+# box-drawing text do the same: set minus U+2216, reverse
+# solidus operator U+29F5, solidus with overbar U+29F6,
+# reverse solidus with horizontal stroke U+29F7, big
+# solidus U+29F8, big reverse solidus U+29F9 and the box
+# diagonal U+2571. So do the remaining ASCII joiners of
+# paths, tags and key spellings -- tilde, asterisk,
+# equals, percent, dollar, exclamation, question mark
+# and caret ("customer~support", "customer=support",
+# "customer%support") -- whose fullwidth forms fold to
+# them under NFKC; none of them names a different class
+# from the space spelling, the way plus/ampersand and
+# at-sign/hash did not.
 _LABEL_SEPARATORS = re.compile(
-    r"[\s_.\-/:|\\;,+&@#"
+    r"[\s_.\-/:|\\;,+&@#~*=%$!?^"
     r"\u2010-\u2015\u2212\u2044\u2215\u00b7\u2022"
-    r"\u30fb\u2027\u2023\u2043]+"
+    r"\u30fb\u2027\u2023\u2043\u2216\u29f5-\u29f9"
+    r"\u2571]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -153,8 +167,11 @@ def _normalise_label(label: str) -> str:
     # dot, the semicolon/comma of delimited exports and
     # lists, the katakana-middle-dot, hyphenation-point
     # and triangular/hyphen-bullet look-alikes, the
-    # plus/ampersand of tag and team-name spellings, and
-    # the at-sign/hash of handle and channel spellings. A
+    # plus/ampersand of tag and team-name spellings, the
+    # at-sign/hash of handle and channel spellings, the
+    # remaining slash look-alikes, and the tilde/asterisk/
+    # equals/percent/dollar/exclamation/question/caret
+    # joiners. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
