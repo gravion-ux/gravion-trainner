@@ -66,8 +66,18 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # different class from the ASCII hyphen. Dotted and slashed
 # spellings ("customer.support" from a config key,
 # "customer/support" from a path) are the same formatting
-# choice again, so they fold too.
-_LABEL_SEPARATORS = re.compile(r"[\s_.\-/\u2010-\u2015\u2212]+")
+# choice again, so they fold too -- as do the colon of a
+# namespaced key ("customer:support"), the pipe of a
+# delimited export ("customer|support") and the backslash
+# of a Windows path ("customer\support"), whose fullwidth
+# forms NFKC already folds to those ASCII characters. The
+# Unicode look-alikes of slash and dot are the same choice
+# once more: fraction slash U+2044 and division slash
+# U+2215 pasted for "/", middle dot U+00B7 and bullet
+# U+2022 typed for "." in menus and lists.
+_LABEL_SEPARATORS = re.compile(
+    r"[\s_.\-/:|\\\u2010-\u2015\u2212\u2044\u2215\u00b7\u2022]+"
+)
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
 
@@ -120,7 +130,11 @@ def _normalise_label(label: str) -> str:
     # "customer-support" and prose "customer support" are one
     # class, so separator runs fold to one space -- including
     # the Unicode dashes word processors substitute for the
-    # hyphen, and the dot/slash of config keys and paths. A
+    # hyphen, the dot/slash of config keys and paths, the
+    # colon/pipe/backslash of namespaced keys, delimited
+    # exports and Windows paths, and the fraction/division
+    # slash and middle-dot/bullet look-alikes of slash and
+    # dot. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
