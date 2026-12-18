@@ -151,7 +151,19 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+2605/U+2606 for asterisk, heart/diamond/club/spade
 # suits U+2665/U+2666/U+2663/U+2660, black square
 # U+25A0 and black circle U+25CF for the bullet, and
-# check/ballot marks U+2713/U+2714/U+2717/U+2718.
+# check/ballot marks U+2713/U+2714/U+2717/U+2718. So do
+# the remaining arrows pasted from flow, trend and menu
+# text -- up-down and the diagonals U+2195-U+2199, the
+# left/up/down/left-right/up-down double arrows
+# U+21D0/U+21D1/U+21D3-U+21D5, and the long leftwards and
+# left-right arrows U+27F5/U+27F7 -- and the remaining
+# geometric shapes pasted from checklist and rating text:
+# white square U+25A1, black/white small square
+# U+25AA/U+25AB, black/white up-pointing triangle
+# U+25B2/U+25B3, black/white down-pointing triangle
+# U+25BC/U+25BD, black/white left-pointing triangle
+# U+25C0/U+25C1, black/white diamond U+25C6/U+25C7, and
+# white circle U+25CB.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -167,7 +179,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2260\u2264\u2265\u2248\u221e\u221a\u00b1\u2213\u223c"
     r"\u2190-\u2194\u21d2\u27f6\u2794\u25b6"
     r"\u2605\u2606\u2665\u2666\u2663\u2660\u25a0\u25cf"
-    r"\u2713\u2714\u2717\u2718]+"
+    r"\u2713\u2714\u2717\u2718"
+    r"\u2195-\u2199\u21d0\u21d1\u21d3-\u21d5\u27f5\u27f7"
+    r"\u25a1\u25aa\u25ab\u25b2\u25b3\u25bc\u25bd"
+    r"\u25c0\u25c1\u25c6\u25c7\u25cb]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -251,9 +266,13 @@ def _normalise_label(label: str) -> str:
     # minus-or-plus, tilde operator), the arrows (left/up/
     # right/down, left-right, rightwards double, long and
     # heavy wide-headed rightwards, right-pointing
-    # triangle), and the star/suit/shape/check marks
+    # triangle), the star/suit/shape/check marks
     # (black/white star, heart/diamond/club/spade suits,
-    # black square/circle, check and ballot marks). A
+    # black square/circle, check and ballot marks), the
+    # remaining arrows (up-down, diagonals, double and
+    # long leftwards/left-right), and the remaining
+    # geometric shapes (white/small squares, up/down/left
+    # triangles, diamonds, white circle). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
