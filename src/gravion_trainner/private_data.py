@@ -46,6 +46,20 @@ _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 # change shaping and meaning in scripts such as Persian and
 # Devanagari.
 _INVISIBLE_JOINERS = str.maketrans("", "", "\u200b\u00ad\u2060\ufeff")
+# Modifier-letter apostrophes: U+02BC (apostrophe), U+02B9
+# (prime), U+02BB/U+02BD (turned/reversed comma, the okina).
+# Unlike ASCII and curly apostrophes they are Unicode letters,
+# so the token pattern kept "donʼt" as one token that matched
+# nothing trained on "don't" (don + t). They are typed for the
+# same apostrophe, so fold them to it. The half-rings U+02BE/
+# U+02BF are NOT folded: they mark distinct consonants in
+# transliteration, the way accents stay distinct.
+_MODIFIER_APOSTROPHES = str.maketrans(
+    "\u02bc\u02b9\u02bb\u02bd", "''''"
+)
+# Word separators inside a label: folder names use underscores,
+# spreadsheets hyphens, prose spaces, for the same class.
+_LABEL_SEPARATORS = re.compile(r"[\s_-]+")
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
 
@@ -65,7 +79,10 @@ def _tokens(text: str) -> list[str]:
     # "_" and stays a separator, and accents stay distinct
     # (café is not cafe).
     normalised = unicodedata.normalize(
-        "NFKC", text.translate(_INVISIBLE_JOINERS)
+        "NFKC",
+        text.translate(_INVISIBLE_JOINERS).translate(
+            _MODIFIER_APOSTROPHES
+        ),
     ).casefold()
     # "İ" (U+0130) is the one character whose casefold, "i" plus
     # combining dot above (U+0307), does not recompose: the token
@@ -90,13 +107,22 @@ def _normalise_label(label: str) -> str:
     # phantom labels. Fold labels the way text is folded -- NFKC,
     # casefold, dotted-I pair, invisible joiners, collapsed
     # whitespace -- while accents stay distinct (café is not cafe).
+    # The word separator is formatting the same way: a folder
+    # named "customer_support", a spreadsheet's
+    # "customer-support" and prose "customer support" are one
+    # class, so separator runs fold to one space. A label of
+    # only separators is no label at all, and a joined spelling
+    # ("coop") stays distinct from a separated one ("co op").
     normalised = unicodedata.normalize(
-        "NFKC", label.translate(_INVISIBLE_JOINERS)
+        "NFKC",
+        label.translate(_INVISIBLE_JOINERS).translate(
+            _MODIFIER_APOSTROPHES
+        ),
     ).casefold()
     normalised = unicodedata.normalize(
         "NFKC", normalised.replace("i\u0307", "i")
     )
-    return " ".join(normalised.split())
+    return _LABEL_SEPARATORS.sub(" ", normalised).strip()
 
 
 def _require_usable_words(text: str, where: str) -> None:

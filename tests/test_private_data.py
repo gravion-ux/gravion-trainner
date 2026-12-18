@@ -286,6 +286,77 @@ class PrivateDataTests(unittest.TestCase):
         with self.assertRaisesRegex(PrivateDataError, "no words"):
             model.predict("hel\u200clo")
 
+    def test_label_separator_variants_merge(self):
+        # Regression: "customer_support" (folder name),
+        # "customer-support" (spreadsheet) and "customer support"
+        # (prose) were three distinct labels, splitting one class
+        # across phantom labels the way case variants did.
+        docs = [
+            {"text": "refund invoice payment",
+             "label": "customer_support"},
+            {"text": "refund charge payment",
+             "label": "customer-support"},
+            {"text": "invoice bill payment",
+             "label": "Customer Support"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 3, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # Mixed/doubled separators and edge separators fold too,
+        # a joined spelling stays distinct, and a label of only
+        # separators is no label at all.
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "-customer_- support-"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow", "label": "co-op"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1})
+        with self.assertRaisesRegex(PrivateDataError, "label"):
+            PrivateClassifier().fit(
+                [{"text": "refund invoice", "label": "_-_"}]
+            )
+
+    def test_modifier_letter_apostrophe_matches_ascii(self):
+        # Regression: "donʼt" with U+02BC (a Unicode letter, so
+        # one token) matched nothing trained on "don't" (don + t),
+        # while the curly-apostrophe spelling routed fine.
+        model = PrivateClassifier().fit([
+            {"text": "don't refund this payment", "label": "billing"},
+            {"text": "can't pay this invoice", "label": "billing"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ])
+        for spelling in ("don\u02bct", "can\u02b9t", "don\u02bbt",
+                         "don\u02bdt"):
+            self.assertEqual(model.predict(spelling), "billing",
+                             repr(spelling))
+        pasted = PrivateClassifier().fit([
+            {"text": "don\u02bct refund payment", "label": "billing"},
+            {"text": "can\u02bct pay invoice", "label": "billing"},
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ])
+        self.assertEqual(pasted.predict("don't"), "billing")
+        # Half-rings mark distinct consonants and must not fold.
+        with self.assertRaisesRegex(PrivateDataError, "no words"):
+            model.predict("don\u02bft")
+
     def test_empty_text_predict_raises_instead_of_prior_label(self):
         # Regression: empty/punctuation-only input silently returned
         # the class-prior label as if it were a routing decision.
