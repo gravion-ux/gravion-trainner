@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from gravion_trainner.private_data import (
+    PrivateClassifier,
     PrivateDataError,
     load_private_documents,
     train_private_demo,
@@ -97,6 +98,53 @@ class PrivateDataTests(unittest.TestCase):
                               encoding="utf-8")
             with self.assertRaisesRegex(PrivateDataError, "line 2"):
                 load_private_documents(source)
+
+    def test_devanagari_documents_route_by_content(self):
+        # Regression: ASCII-only tokenising gave Hindi documents an
+        # empty feature set, so routing fell back to the prior.
+        billing_hi = [
+            "मेरा बिल दो बार कट गया है कृपया रिफंड करें",
+            "चालान की राशि गलत है बिल सुधार चाहिए",
+            "भुगतान दो बार हुआ रिफंड कब मिलेगा",
+            "बिल में अतिरिक्त शुल्क जुड़ा है हटाएं",
+            "रसीद नहीं मिली भुगतान का प्रमाण भेजें",
+            "कीमत बढ़ गई बिना सूचना बिल अधिक आया",
+            "छूट लागू नहीं हुई कुल राशि गलत है",
+            "कार्ड से राशि कटी लेकिन रसीद नहीं आई",
+        ]
+        support_hi = [
+            "पासवर्ड भूल गया लॉगिन नहीं हो रहा मदद करें",
+            "खाता बंद हो गया प्रवेश नहीं मिल रहा",
+            "लॉगिन पृष्ठ पर त्रुटि आ रही है",
+            "पासवर्ड बदलने के बाद खाता खुल नहीं रहा",
+            "प्रवेश कोड नहीं आया ईमेल जांचें",
+            "खाता पुनः खोलने में सहायता चाहिए",
+            "सही पासवर्ड पर भी लॉगिन असफल है",
+            "पहचान सत्यापन बार बार असफल हो रहा",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            _write_jsonl(source, {"billing": billing_hi,
+                                  "support": support_hi})
+            report = train_private_demo(source)
+            self.assertGreater(report["after"]["accuracy"],
+                               report["before"]["accuracy"])
+            # Small 16-document sample; measured 0.75 on this split.
+            self.assertGreaterEqual(report["after"]["accuracy"], 0.75)
+
+    def test_csv_spaced_and_cased_headers_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.csv"
+            rows = [" Text , LABEL "]
+            rows += [f'"{text}",support' for text in SUPPORT]
+            rows += [f'"{text}",billing' for text in BILLING]
+            source.write_text("\n".join(rows), encoding="utf-8")
+            documents = load_private_documents(source)
+            self.assertEqual(len(documents), 16)
+
+    def test_untrained_predict_raises_instead_of_empty_label(self):
+        with self.assertRaisesRegex(PrivateDataError, "not been trained"):
+            PrivateClassifier().predict("anything")
 
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:

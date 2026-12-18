@@ -33,7 +33,10 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-_TOKEN = re.compile(r"[a-z0-9]+")
+# Unicode word characters (letters/digits in any script, e.g.
+# Devanagari), so non-Latin company documents tokenise instead of
+# silently producing an empty feature set.
+_TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
 
@@ -87,9 +90,14 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             if reader.fieldnames is None or not {"text", "label"} <= set(
-                name.strip() for name in reader.fieldnames
+                name.strip().casefold() for name in reader.fieldnames
             ):
                 raise PrivateDataError("csv must have text,label columns")
+            # Normalise header spelling (" Text ", "LABEL") so row
+            # lookups below find the columns the check just accepted.
+            reader.fieldnames = [
+                name.strip().casefold() for name in reader.fieldnames
+            ]
             for number, row in enumerate(reader, 2):
                 text = (row.get("text") or "").strip()
                 label = (row.get("label") or "").strip()
@@ -186,6 +194,10 @@ class PrivateClassifier:
 
     def predict(self, text: str) -> str:
         total = sum(self.label_counts.values())
+        if not total:
+            raise PrivateDataError(
+                "classifier has not been trained; call fit() first"
+            )
         vocab = max(1, len(self.vocabulary))
         tokens = _tokens(text)
         best_label, best_score = "", -math.inf
