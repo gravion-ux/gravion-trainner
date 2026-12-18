@@ -172,6 +172,121 @@ class PrivateDataTests(unittest.TestCase):
             with self.assertRaisesRegex(PrivateDataError, "no usable words"):
                 model.predict(empty)
 
+
+    def test_unknown_words_predict_raises_instead_of_prior_label(self):
+        # Regression: text made only of words never trained on
+        # silently returned whichever label priors/smoothing
+        # favoured, indistinguishable from a real routing decision.
+        model = PrivateClassifier().fit([
+            {"text": "refund bill payment", "label": "billing"},
+            {"text": "refund invoice payment", "label": "billing"},
+            {"text": "refund charge payment", "label": "billing"},
+            {"text": "password login reset", "label": "account"},
+        ])
+        with self.assertRaisesRegex(PrivateDataError, "no words"):
+            model.predict("zzz qqq unknown")
+        # One known word among unknowns is still real evidence.
+        self.assertEqual(model.predict("refund zzz"), "billing")
+
+    def test_punctuation_only_training_document_rejected(self):
+        # Regression: a punctuation-only document loaded fine,
+        # inflated its label prior with no features, and crashed
+        # the demo mid-report if it landed in the holdout.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            rows = [
+                {"text": "!!! ???", "label": "billing"},
+                {"text": "refund invoice charge", "label": "billing"},
+                {"text": "password login reset", "label": "account"},
+                {"text": "login help account", "label": "account"},
+            ]
+            source.write_text(
+                "\n".join(json.dumps(r) for r in rows), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(PrivateDataError, "line 1"):
+                load_private_documents(source)
+        with self.assertRaisesRegex(PrivateDataError, "no usable words"):
+            PrivateClassifier().fit(
+                [{"text": "!!!", "label": "billing"}]
+            )
+
+    def test_malformed_fit_records_raise_named_error(self):
+        # Regression: fit() leaked KeyError/TypeError on malformed
+        # records and accepted blank/non-string labels, which then
+        # came back out of predict() as routing decisions.
+        for records in (
+            [{"label": "billing"}],
+            [{"text": 123, "label": "billing"}],
+            [{"text": "refund bill", "label": "  "}],
+            [{"text": "refund bill", "label": 5}],
+            ["not a record"],
+            "not a list",
+        ):
+            with self.assertRaises(PrivateDataError):
+                PrivateClassifier().fit(records)
+
+    def test_unclassifiable_holdout_counts_incorrect_not_crash(self):
+        # Every document uses words no other document shares, so
+        # each holdout case is honestly unclassifiable: the report
+        # must score it incorrect, not crash or guess from priors.
+        groups = {
+            "billing": ["alpha bravo", "charlie delta",
+                        "echo foxtrot", "golf hotel"],
+            "account": ["india juliet", "kilo lima",
+                        "mike november", "oscar papa"],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            _write_jsonl(source, groups)
+            report = train_private_demo(source)
+            self.assertEqual(report["after"]["accuracy"], 0.0)
+            self.assertEqual(
+                report["after"]["unclassifiable_holdout"],
+                report["holdout_documents"],
+            )
+
+    def test_csv_repeated_column_and_ragged_row_rejected(self):
+        # Regression: "text,Text,label" silently trained on the
+        # second text column; extra fields were silently dropped.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.csv"
+            source.write_text(
+                "text,Text,label\n"
+                "refund bill,IGNORED,billing\n"
+                "invoice charge,x,billing\n"
+                "password login,x,account\n"
+                "reset password,x,account\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PrivateDataError, "repeats"):
+                load_private_documents(source)
+            source.write_text(
+                "text,label\n"
+                "refund bill,billing,extra\n"
+                "invoice charge,billing\n"
+                "password login,account\n"
+                "reset password,account\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PrivateDataError, "line 2"):
+                load_private_documents(source)
+
+    def test_jsonl_repeated_key_rejected(self):
+        # Regression: a record repeating "text" silently kept only
+        # the last value, training on a document nobody supplied.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                '{"text": "refund bill", "text": "password login",'
+                ' "label": "billing"}\n'
+                '{"text": "invoice charge", "label": "billing"}\n'
+                '{"text": "password login", "label": "account"}\n'
+                '{"text": "reset password", "label": "account"}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PrivateDataError, "repeats key"):
+                load_private_documents(source)
+
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "data.jsonl"

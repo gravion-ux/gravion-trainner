@@ -59,6 +59,29 @@ def _tokens(text: str) -> list[str]:
     return words + bigrams
 
 
+def _require_usable_words(text: str, where: str) -> None:
+    # A punctuation-only document passes a non-empty check but
+    # contributes no features: it only inflates its label's prior,
+    # and if it lands in the holdout the demo dies mid-report on
+    # the empty-input predict guard. Name it at load time instead.
+    if not _tokens(text):
+        raise PrivateDataError(
+            f"{where}: text contains no usable words to train on"
+        )
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # A record repeating a key keeps only the last value under a
+    # plain decode, so part of the supplied document would vanish
+    # silently, as in the other Gravion loaders.
+    decoded: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in decoded:
+            raise ValueError(f"record repeats key: {key}")
+        decoded[key] = value
+    return decoded
+
+
 def load_private_documents(source: str | Path) -> list[dict[str, str]]:
     """Load labelled documents from a local folder, .jsonl or .csv."""
     path = Path(source)
@@ -75,6 +98,7 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                     raise PrivateDataError(f"document too large: {doc}")
                 text = doc.read_text(encoding="utf-8", errors="strict").strip()
                 if text:
+                    _require_usable_words(text, f"document {doc}")
                     documents.append({"text": text, "label": label})
     elif path.is_file() and path.suffix.casefold() == ".jsonl":
         for number, line in enumerate(
@@ -83,9 +107,13 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             try:
-                record = json.loads(line)
+                record = json.loads(
+                    line, object_pairs_hook=_reject_duplicate_keys
+                )
             except ValueError as exc:
-                raise PrivateDataError(f"line {number}: invalid JSON") from exc
+                raise PrivateDataError(
+                    f"line {number}: invalid JSON ({exc})"
+                ) from exc
             if not isinstance(record, dict):
                 raise PrivateDataError(f"line {number}: record must be an object")
             text, label = record.get("text"), record.get("label")
@@ -93,6 +121,7 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                 raise PrivateDataError(f"line {number}: text must be non-empty")
             if not isinstance(label, str) or not label.strip():
                 raise PrivateDataError(f"line {number}: label must be non-empty")
+            _require_usable_words(text, f"line {number}")
             documents.append({"text": text.strip(), "label": label.strip()})
     elif path.is_file() and path.suffix.casefold() == ".csv":
         with path.open(encoding="utf-8-sig", newline="") as handle:
@@ -106,13 +135,30 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
             reader.fieldnames = [
                 name.strip().casefold() for name in reader.fieldnames
             ]
+            # A repeated column ("text,Text,label") makes DictReader
+            # keep only the last one, silently training on whichever
+            # column happened to come second.
+            repeated = sorted(
+                name
+                for name, count in Counter(reader.fieldnames).items()
+                if count > 1
+            )
+            if repeated:
+                raise PrivateDataError(
+                    "csv repeats column(s): " + ", ".join(repeated)
+                )
             for number, row in enumerate(reader, 2):
+                if row.get(None):
+                    raise PrivateDataError(
+                        f"line {number}: more fields than the header row"
+                    )
                 text = (row.get("text") or "").strip()
                 label = (row.get("label") or "").strip()
                 if not text or not label:
                     raise PrivateDataError(
                         f"line {number}: text and label must be non-empty"
                     )
+                _require_usable_words(text, f"line {number}")
                 documents.append({"text": text, "label": label})
     else:
         raise PrivateDataError(
@@ -193,10 +239,40 @@ class PrivateClassifier:
         self.vocabulary: set[str] = set()
 
     def fit(self, documents: list[dict[str, str]]) -> "PrivateClassifier":
-        for doc in documents:
-            self.label_counts[doc["label"]] += 1
-            for token in _tokens(doc["text"]):
-                self.token_counts[doc["label"]][token] += 1
+        if isinstance(documents, (str, bytes, dict)):
+            raise PrivateDataError(
+                "documents must be a list of {'text', 'label'} records"
+            )
+        try:
+            records = list(documents)
+        except TypeError as exc:
+            raise PrivateDataError(
+                "documents must be a list of {'text', 'label'} records"
+            ) from exc
+        # Validate every record before training on any of them, so
+        # a malformed record cannot leave a half-trained model that
+        # still answers predict() as if fit() had succeeded.
+        cleaned: list[tuple[str, list[str]]] = []
+        for number, doc in enumerate(records, 1):
+            if not isinstance(doc, dict):
+                raise PrivateDataError(
+                    f"document {number}: record must be an object"
+                )
+            text, label = doc.get("text"), doc.get("label")
+            if not isinstance(text, str) or not text.strip():
+                raise PrivateDataError(
+                    f"document {number}: text must be non-empty"
+                )
+            if not isinstance(label, str) or not label.strip():
+                raise PrivateDataError(
+                    f"document {number}: label must be non-empty"
+                )
+            _require_usable_words(text, f"document {number}")
+            cleaned.append((label.strip(), _tokens(text)))
+        for label, tokens in cleaned:
+            self.label_counts[label] += 1
+            for token in tokens:
+                self.token_counts[label][token] += 1
                 self.vocabulary.add(token)
         return self
 
@@ -214,6 +290,14 @@ class PrivateClassifier:
             # decision to the caller.
             raise PrivateDataError(
                 "text contains no usable words to classify"
+            )
+        if not any(token in self.vocabulary for token in tokens):
+            # Words the model never trained on carry no evidence
+            # either; scoring them anyway returns whichever label
+            # the priors and smoothing denominators favour, dressed
+            # up as a routing decision.
+            raise PrivateDataError(
+                "text contains no words the classifier was trained on"
             )
         best_label, best_score = "", -math.inf
         for label in sorted(self.label_counts):
@@ -259,7 +343,15 @@ def train_private_demo(
     majority = Counter(d["label"] for d in train).most_common(1)[0][0]
     before_correct = sum(1 for d in holdout if d["label"] == majority)
     model = PrivateClassifier().fit(train)
-    predictions = [model.predict(d["text"]) for d in holdout]
+    predictions: list[str | None] = []
+    for doc in holdout:
+        try:
+            predictions.append(model.predict(doc["text"]))
+        except PrivateDataError:
+            # No trained-on words: honestly unclassifiable, counted
+            # incorrect below instead of crashing the whole report
+            # or being scored on a prior-only guess.
+            predictions.append(None)
     after_correct = sum(
         1 for doc, guess in zip(holdout, predictions) if guess == doc["label"]
     )
@@ -293,6 +385,9 @@ def train_private_demo(
         "after": {
             "method": "locally trained Gravion sparse n-gram classifier",
             "accuracy": round(after_correct / len(holdout), 4),
+            "unclassifiable_holdout": sum(
+                1 for guess in predictions if guess is None
+            ),
             "per_label": per_label,
         },
         "weights": model.to_weights(),
