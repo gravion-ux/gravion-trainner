@@ -1522,6 +1522,119 @@ class PrivateDataTests(unittest.TestCase):
                     [{"text": "refund invoice", "label": label}]
                 )
 
+    def test_label_patterned_square_rectangle_separators_merge(self):
+        # Regression: the patterned squares and rectangles
+        # pasted from legend and status text (white square
+        # with rounded corners, white square containing
+        # black small square and the filled squares
+        # U+25A2-U+25A9, white rectangle, black/white
+        # vertical rectangle and black/white parallelogram
+        # U+25AD-U+25B1) loaded as labels distinct from
+        # "customer support", splitting one class across
+        # phantom labels.
+        seps = ["\u25a2", "\u25a3", "\u25a4", "\u25a5", "\u25a6", "\u25a7", "\u25a8", "\u25a9", "\u25ad", "\u25ae", "\u25af", "\u25b0", "\u25b1"]
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 13, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # Mixed/doubled and edge separators fold too, a joined
+        # spelling stays distinct, accents stay distinct, and
+        # a label of only these marks is rejected.
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u25a2customer\u25a4\u25adsupport\u25b1"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow", "label": "co\u25a6op"},
+            {"text": "cafe menu friday", "label": "café\u25aebar"},
+            {"text": "cafe menu saturday", "label": "cafe\u25a9bar"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1})
+        for label in ("\u25a2\u25a2\u25a2", "\u25a4\u25ad", "\u25ae\u25b0\u25a9"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+    def test_label_small_triangle_pointer_diamond_circle_separators_merge(self):
+        # Regression: the small triangles, pointers,
+        # diamonds and circles pasted from menu and rating
+        # text (black/white up-pointing small triangle
+        # U+25B4/U+25B5, black/white right-pointing small
+        # triangle U+25B8/U+25B9, white right-pointing
+        # pointer U+25BB, black/white down-pointing small
+        # triangle U+25BE/U+25BF, black/white left-pointing
+        # small triangle and pointer U+25C2-U+25C5, white
+        # diamond containing black small diamond, fisheye
+        # and lozenge U+25C8-U+25CA, dotted circle, circle
+        # with vertical fill and bullseye U+25CC-U+25CE)
+        # loaded as labels distinct from "customer
+        # support", splitting one class across phantom
+        # labels.
+        seps = ["\u25b4", "\u25b5", "\u25b8", "\u25b9", "\u25bb", "\u25be", "\u25bf", "\u25c2", "\u25c3", "\u25c4", "\u25c5", "\u25c8", "\u25c9", "\u25ca", "\u25cc", "\u25cd", "\u25ce"]
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 17, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # Mixed/doubled and edge separators fold too, a joined
+        # spelling stays distinct, accents stay distinct, and
+        # a label of only these marks is rejected.
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u25b4customer\u25b8\u25c8support\u25ce"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow", "label": "co\u25bbop"},
+            {"text": "cafe menu friday", "label": "café\u25c9bar"},
+            {"text": "cafe menu saturday", "label": "cafe\u25ccbar"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1})
+        for label in ("\u25b4\u25b4\u25b4", "\u25b8\u25be", "\u25c8\u25ce\u25c2"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),

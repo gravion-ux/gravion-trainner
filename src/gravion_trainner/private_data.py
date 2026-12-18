@@ -163,7 +163,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+25B2/U+25B3, black/white down-pointing triangle
 # U+25BC/U+25BD, black/white left-pointing triangle
 # U+25C0/U+25C1, black/white diamond U+25C6/U+25C7, and
-# white circle U+25CB.
+# white circle U+25CB. So do the patterned squares and
+# rectangles pasted from legend and status text -- white
+# square with rounded corners, white square containing
+# black small square and the filled squares
+# U+25A2-U+25A9, white rectangle, black/white vertical
+# rectangle and black/white parallelogram
+# U+25AD-U+25B1 -- and the small triangles, pointers,
+# diamonds and circles pasted from menu and rating text:
+# black/white up-pointing small triangle U+25B4/U+25B5,
+# black/white right-pointing small triangle
+# U+25B8/U+25B9, white right-pointing pointer U+25BB,
+# black/white down-pointing small triangle
+# U+25BE/U+25BF, black/white left-pointing small
+# triangle and pointer U+25C2-U+25C5, white diamond
+# containing black small diamond, fisheye and lozenge
+# U+25C8-U+25CA, and dotted circle, circle with vertical
+# fill and bullseye U+25CC-U+25CE.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -182,7 +198,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2713\u2714\u2717\u2718"
     r"\u2195-\u2199\u21d0\u21d1\u21d3-\u21d5\u27f5\u27f7"
     r"\u25a1\u25aa\u25ab\u25b2\u25b3\u25bc\u25bd"
-    r"\u25c0\u25c1\u25c6\u25c7\u25cb]+"
+    r"\u25c0\u25c1\u25c6\u25c7\u25cb"
+    r"\u25a2-\u25a9\u25ad-\u25b1"
+    r"\u25b4\u25b5\u25b8\u25b9\u25bb\u25be\u25bf"
+    r"\u25c2-\u25c5\u25c8-\u25ca\u25cc-\u25ce]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -270,9 +289,15 @@ def _normalise_label(label: str) -> str:
     # (black/white star, heart/diamond/club/spade suits,
     # black square/circle, check and ballot marks), the
     # remaining arrows (up-down, diagonals, double and
-    # long leftwards/left-right), and the remaining
+    # long leftwards/left-right), the remaining
     # geometric shapes (white/small squares, up/down/left
-    # triangles, diamonds, white circle). A
+    # triangles, diamonds, white circle), the patterned
+    # squares and rectangles (rounded/containing/filled
+    # squares, white and vertical rectangles,
+    # parallelograms), and the small triangles, pointers,
+    # diamonds and circles (up/right/down/left small
+    # triangles, right/left pointers, containing diamond,
+    # fisheye, lozenge, dotted/filled circle, bullseye). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
