@@ -236,7 +236,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # combining overline U+0305, so that expansion mark
 # folds too. The combining half marks U+FE20-U+FE2F
 # between those blocks and the variation selectors
-# U+FE00-U+FE0F are not separators and stay.
+# U+FE00-U+FE0F are not separators and stay. So do
+# the Tai Xuan Jing symbols pasted from divination
+# and calendar text U+1D300-U+1D356, the whole
+# assigned block; the counting rod numerals and
+# tally marks after them U+1D360-U+1D378 are
+# numerals, not separators, and stay, as do the
+# enclosed CJK and CJK compatibility forms
+# U+3200-U+33FF, which expand through NFKC to the
+# letters, ideographs, words and numbers they
+# enclose. The musical symbols pasted from score
+# and notation text U+1D100-U+1D1FF fold
+# selectively: only the standalone symbols, plus
+# the combining stem U+1D165 and flags
+# U+1D16E-U+1D172 that the precomposed notes
+# expand to through NFKC, or those notes would
+# leave that mark behind. The remaining combining
+# marks and the beam/tie/slur/phrase format
+# controls are not separators and stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -273,7 +290,13 @@ _LABEL_SEPARATORS = re.compile(
     r"\u3036\u3037\u303d-\u303f"
     r"\u4dc0-\u4dff"
     r"\ufe10-\ufe1f\ufe30-\ufe4f\ufe50-\ufe6f"
-    r"\u0305]+"
+    r"\u0305"
+    r"\U0001d300-\U0001d356"
+    r"\U0001d100-\U0001d126\U0001d129-\U0001d164"
+    r"\U0001d165\U0001d16a-\U0001d16c"
+    r"\U0001d16e-\U0001d172"
+    r"\U0001d183\U0001d184\U0001d18c-\U0001d1a9"
+    r"\U0001d1ae-\U0001d1ea]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -388,7 +411,12 @@ def _normalise_label(label: str) -> str:
     # hexagram symbols, and the vertical, CJK
     # compatibility and small-form presentation
     # variants (their combining half marks and
-    # variation selectors stay). A
+    # variation selectors stay), the Tai Xuan Jing
+    # symbols (the counting rod numerals after them
+    # and the letter-like enclosed/compatibility CJK
+    # forms stay), and the standalone musical
+    # symbols (their combining marks and format
+    # controls stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
