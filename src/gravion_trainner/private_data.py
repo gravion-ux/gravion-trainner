@@ -316,7 +316,18 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # squared words, regional indicator letters and
 # rounded ideograph symbols still encode the
 # letters, words and ideographs they enclose, so
-# folding them would erase label text.
+# folding them would erase label text. So do the
+# Byzantine musical symbols pasted from chant
+# score text U+1D000-U+1D0F5 -- all 246 assigned
+# forms standalone symbols, none expanding
+# through NFKC to letters or numbers, and no
+# combining or format marks among them. The
+# Sutton SignWriting symbols pasted from sign
+# notation text fold selectively: the 540
+# standalone symbols and 5 punctuation marks,
+# never the 127 combining head, fill and
+# rotation modifiers, which are not separators
+# and stay part of the label.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -355,6 +366,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\ufe10-\ufe1f\ufe30-\ufe4f\ufe50-\ufe6f"
     r"\u0305"
     r"\U0001d300-\U0001d356"
+    r"\U0001d000-\U0001d0f5"
+    r"\U0001d800-\U0001d9ff\U0001da37-\U0001da3a"
+    r"\U0001da6d-\U0001da74\U0001da76-\U0001da83"
+    r"\U0001da85-\U0001da8b"
     r"\U0001d100-\U0001d126\U0001d129-\U0001d164"
     r"\U0001d165\U0001d16a-\U0001d16c"
     r"\U0001d16e-\U0001d172"
@@ -504,7 +519,10 @@ def _normalise_label(label: str) -> str:
     # symbols-B, and the block, shade and chevron
     # symbols for legacy computing (their segmented
     # digits stay, as do the enclosed alphanumeric
-    # and ideographic forms). A
+    # and ideographic forms), the Byzantine musical
+    # symbols, and the standalone Sutton SignWriting
+    # symbols and punctuation (their combining head,
+    # fill and rotation modifiers stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
