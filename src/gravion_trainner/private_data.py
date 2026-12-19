@@ -224,7 +224,19 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # brackets, wave and wavy dashes, part alternation
 # mark), never the letter-like iteration and closing
 # marks, the Hangzhou numerals, or the tone marks,
-# which stay part of the label.
+# which stay part of the label. So do the Yijing
+# hexagram symbols pasted from divination and calendar
+# text U+4DC0-U+4DFF. The vertical presentation forms
+# U+FE10-U+FE1F, CJK compatibility forms U+FE30-U+FE4F
+# and small form variants U+FE50-U+FE6F pasted from
+# vertical and legacy CJK text fold selectively too:
+# most already reach the pattern through NFKC, but the
+# sesame dots U+FE45/U+FE46 do not decompose and the
+# overlines U+FE49-U+FE4C expand to space plus
+# combining overline U+0305, so that expansion mark
+# folds too. The combining half marks U+FE20-U+FE2F
+# between those blocks and the variation selectors
+# U+FE00-U+FE0F are not separators and stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -258,7 +270,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\u222b\u0338"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
-    r"\u3036\u3037\u303d-\u303f]+"
+    r"\u3036\u3037\u303d-\u303f"
+    r"\u4dc0-\u4dff"
+    r"\ufe10-\ufe1f\ufe30-\ufe4f\ufe50-\ufe6f"
+    r"\u0305]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -369,7 +384,11 @@ def _normalise_label(label: str) -> str:
     # supplemental punctuation, and the punctuation
     # and symbol separators of the CJK symbols block
     # (its letter-like iteration/closing marks,
-    # numerals and tone marks stay). A
+    # numerals and tone marks stay), the Yijing
+    # hexagram symbols, and the vertical, CJK
+    # compatibility and small-form presentation
+    # variants (their combining half marks and
+    # variation selectors stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
