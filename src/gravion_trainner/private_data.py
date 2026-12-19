@@ -368,6 +368,18 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # assigned forms standalone symbols, none
 # expanding through NFKC to letters or numbers,
 # and no combining or format marks among them.
+# So do the arrows pasted from diagram, flow
+# and navigation text U+2190-U+21FF -- all 112
+# assigned forms standalone math and other
+# symbols, none expanding through NFKC to
+# letters or numbers, and no combining or
+# format marks among them. The currency
+# symbols pasted from price and invoice text
+# fold selectively: 31 of the 32 assigned
+# forms U+20A0-U+20BF, never the rupee sign
+# U+20A8, which expands through NFKC to the
+# letters it abbreviates and stays part of
+# the label.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -404,6 +416,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2400-\u2426\u2440-\u244a"
     r"\u2500-\u257f"
     r"\u2580-\u259f"
+    r"\u2190-\u21ff"
+    r"\u20a0-\u20bf"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -574,7 +588,9 @@ def _normalise_label(label: str) -> str:
     # marks and modifiers stay), the mathematical
     # operators, the box drawing symbols, the
     # control pictures and optical character
-    # recognition symbols, and the block elements. A
+    # recognition symbols, the block elements, the
+    # arrows, and the currency symbols (the rupee
+    # sign stays, as it expands to letters). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
