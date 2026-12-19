@@ -2047,6 +2047,124 @@ class PrivateDataTests(unittest.TestCase):
                     [{"text": "refund invoice", "label": label}]
                 )
 
+    def test_label_supplemental_punctuation_separators_merge(self):
+        # Regression: the supplemental punctuation
+        # U+2E00-U+2E7F pasted from editorial and
+        # transcription text loaded as labels distinct
+        # from "customer support", splitting one class
+        # across phantom labels; none of the block folded.
+        seps = [chr(cp) for cp in range(0x2E00, 0x2E80)]
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 128, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # Mixed/doubled and edge separators fold too --
+        # including vertical tilde U+2E2F -- a joined
+        # spelling stays distinct, accents stay distinct,
+        # and a label of only these marks is rejected.
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u2e00customer\u2e2f\u2e17support\u2e7f"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow", "label": "co\u2e17op"},
+            {"text": "cafe menu friday", "label": "café\u2e0abar"},
+            {"text": "cafe menu saturday", "label": "cafe\u2e02bar"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1})
+        for label in ("\u2e00\u2e00\u2e00", "\u2e2f\u2e17",
+                      "\u2e0a\u2e7f\u2e02"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+    def test_label_cjk_punctuation_separators_merge(self):
+        # Regression: the punctuation and symbol
+        # separators of the CJK symbols block
+        # U+3000-U+303F pasted from Japanese and Chinese
+        # text loaded as labels distinct from "customer
+        # support", splitting one class across phantom
+        # labels; only the ideographic space U+3000
+        # folded. The letter-like iteration and closing
+        # marks, the Hangzhou numerals and the tone marks
+        # are not separators and stay part of the label.
+        seps = ([chr(cp) for cp in range(0x3000, 0x3005)]
+                + [chr(cp) for cp in range(0x3008, 0x3021)]
+                + ["\u3030", "\u3036", "\u3037"]
+                + [chr(cp) for cp in range(0x303D, 0x3040)])
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 36, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        # Mixed/doubled and edge separators fold too, a
+        # joined spelling stays distinct, accents stay
+        # distinct, the letter-like marks and numerals
+        # stay part of the label, and a label of only
+        # these separators is rejected.
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u300ccustomer\u3001\u3002support\u3011"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow", "label": "co\u3001op"},
+            {"text": "cafe menu friday", "label": "café\u303dbar"},
+            {"text": "cafe menu saturday", "label": "cafe\u3002bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u3005support"},
+            {"text": "cafe menu monday",
+             "label": "customer\u3038support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer\u3005support": 1,
+                          "customer\u5341support": 1})
+        for label in ("\u3001\u3001\u3001", "\u3002\u3010",
+                      "\u303d\u303f\u3003"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),

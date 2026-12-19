@@ -213,7 +213,18 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+2A0C expands to four integral signs U+222B, and
 # forking U+2ADC to nonforking plus combining long
 # solidus overlay U+0338 -- so those expansion marks
-# fold too, or the block would not fold whole.
+# fold too, or the block would not fold whole. So do
+# the supplemental punctuation pasted from editorial
+# and transcription text U+2E00-U+2E7F. The CJK
+# symbols and punctuation pasted from Japanese and
+# Chinese text U+3000-U+303F fold selectively: only
+# the true punctuation and symbol separators (the
+# ideographic comma and full stop, ditto and postal
+# marks, angle/corner/lenticular/tortoise-shell
+# brackets, wave and wavy dashes, part alternation
+# mark), never the letter-like iteration and closing
+# marks, the Hangzhou numerals, or the tone marks,
+# which stay part of the label.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -244,7 +255,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2900-\u29ff"
     r"\u2a00-\u2aff"
     r"\u2b00-\u2bff"
-    r"\u222b\u0338]+"
+    r"\u222b\u0338"
+    r"\u2e00-\u2e7f"
+    r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
+    r"\u3036\u3037\u303d-\u303f]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -350,8 +364,12 @@ def _normalise_label(label: str) -> str:
     # music and warning marks), the dingbats
     # (checklist, rating and ornament marks), the
     # braille patterns, the supplemental arrows, the
-    # supplemental mathematical operators, and the
-    # miscellaneous symbols and arrows. A
+    # supplemental mathematical operators, the
+    # miscellaneous symbols and arrows, the
+    # supplemental punctuation, and the punctuation
+    # and symbol separators of the CJK symbols block
+    # (its letter-like iteration/closing marks,
+    # numerals and tone marks stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
