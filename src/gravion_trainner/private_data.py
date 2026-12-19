@@ -342,7 +342,20 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # 116 standalone neumes U+1CF50-U+1CFC3, never
 # the 69 combining marks and modifiers before
 # them, which are not separators and stay part
-# of the label.
+# of the label. So do the mathematical operators
+# pasted from formula and technical text
+# U+2200-U+22FF -- all 256 assigned forms math
+# symbols, none expanding through NFKC to letters
+# or numbers (the double and triple integrals
+# expand to integral signs and the surface and
+# volume integrals to contour integrals, all
+# inside the block), and no combining or format
+# marks among them. So do the box drawing
+# symbols pasted from terminal, diagram and
+# table text U+2500-U+257F -- all 128 assigned
+# forms standalone symbols, none expanding
+# through NFKC to letters or numbers, and no
+# combining or format marks among them.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -374,7 +387,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2a00-\u2aff"
     r"\u2b00-\u2bff"
     r"\u222b\u0338"
+    r"\u2200-\u22ff"
     r"\u2300-\u23ff"
+    r"\u2500-\u257f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -540,9 +555,10 @@ def _normalise_label(label: str) -> str:
     # symbols, and the standalone Sutton SignWriting
     # symbols and punctuation (their combining head,
     # fill and rotation modifiers stay), the
-    # miscellaneous technical symbols, and the
+    # miscellaneous technical symbols, the
     # standalone Znamenny neumes (their combining
-    # marks and modifiers stay). A
+    # marks and modifiers stay), the mathematical
+    # operators, and the box drawing symbols. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
