@@ -327,7 +327,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # standalone symbols and 5 punctuation marks,
 # never the 127 combining head, fill and
 # rotation modifiers, which are not separators
-# and stay part of the label.
+# and stay part of the label. So do the
+# miscellaneous technical symbols pasted from
+# keyboard, diagram and status text
+# U+2300-U+23FF -- all 256 assigned forms
+# standalone symbols, brackets and math
+# symbols, none expanding through NFKC to
+# letters or numbers (the angle brackets
+# U+2329/U+232A already reached the pattern
+# through their NFKC forms U+3008/U+3009), and
+# no combining or format marks among them.
+# The Znamenny musical notation symbols pasted
+# from chant score text fold selectively: the
+# 116 standalone neumes U+1CF50-U+1CFC3, never
+# the 69 combining marks and modifiers before
+# them, which are not separators and stay part
+# of the label.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -359,6 +374,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2a00-\u2aff"
     r"\u2b00-\u2bff"
     r"\u222b\u0338"
+    r"\u2300-\u23ff"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -366,6 +382,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\ufe10-\ufe1f\ufe30-\ufe4f\ufe50-\ufe6f"
     r"\u0305"
     r"\U0001d300-\U0001d356"
+    r"\U0001cf50-\U0001cfc3"
     r"\U0001d000-\U0001d0f5"
     r"\U0001d800-\U0001d9ff\U0001da37-\U0001da3a"
     r"\U0001da6d-\U0001da74\U0001da76-\U0001da83"
@@ -522,7 +539,10 @@ def _normalise_label(label: str) -> str:
     # and ideographic forms), the Byzantine musical
     # symbols, and the standalone Sutton SignWriting
     # symbols and punctuation (their combining head,
-    # fill and rotation modifiers stay). A
+    # fill and rotation modifiers stay), the
+    # miscellaneous technical symbols, and the
+    # standalone Znamenny neumes (their combining
+    # marks and modifiers stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
