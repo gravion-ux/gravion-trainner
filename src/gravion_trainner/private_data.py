@@ -204,6 +204,16 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # the supplemental arrows pasted from diagram and
 # technical text U+2900-U+29FF, completing that block
 # alongside the slash and bracket marks already folded.
+# So do the supplemental mathematical operators pasted
+# from formula and technical text U+2A00-U+2AFF, and
+# the miscellaneous symbols and arrows pasted from
+# diagram, status and rating text U+2B00-U+2BFF. Two
+# of the operators only reach the separator pattern
+# through their NFKC expansions -- quadruple integral
+# U+2A0C expands to four integral signs U+222B, and
+# forking U+2ADC to nonforking plus combining long
+# solidus overlay U+0338 -- so those expansion marks
+# fold too, or the block would not fold whole.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -231,7 +241,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2600-\u26ff"
     r"\u2700-\u27ff"
     r"\u2800-\u28ff"
-    r"\u2900-\u29ff]+"
+    r"\u2900-\u29ff"
+    r"\u2a00-\u2aff"
+    r"\u2b00-\u2bff"
+    r"\u222b\u0338]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -336,7 +349,9 @@ def _normalise_label(label: str) -> str:
     # miscellaneous symbols (weather, status, chess,
     # music and warning marks), the dingbats
     # (checklist, rating and ornament marks), the
-    # braille patterns, and the supplemental arrows. A
+    # braille patterns, the supplemental arrows, the
+    # supplemental mathematical operators, and the
+    # miscellaneous symbols and arrows. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
