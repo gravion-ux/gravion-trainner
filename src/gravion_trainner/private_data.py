@@ -192,7 +192,14 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # squares and circles, dotted/half triangles, large
 # circle and medium squares pasted from legend and
 # rating text U+25E2-U+25FF, completing the geometric
-# shapes block.
+# shapes block. So do the miscellaneous symbols pasted
+# from weather, status, chess, music and warning text
+# U+2600-U+26FF, completing that block alongside the
+# stars and suits already folded, and the dingbats
+# pasted from checklist, rating and ornament text
+# U+2700-U+27FF, completing that block alongside the
+# check, multiplication, bar and arrow marks already
+# folded.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -216,7 +223,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\u25b4\u25b5\u25b8\u25b9\u25bb\u25be\u25bf"
     r"\u25c2-\u25c5\u25c8-\u25ca\u25cc-\u25ce"
     r"\u25ac\u25b7\u25ba\u25d0-\u25e1"
-    r"\u25e2-\u25ff]+"
+    r"\u25e2-\u25ff"
+    r"\u2600-\u26ff"
+    r"\u2700-\u27ff]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -317,7 +326,10 @@ def _normalise_label(label: str) -> str:
     # right-pointing pointer and half/inverse/quadrant
     # circles, and the corner triangles, white bullet,
     # half/quadrant squares and circles, dotted/half
-    # triangles, large circle and medium squares. A
+    # triangles, large circle and medium squares, the
+    # miscellaneous symbols (weather, status, chess,
+    # music and warning marks), and the dingbats
+    # (checklist, rating and ornament marks). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
