@@ -253,7 +253,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expand to through NFKC, or those notes would
 # leave that mark behind. The remaining combining
 # marks and the beam/tie/slur/phrase format
-# controls are not separators and stay.
+# controls are not separators and stay. So do the
+# standalone ancient Greek musical notation symbols
+# pasted from classical score text U+1D200-U+1D241
+# and the leimma U+1D245; the combining triseme,
+# tetraseme and pentaseme marks between them
+# U+1D242-U+1D244 are not separators and stay. So do
+# the mahjong tiles U+1F000-U+1F02B, domino tiles
+# U+1F030-U+1F093 and playing cards
+# U+1F0A0-U+1F0AE, U+1F0B1-U+1F0BF,
+# U+1F0C1-U+1F0CF, U+1F0D1-U+1F0F5 pasted from
+# game and score text -- all standalone symbols,
+# none expanding through NFKC to letters or numbers,
+# so the whole assigned set folds; the enclosed
+# alphanumeric forms after them U+1F100-U+1F1FF,
+# which expand to the digits and letters they
+# enclose, stay part of the label.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -296,7 +311,11 @@ _LABEL_SEPARATORS = re.compile(
     r"\U0001d165\U0001d16a-\U0001d16c"
     r"\U0001d16e-\U0001d172"
     r"\U0001d183\U0001d184\U0001d18c-\U0001d1a9"
-    r"\U0001d1ae-\U0001d1ea]+"
+    r"\U0001d1ae-\U0001d1ea"
+    r"\U0001d200-\U0001d241\U0001d245"
+    r"\U0001f000-\U0001f02b\U0001f030-\U0001f093"
+    r"\U0001f0a0-\U0001f0ae\U0001f0b1-\U0001f0bf"
+    r"\U0001f0c1-\U0001f0cf\U0001f0d1-\U0001f0f5]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -416,7 +435,11 @@ def _normalise_label(label: str) -> str:
     # and the letter-like enclosed/compatibility CJK
     # forms stay), and the standalone musical
     # symbols (their combining marks and format
-    # controls stay). A
+    # controls stay), the standalone ancient Greek
+    # musical notation symbols (their combining
+    # duration marks stay), and the mahjong tiles,
+    # domino tiles and playing cards (the enclosed
+    # alphanumeric forms after them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
