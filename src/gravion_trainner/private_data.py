@@ -355,7 +355,19 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # table text U+2500-U+257F -- all 128 assigned
 # forms standalone symbols, none expanding
 # through NFKC to letters or numbers, and no
-# combining or format marks among them.
+# combining or format marks among them. So do
+# the control pictures and optical character
+# recognition symbols pasted from terminal,
+# protocol and scan text U+2400-U+2426 and
+# U+2440-U+244A -- all 50 assigned forms
+# standalone symbols, none expanding through
+# NFKC to letters or numbers, and no combining
+# or format marks among them. So do the block
+# elements pasted from terminal, chart and
+# progress-bar text U+2580-U+259F -- all 32
+# assigned forms standalone symbols, none
+# expanding through NFKC to letters or numbers,
+# and no combining or format marks among them.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -389,7 +401,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\u222b\u0338"
     r"\u2200-\u22ff"
     r"\u2300-\u23ff"
+    r"\u2400-\u2426\u2440-\u244a"
     r"\u2500-\u257f"
+    r"\u2580-\u259f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -558,7 +572,9 @@ def _normalise_label(label: str) -> str:
     # miscellaneous technical symbols, the
     # standalone Znamenny neumes (their combining
     # marks and modifiers stay), the mathematical
-    # operators, and the box drawing symbols. A
+    # operators, the box drawing symbols, the
+    # control pictures and optical character
+    # recognition symbols, and the block elements. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
