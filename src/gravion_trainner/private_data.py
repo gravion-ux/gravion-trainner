@@ -268,7 +268,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # so the whole assigned set folds; the enclosed
 # alphanumeric forms after them U+1F100-U+1F1FF,
 # which expand to the digits and letters they
-# enclose, stay part of the label.
+# enclose, stay part of the label. So do the
+# miscellaneous symbols and pictographs pasted
+# from chat and status text U+1F300-U+1F5FF --
+# all standalone symbols, none expanding through
+# NFKC to letters or numbers, so the whole block
+# folds, skin-tone modifiers U+1F3FB-U+1F3FF
+# included, or a modified pictograph would leave
+# its modifier behind and still split the class;
+# the enclosed ideographic forms before them
+# U+1F200-U+1F2FF, which expand to the katakana
+# and ideographs they enclose, stay part of the
+# label. So do the emoticons U+1F600-U+1F64F,
+# ornamental dingbats U+1F650-U+1F67F and
+# transport and map symbols U+1F680-U+1F6FF
+# pasted from the same chat and status text --
+# likewise all standalone symbols with no NFKC
+# expansion to letters or numbers.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -315,7 +331,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\U0001d200-\U0001d241\U0001d245"
     r"\U0001f000-\U0001f02b\U0001f030-\U0001f093"
     r"\U0001f0a0-\U0001f0ae\U0001f0b1-\U0001f0bf"
-    r"\U0001f0c1-\U0001f0cf\U0001f0d1-\U0001f0f5]+"
+    r"\U0001f0c1-\U0001f0cf\U0001f0d1-\U0001f0f5"
+    r"\U0001f300-\U0001f5ff"
+    r"\U0001f600-\U0001f6ff]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -439,7 +457,12 @@ def _normalise_label(label: str) -> str:
     # musical notation symbols (their combining
     # duration marks stay), and the mahjong tiles,
     # domino tiles and playing cards (the enclosed
-    # alphanumeric forms after them stay). A
+    # alphanumeric forms after them stay), the
+    # miscellaneous symbols and pictographs,
+    # skin-tone modifiers included (the enclosed
+    # ideographic forms before them stay), and the
+    # emoticons, ornamental dingbats and transport
+    # and map symbols. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
