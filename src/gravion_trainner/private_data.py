@@ -299,6 +299,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # standalone symbols (150 and 256 assigned), none
 # expanding through NFKC to letters or numbers,
 # and no combining or format marks among them.
+# So do the supplemental symbols-B U+1FA00-U+1FAFF
+# pasted from game, chat and status text -- all
+# 205 assigned forms standalone symbols, none
+# expanding through NFKC to letters or numbers,
+# and no combining or format marks among them.
+# The symbols for legacy computing pasted from
+# terminal and retro-computing text fold
+# selectively: the 202 assigned block, shade and
+# chevron symbols U+1FB00-U+1FBCA, never the
+# segmented digits U+1FBF0-U+1FBF9, which expand
+# through NFKC to the digits they display. The
+# enclosed alphanumeric and ideographic forms
+# stay whole even where NFKC does not expand
+# them: the negative circled and squared letters,
+# squared words, regional indicator letters and
+# rounded ideograph symbols still encode the
+# letters, words and ideographs they enclose, so
+# folding them would erase label text.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -349,7 +367,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\U0001f300-\U0001f5ff"
     r"\U0001f600-\U0001f6ff"
     r"\U0001f700-\U0001f7ff"
-    r"\U0001f800-\U0001f9ff]+"
+    r"\U0001f800-\U0001f9ff"
+    r"\U0001fa00-\U0001faff"
+    r"\U0001fb00-\U0001fbca]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -480,7 +500,11 @@ def _normalise_label(label: str) -> str:
     # emoticons, ornamental dingbats and transport
     # and map symbols, the alchemical symbols, the
     # geometric shapes extended, the supplemental
-    # arrows-C, and the supplemental symbols-A. A
+    # arrows-C, the supplemental symbols-A and
+    # symbols-B, and the block, shade and chevron
+    # symbols for legacy computing (their segmented
+    # digits stay, as do the enclosed alphanumeric
+    # and ideographic forms). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
