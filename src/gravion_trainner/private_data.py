@@ -199,7 +199,11 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # pasted from checklist, rating and ornament text
 # U+2700-U+27FF, completing that block alongside the
 # check, multiplication, bar and arrow marks already
-# folded.
+# folded. So do the braille patterns pasted from
+# accessibility and pattern text U+2800-U+28FF, and
+# the supplemental arrows pasted from diagram and
+# technical text U+2900-U+29FF, completing that block
+# alongside the slash and bracket marks already folded.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -225,7 +229,9 @@ _LABEL_SEPARATORS = re.compile(
     r"\u25ac\u25b7\u25ba\u25d0-\u25e1"
     r"\u25e2-\u25ff"
     r"\u2600-\u26ff"
-    r"\u2700-\u27ff]+"
+    r"\u2700-\u27ff"
+    r"\u2800-\u28ff"
+    r"\u2900-\u29ff]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -328,8 +334,9 @@ def _normalise_label(label: str) -> str:
     # half/quadrant squares and circles, dotted/half
     # triangles, large circle and medium squares, the
     # miscellaneous symbols (weather, status, chess,
-    # music and warning marks), and the dingbats
-    # (checklist, rating and ornament marks). A
+    # music and warning marks), the dingbats
+    # (checklist, rating and ornament marks), the
+    # braille patterns, and the supplemental arrows. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
