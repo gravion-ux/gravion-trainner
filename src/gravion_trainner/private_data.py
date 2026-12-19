@@ -292,6 +292,13 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # standalone symbols (124 and 103 assigned), none
 # expanding through NFKC to letters or numbers,
 # and no combining or format marks among them.
+# So do the supplemental arrows-C U+1F800-U+1F8FF
+# pasted from diagram and status text and the
+# supplemental symbols-A U+1F900-U+1F9FF pasted
+# from chat and status text -- likewise all
+# standalone symbols (150 and 256 assigned), none
+# expanding through NFKC to letters or numbers,
+# and no combining or format marks among them.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -341,7 +348,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\U0001f0c1-\U0001f0cf\U0001f0d1-\U0001f0f5"
     r"\U0001f300-\U0001f5ff"
     r"\U0001f600-\U0001f6ff"
-    r"\U0001f700-\U0001f7ff]+"
+    r"\U0001f700-\U0001f7ff"
+    r"\U0001f800-\U0001f9ff]+"
 )
 MAX_DOCUMENTS = 50_000
 MAX_DOC_BYTES = 1_048_576
@@ -470,8 +478,9 @@ def _normalise_label(label: str) -> str:
     # skin-tone modifiers included (the enclosed
     # ideographic forms before them stay), and the
     # emoticons, ornamental dingbats and transport
-    # and map symbols, the alchemical symbols, and
-    # the geometric shapes extended. A
+    # and map symbols, the alchemical symbols, the
+    # geometric shapes extended, the supplemental
+    # arrows-C, and the supplemental symbols-A. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
