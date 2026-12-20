@@ -631,7 +631,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters
 # or numbers; the Tai Viet letters,
 # combining marks and modifier
-# letter around them stay.
+# letter around them stay. So do the
+# Meetei Mayek punctuation marks
+# pasted from Meetei Mayek text
+# U+ABEB and U+AAF0-U+AAF1 -- all 3
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Meetei Mayek letters, combining
+# marks, digits and modifier letters
+# around them stay. So do the
+# Phags-Pa punctuation marks pasted
+# from Phags-Pa text U+A874-U+A877 --
+# all 4 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Phags-Pa letters around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -699,6 +714,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u1c7e\u1c7f\uaa5c-\uaa5f"
     r"\ua92e\ua92f\ua9c1-\ua9cd\ua9de\ua9df"
     r"\ua95f\uaade\uaadf"
+    r"\ua874-\ua877\uaaf0\uaaf1\uabeb"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -967,7 +983,13 @@ def _normalise_label(label: str) -> str:
     # stay), and the Tai Viet punctuation
     # marks (the Tai Viet letters,
     # combining marks and modifier letter
-    # around them stay). A
+    # around them stay), the Meetei Mayek
+    # punctuation marks (the Meetei Mayek
+    # letters, combining marks, digits
+    # and modifier letters around them
+    # stay), and the Phags-Pa punctuation
+    # marks (the Phags-Pa letters around
+    # them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
