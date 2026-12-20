@@ -741,7 +741,65 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # standalone punctuation, not expanding
 # through NFKC to letters or numbers;
 # the Duployan letters, combining marks
-# and sign around it stay.
+# and sign around it stay. So does the Bassa Vah punctuation
+# mark pasted from Bassa Vah text
+# U+16AF5 -- the 1 assigned form
+# standalone punctuation, not
+# expanding through NFKC to letters
+# or numbers; the Bassa Vah letters
+# and combining marks around it
+# stay. So do the Pahawh Hmong
+# punctuation marks pasted from
+# Pahawh Hmong text U+16B37-U+16B3B
+# and U+16B44 -- all 6 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Pahawh Hmong
+# letters, combining marks, modifier
+# letters, signs and digits around
+# them stay. So does the Ugaritic
+# punctuation mark pasted from
+# Ugaritic text U+1039F -- the 1
+# assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# Ugaritic letters around it stay.
+# So does the Old Persian
+# punctuation mark pasted from Old
+# Persian text U+103D0 -- the 1
+# assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# Old Persian signs and number signs
+# around it stay. So does the
+# Caucasian Albanian punctuation
+# mark pasted from Caucasian
+# Albanian text U+1056F -- the 1
+# assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# Caucasian Albanian letters around
+# it stay. So does the Imperial
+# Aramaic punctuation mark pasted
+# from Imperial Aramaic text U+10857
+# -- the 1 assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# Imperial Aramaic letters and
+# numbers around it stay. So does
+# the Phoenician punctuation mark
+# pasted from Phoenician text
+# U+1091F -- the 1 assigned form
+# standalone punctuation, not
+# expanding through NFKC to letters
+# or numbers; the Phoenician letters
+# and numbers around it stay. So
+# does the Lydian punctuation mark
+# pasted from Lydian text U+1093F --
+# the 1 assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# Lydian letters around it stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -815,6 +873,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011660-\U0001166c\U00011f43-\U00011f4f"
     r"\U00011fff\U00012470-\U00012474\U00012ff1\U00012ff2\U00016a6e\U00016a6f"
     r"\U00011ef7\U00011ef8\U00016e97-\U00016e9a\U0001e95e\U0001e95f\U0001bc9f"
+    r"\U00016af5\U00016b37-\U00016b3b\U00016b44\U0001039f\U000103d0\U0001056f\U00010857\U0001091f\U0001093f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1129,7 +1188,30 @@ def _normalise_label(label: str) -> str:
     # digits around them stay), and the
     # Duployan punctuation mark (the
     # Duployan letters, combining marks
-    # and sign around it stay).
+    # and sign around it stay),
+    # the Bassa Vah punctuation mark
+    # (the Bassa Vah letters and
+    # combining marks around it stay),
+    # the Pahawh Hmong punctuation marks
+    # (the Pahawh Hmong letters,
+    # combining marks, modifier letters,
+    # signs and digits around them
+    # stay), the Ugaritic punctuation
+    # mark (the Ugaritic letters around
+    # it stay), the Old Persian
+    # punctuation mark (the Old Persian
+    # signs and number signs around it
+    # stay), the Caucasian Albanian
+    # punctuation mark (the Caucasian
+    # Albanian letters around it stay),
+    # the Imperial Aramaic punctuation
+    # mark (the Imperial Aramaic letters
+    # and numbers around it stay), the
+    # Phoenician punctuation mark (the
+    # Phoenician letters and numbers
+    # around it stay), and the Lydian
+    # punctuation mark (the Lydian
+    # letters around it stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
