@@ -864,7 +864,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC to letters or
 # numbers; the Old Uyghur letters
 # and combining marks around them
-# stay.
+# stay. So do the Brahmi
+# punctuation marks pasted from
+# Brahmi text U+11047-U+1104D --
+# all 7 assigned forms standalone
+# punctuation, none expanding
+# through NFKC to letters or
+# numbers; the Brahmi letters,
+# combining marks and numbers
+# around them stay. So do the
+# Kaithi punctuation marks pasted
+# from Kaithi text U+110BB-U+110BC
+# and U+110BE-U+110C1 -- all 6
+# assigned forms standalone
+# punctuation, none expanding
+# through NFKC to letters or
+# numbers; the Kaithi letters,
+# combining marks and number sign
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -943,6 +960,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00010a7f\U00010b39-\U00010b3f"
     r"\U00010b99-\U00010b9c\U00010ead"
     r"\U00010f55-\U00010f59\U00010f86-\U00010f89"
+    r"\U00011047-\U0001104d\U000110bb\U000110bc\U000110be-\U000110c1"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1303,10 +1321,16 @@ def _normalise_label(label: str) -> str:
     # around it stay), the Sogdian
     # punctuation marks (the Sogdian
     # letters, combining marks and
-    # numbers around them stay), and
-    # the Old Uyghur punctuation
-    # marks (the Old Uyghur letters
-    # and combining marks around them
+    # numbers around them stay), the
+    # Old Uyghur punctuation marks (the
+    # Old Uyghur letters and combining
+    # marks around them stay), the
+    # Brahmi punctuation marks (the
+    # Brahmi letters, combining marks
+    # and numbers around them stay),
+    # and the Kaithi punctuation marks
+    # (the Kaithi letters, combining
+    # marks and number sign around them
     # stay).
     # A
     # label of only separators is no label at all, and a
