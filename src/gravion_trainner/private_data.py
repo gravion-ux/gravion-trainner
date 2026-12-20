@@ -451,6 +451,20 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # standalone punctuation, none expanding
 # through NFKC to letters or numbers;
 # the Ethiopic letters, digits and
+# combining marks around them stay. So
+# do the Siddham punctuation marks
+# pasted from Siddham text
+# U+115C1-U+115D7 -- all 23 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Siddham letters and
+# combining marks around them stay. So
+# do the Samaritan punctuation marks
+# pasted from Samaritan text
+# U+0830-U+083E -- all 15 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Samaritan letters and
 # combining marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
@@ -499,6 +513,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00010100-\U00010102\U00010137-\U0001013f"
     r"\U00010179-\U00010189\U0001018c-\U0001018e"
     r"\u1360-\u1368"
+    r"\U000115c1-\U000115d7"
+    r"\u0830-\u083e"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -690,6 +706,11 @@ def _normalise_label(label: str) -> str:
     # forms around them stay), and the
     # Ethiopic punctuation marks (the
     # Ethiopic letters, digits and combining
+    # marks around them stay), the Siddham
+    # punctuation marks (the Siddham letters
+    # and combining marks around them stay),
+    # and the Samaritan punctuation marks
+    # (the Samaritan letters and combining
     # marks around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
