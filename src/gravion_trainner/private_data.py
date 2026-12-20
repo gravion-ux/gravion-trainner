@@ -435,7 +435,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # numbers between them, which are numbers
 # and stay part of the label; none of the
 # 12 expands through NFKC to letters or
-# numbers.
+# numbers. The ancient Greek number-block
+# symbols pasted from inscription and
+# catalogue text fold selectively: the 20
+# standalone symbols U+10179-U+10189 and
+# U+1018C-U+1018E, never the acrophonic
+# and fraction number forms around them,
+# which are numbers and stay part of the
+# label; none of the 20 expands through
+# NFKC to letters or numbers, and no
+# combining or format marks sit among
+# them. So do the Ethiopic punctuation
+# marks pasted from Ethiopic text
+# U+1360-U+1368 -- all 9 assigned forms
+# standalone punctuation, none expanding
+# through NFKC to letters or numbers;
+# the Ethiopic letters, digits and
+# combining marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -481,6 +497,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\ua700-\ua716"
     r"\U00010190-\U0001019c\U000101a0"
     r"\U00010100-\U00010102\U00010137-\U0001013f"
+    r"\U00010179-\U00010189\U0001018c-\U0001018e"
+    r"\u1360-\u1368"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -666,7 +684,13 @@ def _normalise_label(label: str) -> str:
     # after them stay), the ancient symbols,
     # and the Aegean separators, check mark
     # and weight and measure signs (the
-    # Aegean numbers between them stay). A
+    # Aegean numbers between them stay),
+    # the ancient Greek number-block symbols
+    # (the acrophonic and fraction number
+    # forms around them stay), and the
+    # Ethiopic punctuation marks (the
+    # Ethiopic letters, digits and combining
+    # marks around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
