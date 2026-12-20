@@ -379,7 +379,18 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # forms U+20A0-U+20BF, never the rupee sign
 # U+20A8, which expands through NFKC to the
 # letters it abbreviates and stays part of
-# the label.
+# the label. So do the CJK strokes pasted
+# from stroke-order and dictionary text
+# U+31C0-U+31E3 -- all 36 assigned forms
+# standalone symbols, none expanding through
+# NFKC to letters or numbers, and no
+# combining or format marks among them. So
+# do the ideographic description characters
+# pasted from character-composition text
+# U+2FF0-U+2FFB -- all 12 assigned forms
+# standalone symbols, none expanding through
+# NFKC to letters or numbers, and no
+# combining or format marks among them.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -418,6 +429,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2580-\u259f"
     r"\u2190-\u21ff"
     r"\u20a0-\u20bf"
+    r"\u31c0-\u31e3\u2ff0-\u2ffb"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -589,8 +601,10 @@ def _normalise_label(label: str) -> str:
     # operators, the box drawing symbols, the
     # control pictures and optical character
     # recognition symbols, the block elements, the
-    # arrows, and the currency symbols (the rupee
-    # sign stays, as it expands to letters). A
+    # arrows, the currency symbols (the rupee
+    # sign stays, as it expands to letters),
+    # the CJK strokes, and the ideographic
+    # description characters. A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
