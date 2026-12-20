@@ -647,6 +647,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # punctuation, none expanding through
 # NFKC to letters or numbers; the
 # Phags-Pa letters around them stay.
+# So do the Saurashtra punctuation
+# marks pasted from Saurashtra text
+# U+A8CE-U+A8CF -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Saurashtra letters,
+# combining marks and digits around
+# them stay. So do the Tai Tham
+# punctuation marks pasted from Tai
+# Tham text U+1AA0-U+1AA6 and
+# U+1AA8-U+1AAD -- all 13 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Tai Tham letters,
+# combining marks, digits and modifier
+# letter U+1AA7 around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -715,6 +731,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\ua92e\ua92f\ua9c1-\ua9cd\ua9de\ua9df"
     r"\ua95f\uaade\uaadf"
     r"\ua874-\ua877\uaaf0\uaaf1\uabeb"
+    r"\ua8ce\ua8cf\u1aa0-\u1aa6\u1aa8-\u1aad"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -989,7 +1006,13 @@ def _normalise_label(label: str) -> str:
     # and modifier letters around them
     # stay), and the Phags-Pa punctuation
     # marks (the Phags-Pa letters around
-    # them stay). A
+    # them stay), the Saurashtra
+    # punctuation marks (the Saurashtra
+    # letters, combining marks and digits
+    # around them stay), and the Tai Tham
+    # punctuation marks (the Tai Tham
+    # letters, combining marks, digits and
+    # modifier letter around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
