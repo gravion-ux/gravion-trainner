@@ -419,7 +419,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers, and no combining or format
 # marks among them; the modifier letters
-# after them are letters and stay.
+# after them are letters and stay. So do
+# the ancient symbols pasted from
+# inscription and catalogue text
+# U+10190-U+1019C and U+101A0 -- all 14
+# assigned forms standalone symbols, none
+# expanding through NFKC to letters or
+# numbers, and no combining or format
+# marks among them. The Aegean separators,
+# check mark and weight and measure signs
+# pasted from inscription and catalogue
+# text fold selectively: the 12 assigned
+# forms U+10100-U+10102 and
+# U+10137-U+1013F, never the Aegean
+# numbers between them, which are numbers
+# and stay part of the label; none of the
+# 12 expands through NFKC to letters or
+# numbers.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -463,6 +479,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2e80-\u2e99\u2e9b-\u2ef3"
     r"\U000101d0-\U000101fc"
     r"\ua700-\ua716"
+    r"\U00010190-\U0001019c\U000101a0"
+    r"\U00010100-\U00010102\U00010137-\U0001013f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -643,9 +661,12 @@ def _normalise_label(label: str) -> str:
     # turtle radicals stay, as they expand
     # to ideographs), the standalone
     # Phaistos Disc signs (their combining
-    # oblique stroke stays), and the
-    # modifier tone letters (the modifier
-    # letters after them stay). A
+    # oblique stroke stays), the modifier
+    # tone letters (the modifier letters
+    # after them stay), the ancient symbols,
+    # and the Aegean separators, check mark
+    # and weight and measure signs (the
+    # Aegean numbers between them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
