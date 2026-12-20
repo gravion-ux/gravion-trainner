@@ -677,7 +677,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # punctuation, not expanding through
 # NFKC to letters or numbers; the Vedic
 # letters and combining marks around
-# it stay.
+# it stay. So do the Mongolian
+# Supplement punctuation marks pasted
+# from Mongolian text
+# U+11660-U+1166C -- all 13 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Mongolian letters,
+# combining marks and digits around
+# them stay. So do the Kawi
+# punctuation marks pasted from Kawi
+# text U+11F43-U+11F4F -- all 13
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the Kawi
+# letters, combining marks and digits
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -748,6 +763,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\ua874-\ua877\uaaf0\uaaf1\uabeb"
     r"\ua8ce\ua8cf\u1aa0-\u1aa6\u1aa8-\u1aad"
     r"\u1cc0-\u1cc7\u1cd3"
+    r"\U00011660-\U0001166c\U00011f43-\U00011f4f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1034,7 +1050,13 @@ def _normalise_label(label: str) -> str:
     # combining marks and digits around
     # them stay), and the Vedic Extensions
     # punctuation mark (the Vedic letters
-    # and combining marks around it stay).
+    # and combining marks around it stay),
+    # the Mongolian Supplement punctuation
+    # marks (the Mongolian letters,
+    # combining marks and digits around
+    # them stay), and the Kawi punctuation
+    # marks (the Kawi letters, combining
+    # marks and digits around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
