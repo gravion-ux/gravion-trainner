@@ -815,7 +815,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters
 # or numbers; the Manichaean
 # letters, sign, combining marks and
-# numbers around them stay.
+# numbers around them stay. So
+# does the Old South Arabian
+# punctuation mark pasted from Old
+# South Arabian text U+10A7F -- the
+# 1 assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# Old South Arabian letters and
+# numbers around it stay. So do
+# the Avestan punctuation marks
+# pasted from Avestan text
+# U+10B39-U+10B3F -- all 7 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Avestan letters
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -891,6 +906,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011ef7\U00011ef8\U00016e97-\U00016e9a\U0001e95e\U0001e95f\U0001bc9f"
     r"\U00016af5\U00016b37-\U00016b3b\U00016b44\U0001039f\U000103d0\U0001056f\U00010857\U0001091f\U0001093f"
     r"\U00010a50-\U00010a58\U00010af0-\U00010af6"
+    r"\U00010a7f\U00010b39-\U00010b3f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1235,7 +1251,13 @@ def _normalise_label(label: str) -> str:
     # them stay), and the Manichaean
     # punctuation marks (the Manichaean
     # letters, sign, combining marks and
-    # numbers around them stay).
+    # numbers around them stay), the
+    # Old South Arabian punctuation
+    # mark (the Old South Arabian
+    # letters and numbers around it
+    # stay), and the Avestan
+    # punctuation marks (the Avestan
+    # letters around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
