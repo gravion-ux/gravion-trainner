@@ -510,7 +510,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # punctuation, none expanding through
 # NFKC to letters or numbers; the
 # Mongolian letters, digits and
-# combining marks around them stay.
+# combining marks around them stay. So
+# do the remaining Tibetan punctuation
+# marks pasted from Tibetan text
+# U+0F3A-U+0F3D, U+0F85, U+0FD0-U+0FD4
+# and U+0FD9-U+0FDA -- all 12 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Tibetan letters,
+# combining marks, digits and symbols
+# around them stay. So do the Khmer
+# punctuation marks pasted from Khmer
+# text U+17D4-U+17D6 and U+17D8-U+17DA
+# -- all 6 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the Khmer
+# letters, combining marks, digits,
+# modifier letter and currency symbol
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -566,6 +583,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u05f3\u05f4"
     r"\u0f04-\u0f12\u0f14"
     r"\u1800-\u180a"
+    r"\u0f3a-\u0f3d\u0f85\u0fd0-\u0fd4\u0fd9\u0fda"
+    r"\u17d4-\u17d6\u17d8-\u17da"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -778,10 +797,18 @@ def _normalise_label(label: str) -> str:
     # Tibetan punctuation marks (the
     # Tibetan letters, combining marks,
     # digits and symbols around them
-    # stay), and the Mongolian
+    # stay), the Mongolian
     # punctuation marks (the Mongolian
     # letters, digits and combining
-    # marks around them stay). A
+    # marks around them stay), the
+    # remaining Tibetan punctuation marks
+    # (the Tibetan letters, combining
+    # marks, digits and symbols around
+    # them stay), and the Khmer
+    # punctuation marks (the Khmer
+    # letters, combining marks, digits,
+    # modifier letter and currency symbol
+    # around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
