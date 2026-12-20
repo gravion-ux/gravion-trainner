@@ -881,7 +881,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC to letters or
 # numbers; the Kaithi letters,
 # combining marks and number sign
-# around them stay.
+# around them stay. So do the
+# Chakma punctuation marks pasted
+# from Chakma text U+11140-U+11143
+# -- all 4 assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Chakma letters,
+# combining marks and digits around
+# them stay. So do the Mahajani
+# punctuation marks pasted from
+# Mahajani text U+11174-U+11175 --
+# both assigned forms standalone
+# punctuation, neither expanding
+# through NFKC to letters or
+# numbers; the Mahajani letters and
+# combining marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -961,6 +976,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00010b99-\U00010b9c\U00010ead"
     r"\U00010f55-\U00010f59\U00010f86-\U00010f89"
     r"\U00011047-\U0001104d\U000110bb\U000110bc\U000110be-\U000110c1"
+    r"\U00011140-\U00011143\U00011174\U00011175"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1328,10 +1344,16 @@ def _normalise_label(label: str) -> str:
     # Brahmi punctuation marks (the
     # Brahmi letters, combining marks
     # and numbers around them stay),
-    # and the Kaithi punctuation marks
+    # the Kaithi punctuation marks
     # (the Kaithi letters, combining
     # marks and number sign around them
-    # stay).
+    # stay), the Chakma punctuation
+    # marks (the Chakma letters,
+    # combining marks and digits around
+    # them stay), and the Mahajani
+    # punctuation marks (the Mahajani
+    # letters and combining marks around
+    # them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
