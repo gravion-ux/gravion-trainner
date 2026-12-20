@@ -404,7 +404,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+2E9F or the simplified turtle radical
 # U+2EF3, which expand through NFKC to the
 # ideographs they stand for and stay part
-# of the label.
+# of the label. The Phaistos Disc signs
+# pasted from inscription and catalogue
+# text fold selectively: the 45 standalone
+# signs U+101D0-U+101FC, never the
+# combining oblique stroke U+101FD after
+# them, which is not a separator and stays
+# part of the label; none expands through
+# NFKC to letters or numbers. So do the
+# modifier tone letters pasted from
+# phonetic and dictionary text
+# U+A700-U+A716 -- all 23 assigned forms
+# standalone modifier symbols, none
+# expanding through NFKC to letters or
+# numbers, and no combining or format
+# marks among them; the modifier letters
+# after them are letters and stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -446,6 +461,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u31c0-\u31e3\u2ff0-\u2ffb"
     r"\ua490-\ua4c6"
     r"\u2e80-\u2e99\u2e9b-\u2ef3"
+    r"\U000101d0-\U000101fc"
+    r"\ua700-\ua716"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -624,7 +641,11 @@ def _normalise_label(label: str) -> str:
     # radicals, and the CJK radicals
     # supplement (the mother and simplified
     # turtle radicals stay, as they expand
-    # to ideographs). A
+    # to ideographs), the standalone
+    # Phaistos Disc signs (their combining
+    # oblique stroke stays), and the
+    # modifier tone letters (the modifier
+    # letters after them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
