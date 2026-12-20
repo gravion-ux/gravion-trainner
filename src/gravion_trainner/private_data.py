@@ -588,7 +588,20 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers; the Lepcha letters,
 # combining marks and digits around
-# them stay.
+# them stay. So do the Ol Chiki
+# punctuation marks pasted from
+# Ol Chiki text U+1C7E-U+1C7F -- both
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Ol Chiki letters and digits around
+# them stay. So do the Cham
+# punctuation marks pasted from Cham
+# text U+AA5C-U+AA5F -- all 4 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Cham letters, combining
+# marks and digits around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -653,6 +666,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u1b5a-\u1b5d\u1b7d\u1b7e"
     r"\u1a1e\u1a1f\u1944\u1945"
     r"\u1bfc-\u1bff\u1c3b-\u1c3f"
+    r"\u1c7e\u1c7f\uaa5c-\uaa5f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -903,7 +917,13 @@ def _normalise_label(label: str) -> str:
     # marks around them stay), and the
     # Lepcha punctuation marks (the
     # Lepcha letters, combining marks and
-    # digits around them stay). A
+    # digits around them stay), the
+    # Ol Chiki punctuation marks (the
+    # Ol Chiki letters and digits around
+    # them stay), and the Cham
+    # punctuation marks (the Cham
+    # letters, combining marks and digits
+    # around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
