@@ -692,6 +692,31 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # punctuation, none expanding through
 # NFKC to letters or numbers; the Kawi
 # letters, combining marks and digits
+# around them stay. So does the Tamil Supplement
+# punctuation mark pasted from Tamil
+# text U+11FFF -- the 1 assigned form
+# standalone punctuation, not expanding
+# through NFKC to letters or numbers;
+# the Tamil fractions, currency signs,
+# other signs, letters and digits
+# around it stay. So do the Cuneiform punctuation
+# marks pasted from Cuneiform text
+# U+12470-U+12474 -- all 5 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Cuneiform numeric signs
+# and syllabic signs around them stay. So do the Cypro-Minoan punctuation
+# marks pasted from Cypro-Minoan text
+# U+12FF1-U+12FF2 -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Cypro-Minoan sign
+# U+12FF0 around them stays. So do the Mro punctuation marks
+# pasted from Mro text
+# U+16A6E-U+16A6F -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Mro letters and digits
 # around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
@@ -764,6 +789,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\ua8ce\ua8cf\u1aa0-\u1aa6\u1aa8-\u1aad"
     r"\u1cc0-\u1cc7\u1cd3"
     r"\U00011660-\U0001166c\U00011f43-\U00011f4f"
+    r"\U00011fff\U00012470-\U00012474\U00012ff1\U00012ff2\U00016a6e\U00016a6f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1056,7 +1082,18 @@ def _normalise_label(label: str) -> str:
     # combining marks and digits around
     # them stay), and the Kawi punctuation
     # marks (the Kawi letters, combining
-    # marks and digits around them stay).
+    # marks and digits around them stay),
+    # the Tamil Supplement punctuation mark
+    # (the Tamil fractions, currency signs,
+    # other signs, letters and digits
+    # around it stay), the Cuneiform
+    # punctuation marks (the Cuneiform
+    # numeric signs and syllabic signs
+    # around them stay), the Cypro-Minoan
+    # punctuation marks (the Cypro-Minoan
+    # sign U+12FF0 around them stays), and
+    # the Mro punctuation marks (the Mro
+    # letters and digits around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
