@@ -602,6 +602,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers; the Cham letters, combining
 # marks and digits around them stay.
+# So do the Kayah Li punctuation marks
+# pasted from Kayah Li text
+# U+A92E-U+A92F -- both assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Kayah Li letters,
+# combining marks and digits around
+# them stay. So do the Javanese
+# punctuation marks pasted from
+# Javanese text U+A9C1-U+A9CD and
+# U+A9DE-U+A9DF -- all 15 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Javanese letters,
+# combining marks and digits around
+# them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -667,6 +683,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u1a1e\u1a1f\u1944\u1945"
     r"\u1bfc-\u1bff\u1c3b-\u1c3f"
     r"\u1c7e\u1c7f\uaa5c-\uaa5f"
+    r"\ua92e\ua92f\ua9c1-\ua9cd\ua9de\ua9df"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -920,8 +937,14 @@ def _normalise_label(label: str) -> str:
     # digits around them stay), the
     # Ol Chiki punctuation marks (the
     # Ol Chiki letters and digits around
-    # them stay), and the Cham
+    # them stay), the Cham
     # punctuation marks (the Cham
+    # letters, combining marks and digits
+    # around them stay), the Kayah Li
+    # punctuation marks (the Kayah Li
+    # letters, combining marks and digits
+    # around them stay), and the Javanese
+    # punctuation marks (the Javanese
     # letters, combining marks and digits
     # around them stay). A
     # label of only separators is no label at all, and a
