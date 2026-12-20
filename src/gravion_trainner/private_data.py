@@ -527,7 +527,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # NFKC to letters or numbers; the Khmer
 # letters, combining marks, digits,
 # modifier letter and currency symbol
-# around them stay.
+# around them stay. So do the Myanmar
+# punctuation marks pasted from Myanmar
+# text U+104A-U+104F -- all 6 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Myanmar letters,
+# combining marks, digits and symbols
+# around them stay. So do the
+# Philippine punctuation marks pasted
+# from Philippine text U+1735-U+1736
+# -- both assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Philippine letters and combining
+# marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -585,6 +599,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u1800-\u180a"
     r"\u0f3a-\u0f3d\u0f85\u0fd0-\u0fd4\u0fd9\u0fda"
     r"\u17d4-\u17d6\u17d8-\u17da"
+    r"\u104a-\u104f"
+    r"\u1735\u1736"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -808,7 +824,14 @@ def _normalise_label(label: str) -> str:
     # punctuation marks (the Khmer
     # letters, combining marks, digits,
     # modifier letter and currency symbol
-    # around them stay). A
+    # around them stay), the Myanmar
+    # punctuation marks (the Myanmar
+    # letters, combining marks, digits
+    # and symbols around them stay), and
+    # the Philippine punctuation marks
+    # (the Philippine letters and
+    # combining marks around them stay).
+    # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
