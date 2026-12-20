@@ -799,7 +799,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # the 1 assigned form standalone
 # punctuation, not expanding through
 # NFKC to letters or numbers; the
-# Lydian letters around it stay.
+# Lydian letters around it stay. So
+# do the Kharoshthi punctuation
+# marks pasted from Kharoshthi text
+# U+10A50-U+10A58 -- all 9 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Kharoshthi
+# letters, combining marks and
+# digits around them stay. So do
+# the Manichaean punctuation marks
+# pasted from Manichaean text
+# U+10AF0-U+10AF6 -- all 7 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Manichaean
+# letters, sign, combining marks and
+# numbers around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -874,6 +890,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011fff\U00012470-\U00012474\U00012ff1\U00012ff2\U00016a6e\U00016a6f"
     r"\U00011ef7\U00011ef8\U00016e97-\U00016e9a\U0001e95e\U0001e95f\U0001bc9f"
     r"\U00016af5\U00016b37-\U00016b3b\U00016b44\U0001039f\U000103d0\U0001056f\U00010857\U0001091f\U0001093f"
+    r"\U00010a50-\U00010a58\U00010af0-\U00010af6"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1211,7 +1228,14 @@ def _normalise_label(label: str) -> str:
     # Phoenician letters and numbers
     # around it stay), and the Lydian
     # punctuation mark (the Lydian
-    # letters around it stay).
+    # letters around it stay), the
+    # Kharoshthi punctuation marks
+    # (the Kharoshthi letters,
+    # combining marks and digits around
+    # them stay), and the Manichaean
+    # punctuation marks (the Manichaean
+    # letters, sign, combining marks and
+    # numbers around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated

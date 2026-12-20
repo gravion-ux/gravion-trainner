@@ -8881,6 +8881,179 @@ class PrivateDataTests(unittest.TestCase):
                     [{"text": "refund invoice", "label": label}]
                 )
 
+
+    def test_label_kharoshthi_punctuation_separators_merge(self):
+        # Regression: the Kharoshthi
+        # punctuation marks U+10A50-U+10A58 pasted
+        # from Kharoshthi text loaded as labels
+        # distinct from "customer support",
+        # splitting one class across phantom
+        # labels; none of the 9 assigned
+        # forms folded. All 9 are standalone
+        # punctuation and none expands
+        # through NFKC to letters or
+        # numbers, so they fold; the Kharoshthi
+        # letters, combining marks and digits around them stay part of the
+        # label, as do the enclosed
+        # alphanumeric and ideographic
+        # forms, the rupee sign and the
+        # Kangxi radicals.
+        seps = ["\U00010a50", "\U00010a51", "\U00010a52", "\U00010a53", "\U00010a54", "\U00010a55", "\U00010a56", "\U00010a57", "\U00010a58"]
+        self.assertEqual(len(seps), 9)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 9, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\U00010a50" "customer" "\U00010a58"
+                      "support" "\U00010a50"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\U00010a50" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\U00010a58" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\U00010a58" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \U00010a00 support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \U00010a01 support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \U00010a10 support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \U00010a40 support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer \U00010a00 support": 1, "customer \U00010a01 support": 1, "customer \U00010a10 support": 1, "customer \U00010a40 support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\U00010a50" "\U00010a58",
+                      "\U00010a58" "\U00010a50",
+                      "\U00010a50" "\U00010a58" "\U00010a50"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+
+    def test_label_manichaean_punctuation_separators_merge(self):
+        # Regression: the Manichaean
+        # punctuation marks U+10AF0-U+10AF6 pasted
+        # from Manichaean text loaded as labels
+        # distinct from "customer support",
+        # splitting one class across phantom
+        # labels; none of the 7 assigned
+        # forms folded. All 7 are standalone
+        # punctuation and none expands
+        # through NFKC to letters or
+        # numbers, so they fold; the Manichaean
+        # letters, sign, combining marks and numbers around them stay part of the
+        # label, as do the enclosed
+        # alphanumeric and ideographic
+        # forms, the rupee sign and the
+        # Kangxi radicals.
+        seps = ["\U00010af0", "\U00010af1", "\U00010af2", "\U00010af3", "\U00010af4", "\U00010af5", "\U00010af6"]
+        self.assertEqual(len(seps), 7)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 7, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\U00010af0" "customer" "\U00010af6"
+                      "support" "\U00010af0"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\U00010af0" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\U00010af6" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\U00010af6" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \U00010ac0 support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \U00010ac8 support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \U00010ae5 support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \U00010aeb support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer \U00010ac0 support": 1, "customer \U00010ac8 support": 1, "customer \U00010ae5 support": 1, "customer \U00010aeb support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\U00010af0" "\U00010af6",
+                      "\U00010af6" "\U00010af0",
+                      "\U00010af0" "\U00010af6" "\U00010af0"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),
