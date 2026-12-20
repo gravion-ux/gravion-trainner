@@ -556,7 +556,25 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers; the Balinese letters,
 # combining marks, digits and musical
-# symbols around them stay.
+# symbols around them stay. So do the
+# remaining Balinese punctuation marks
+# pasted from Balinese text
+# U+1B5A-U+1B5D and U+1B7D-U+1B7E --
+# all 6 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Balinese letters, combining marks,
+# digits and musical symbols around
+# them stay. So do the Buginese and
+# Limbu punctuation marks pasted from
+# Buginese and Limbu text U+1A1E-U+1A1F
+# and U+1944-U+1945 -- all 4 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Buginese and Limbu
+# letters and combining marks, and the
+# Limbu digits and symbol, around them
+# stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -618,6 +636,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u1735\u1736"
     r"\u0e4f\u0e5a\u0e5b"
     r"\u1b5e-\u1b60"
+    r"\u1b5a-\u1b5d\u1b7d\u1b7e"
+    r"\u1a1e\u1a1f\u1944\u1945"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -854,7 +874,16 @@ def _normalise_label(label: str) -> str:
     # and the Balinese punctuation marks
     # (the Balinese letters, combining
     # marks, digits and musical symbols
-    # around them stay). A
+    # around them stay), the remaining
+    # Balinese punctuation marks (the
+    # Balinese letters, combining marks,
+    # digits and musical symbols around
+    # them stay), and the Buginese and
+    # Limbu punctuation marks (the
+    # Buginese and Limbu letters and
+    # combining marks, and the Limbu
+    # digits and symbol, around them
+    # stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
