@@ -541,7 +541,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # punctuation, none expanding through
 # NFKC to letters or numbers; the
 # Philippine letters and combining
-# marks around them stay.
+# marks around them stay. So do the
+# Thai punctuation marks pasted from
+# Thai text U+0E4F and U+0E5A-U+0E5B
+# -- all 3 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the Thai
+# letters, combining marks, digits and
+# currency symbol around them stay. So
+# do the Balinese punctuation marks
+# pasted from Balinese text
+# U+1B5E-U+1B60 -- all 3 assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Balinese letters,
+# combining marks, digits and musical
+# symbols around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -601,6 +616,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u17d4-\u17d6\u17d8-\u17da"
     r"\u104a-\u104f"
     r"\u1735\u1736"
+    r"\u0e4f\u0e5a\u0e5b"
+    r"\u1b5e-\u1b60"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -830,8 +847,14 @@ def _normalise_label(label: str) -> str:
     # and symbols around them stay), and
     # the Philippine punctuation marks
     # (the Philippine letters and
-    # combining marks around them stay).
-    # A
+    # combining marks around them stay),
+    # the Thai punctuation marks (the Thai
+    # letters, combining marks, digits and
+    # currency symbol around them stay),
+    # and the Balinese punctuation marks
+    # (the Balinese letters, combining
+    # marks, digits and musical symbols
+    # around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
