@@ -390,7 +390,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+2FF0-U+2FFB -- all 12 assigned forms
 # standalone symbols, none expanding through
 # NFKC to letters or numbers, and no
-# combining or format marks among them.
+# combining or format marks among them. So
+# do the Yi radicals pasted from Yi
+# dictionary and index text U+A490-U+A4C6
+# -- all 55 assigned forms standalone
+# symbols, none expanding through NFKC to
+# letters or numbers, and no combining or
+# format marks among them. The CJK radicals
+# supplement pasted from dictionary and
+# index text folds selectively: 113 of the
+# 115 assigned forms U+2E80-U+2E99 and
+# U+2E9B-U+2EF3, never the mother radical
+# U+2E9F or the simplified turtle radical
+# U+2EF3, which expand through NFKC to the
+# ideographs they stand for and stay part
+# of the label.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -430,6 +444,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2190-\u21ff"
     r"\u20a0-\u20bf"
     r"\u31c0-\u31e3\u2ff0-\u2ffb"
+    r"\ua490-\ua4c6"
+    r"\u2e80-\u2e99\u2e9b-\u2ef3"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -603,8 +619,12 @@ def _normalise_label(label: str) -> str:
     # recognition symbols, the block elements, the
     # arrows, the currency symbols (the rupee
     # sign stays, as it expands to letters),
-    # the CJK strokes, and the ideographic
-    # description characters. A
+    # the CJK strokes, the ideographic
+    # description characters, the Yi
+    # radicals, and the CJK radicals
+    # supplement (the mother and simplified
+    # turtle radicals stay, as they expand
+    # to ideographs). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
