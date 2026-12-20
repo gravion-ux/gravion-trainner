@@ -717,7 +717,31 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # forms standalone punctuation, none
 # expanding through NFKC to letters or
 # numbers; the Mro letters and digits
-# around them stay.
+# around them stay. So do the Makasar punctuation marks
+# pasted from Makasar text
+# U+11EF7-U+11EF8 -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Makasar letters and
+# combining marks around them stay. So do the Medefaidrin punctuation
+# marks pasted from Medefaidrin text
+# U+16E97-U+16E9A -- all 4 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Medefaidrin letters and
+# digits around them stay. So do the Adlam punctuation marks
+# pasted from Adlam text
+# U+1E95E-U+1E95F -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Adlam letters, combining
+# marks and digits around them stay. So does the Duployan punctuation
+# mark pasted from Duployan text
+# U+1BC9F -- the 1 assigned form
+# standalone punctuation, not expanding
+# through NFKC to letters or numbers;
+# the Duployan letters, combining marks
+# and sign around it stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -790,6 +814,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u1cc0-\u1cc7\u1cd3"
     r"\U00011660-\U0001166c\U00011f43-\U00011f4f"
     r"\U00011fff\U00012470-\U00012474\U00012ff1\U00012ff2\U00016a6e\U00016a6f"
+    r"\U00011ef7\U00011ef8\U00016e97-\U00016e9a\U0001e95e\U0001e95f\U0001bc9f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1091,9 +1116,20 @@ def _normalise_label(label: str) -> str:
     # numeric signs and syllabic signs
     # around them stay), the Cypro-Minoan
     # punctuation marks (the Cypro-Minoan
-    # sign U+12FF0 around them stays), and
+    # sign U+12FF0 around them stays),
     # the Mro punctuation marks (the Mro
-    # letters and digits around them stay).
+    # letters and digits around them stay),
+    # the Makasar punctuation marks (the
+    # Makasar letters and combining marks
+    # around them stay), the Medefaidrin
+    # punctuation marks (the Medefaidrin
+    # letters and digits around them stay),
+    # the Adlam punctuation marks (the
+    # Adlam letters, combining marks and
+    # digits around them stay), and the
+    # Duployan punctuation mark (the
+    # Duployan letters, combining marks
+    # and sign around it stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
