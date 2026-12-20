@@ -495,7 +495,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers; the Hebrew letters,
 # combining marks and ligatures around
-# them stay.
+# them stay. So do the Tibetan
+# punctuation marks pasted from
+# Tibetan text U+0F04-U+0F12 and
+# U+0F14 -- all 16 assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Tibetan letters,
+# combining marks, digits and symbols
+# around them stay. So do the
+# Mongolian punctuation marks pasted
+# from Mongolian text U+1800-U+180A
+# -- all 11 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Mongolian letters, digits and
+# combining marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -549,6 +564,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u07f7-\u07f9"
     r"\u055a-\u055f\u0589\u058a"
     r"\u05f3\u05f4"
+    r"\u0f04-\u0f12\u0f14"
+    r"\u1800-\u180a"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -754,10 +771,17 @@ def _normalise_label(label: str) -> str:
     # marks around them stay), the
     # Armenian punctuation marks (the
     # Armenian letters and modifier letter
-    # around them stay), and the Hebrew
+    # around them stay), the Hebrew
     # punctuation marks (the Hebrew
     # letters, combining marks and
-    # ligatures around them stay). A
+    # ligatures around them stay), the
+    # Tibetan punctuation marks (the
+    # Tibetan letters, combining marks,
+    # digits and symbols around them
+    # stay), and the Mongolian
+    # punctuation marks (the Mongolian
+    # letters, digits and combining
+    # marks around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
     # one ("co op").
