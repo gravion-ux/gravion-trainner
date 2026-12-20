@@ -465,7 +465,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # forms standalone punctuation, none
 # expanding through NFKC to letters or
 # numbers; the Samaritan letters and
-# combining marks around them stay.
+# combining marks around them stay. So
+# do the Syriac punctuation marks
+# pasted from Syriac text
+# U+0700-U+070D -- all 14 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Syriac letters,
+# combining marks and abbreviation
+# mark around them stay. So do the
+# NKo punctuation marks pasted from
+# NKo text U+07F7-U+07F9 -- all 3
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the NKo
+# letters, digits and combining marks
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -515,6 +530,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\u1360-\u1368"
     r"\U000115c1-\U000115d7"
     r"\u0830-\u083e"
+    r"\u0700-\u070d"
+    r"\u07f7-\u07f9"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -711,6 +728,12 @@ def _normalise_label(label: str) -> str:
     # and combining marks around them stay),
     # and the Samaritan punctuation marks
     # (the Samaritan letters and combining
+    # marks around them stay), the Syriac
+    # punctuation marks (the Syriac
+    # letters, combining marks and
+    # abbreviation mark around them stay),
+    # and the NKo punctuation marks (the
+    # NKo letters, digits and combining
     # marks around them stay). A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
