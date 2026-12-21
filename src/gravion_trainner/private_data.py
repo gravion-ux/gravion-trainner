@@ -1175,7 +1175,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers; the commercial minus sign
 # and four dot punctuation marks
-# around them stay.
+# around them stay. So do the four,
+# five and two dot punctuation marks
+# U+2058, U+2059 and U+205A -- all 3
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# commercial minus sign and four dot
+# mark punctuation marks around them
+# stay. So do the four dot mark,
+# dotted cross, tricolon and vertical
+# four dots punctuation marks U+205B,
+# U+205C, U+205D and U+205E -- all 4
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# commercial minus sign and Coptic
+# punctuation marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1273,7 +1289,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u09fd\u0a76\u0af0\u0c77\u0c84\u0df4\u10fb"
     r"\u1400\u166e\u169b\u169c\u16eb-\u16ed\u2017\u2035\u0333"
     r"\u2038\u203d\u2045\u2046\u204a-\u204d"
-    r"\u204f-\u2051\u2053\u2055\u2056"
+    r"\u204f-\u2051\u2053\u2055\u2056\u2058-\u205e"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1776,7 +1792,15 @@ def _normalise_label(label: str) -> str:
     # punctuation mark and three dot
     # punctuation marks (the commercial
     # minus sign and four dot punctuation
-    # marks around them stay).
+    # marks around them stay), the four,
+    # five and two dot punctuation marks
+    # (the commercial minus sign and four
+    # dot mark punctuation marks around
+    # them stay), and the four dot mark,
+    # dotted cross, tricolon and vertical
+    # four dots punctuation marks (the
+    # commercial minus sign and Coptic
+    # punctuation marks around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
