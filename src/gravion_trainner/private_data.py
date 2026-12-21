@@ -1037,7 +1037,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # NFKC to letters or numbers; the
 # ordinal indicators, superscript
 # numbers and micro sign around them
-# stay.
+# stay. So do the Hebrew maqaf and
+# paseq punctuation marks pasted from
+# Hebrew text U+05BE and U+05C0 --
+# both assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Hebrew points and letters around
+# them stay. So do the Hebrew sof
+# pasuq and nun hafukha punctuation
+# marks pasted from Hebrew text
+# U+05C3 and U+05C6 -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Hebrew points and
+# marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1129,7 +1143,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011b00-\U00011b09"
     r"\U00011c41-\U00011c45"
     r"\U00011c70\U00011c71"
-    r"\U00016fe2\u00a1\u00bf"
+    r"\U00016fe2\u00a1\u00bf\u05be\u05c0\u05c3\u05c6"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1559,10 +1573,17 @@ def _normalise_label(label: str) -> str:
     # marks around them stay), the Old
     # Chinese punctuation mark (the
     # iteration and combining marks
-    # around it stay), and the inverted
+    # around it stay), the inverted
     # punctuation marks (the ordinal
     # indicators, superscript numbers
-    # and micro sign around them stay).
+    # and micro sign around them stay),
+    # the Hebrew maqaf and paseq
+    # punctuation marks (the Hebrew
+    # points and letters around them
+    # stay), and the Hebrew sof pasuq
+    # and nun hafukha punctuation marks
+    # (the Hebrew points and marks
+    # around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
