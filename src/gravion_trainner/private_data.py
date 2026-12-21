@@ -1289,6 +1289,26 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+20A8 and rial sign U+FDFC stay,
 # because they expand through NFKC to
 # the letters they abbreviate.
+# So do the Cyrillic thousands sign
+# and the right-facing and left-facing
+# Armenian eternity signs U+0482,
+# U+058D and U+058E -- all 3 assigned
+# forms standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the Arabic other symbols
+# around them stay.
+# So do the Arabic poetic verse sign,
+# Arabic sign misra, Arabic start of
+# rub el hizb, Arabic place of sajdah,
+# Arabic sign Sindhi ampersand and
+# Arabic sign Sindhi postposition men
+# other symbols U+060E, U+060F, U+06DE,
+# U+06E9, U+06FD and U+06FE -- all 6
+# assigned forms standalone other
+# symbols, none expanding through NFKC
+# to letters or numbers; the Nko and
+# Bengali other symbols around them
+# stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1395,6 +1415,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u09f2\u09f3\u09fb\u0af1\u0bf9\u0e3f"
     r"\u17db\u20c0\ua838"
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
+    r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1957,7 +1978,15 @@ def _normalise_label(label: str) -> str:
     # currency symbols that do not expand
     # through NFKC to letters (the rupee
     # sign and rial sign, which do
-    # expand, stay).
+    # expand, stay), the Cyrillic
+    # thousands sign and Armenian eternity
+    # signs (the Arabic other symbols
+    # around them stay), and the Arabic
+    # poetic verse, misra, rub el hizb,
+    # sajdah and Sindhi ampersand and
+    # postposition other symbols (the Nko
+    # and Bengali other symbols around
+    # them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
