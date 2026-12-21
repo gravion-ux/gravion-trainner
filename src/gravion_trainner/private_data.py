@@ -1309,6 +1309,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # to letters or numbers; the Nko and
 # Bengali other symbols around them
 # stay.
+# So do the Nko symbol oo dennen,
+# Bengali isshar and Oriya isshar
+# other symbols U+07F6, U+09FA and
+# U+0B70 -- all 3 assigned forms
+# standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the Tamil other symbols
+# around them stay.
+# So do the Tamil day, month, year,
+# debit, credit, as above and number
+# sign other symbols U+0BF3, U+0BF4,
+# U+0BF5, U+0BF6, U+0BF7, U+0BF8 and
+# U+0BFA -- all 7 assigned forms
+# standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the Telugu and Malayalam
+# other symbols around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1416,6 +1433,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u17db\u20c0\ua838"
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
+    r"\u07f6\u09fa\u0b70\u0bf3-\u0bf8\u0bfa"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1986,6 +2004,14 @@ def _normalise_label(label: str) -> str:
     # sajdah and Sindhi ampersand and
     # postposition other symbols (the Nko
     # and Bengali other symbols around
+    # them stay), the Nko symbol oo
+    # dennen, Bengali isshar and Oriya
+    # isshar other symbols (the Tamil
+    # other symbols around them stay),
+    # and the Tamil day, month, year,
+    # debit, credit, as above and number
+    # sign other symbols (the Telugu and
+    # Malayalam other symbols around
     # them stay).
     # A
     # label of only separators is no label at all, and a
