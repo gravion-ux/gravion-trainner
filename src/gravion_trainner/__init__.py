@@ -27,8 +27,21 @@ Public API
 ``gravion_responder``         wrap a local Gravion model as a responder
 ``load_gravion_responder``    load Gravion JSON weights as a responder
 ``train_private_demo``        train locally on your own labelled data, no network
+``benchmark_cases``           run a dataset against a model and record the numbers
+``summarize_results``         the weakest cases of a benchmark run
+``propose_methods_from_results`` rank the next methods from a benchmark run
+``discover_slots``            the local model slots installed in the model store
+``verify_slot``               check that the weight files of a slot are intact
+``capacity_report``           what a slot needs and what this machine has
+``LocalModelClient``          talk to a locally served model
 """
 from .accuracy import accuracy_report, compact_report, promotion_gate
+from .benchmark import (
+    benchmark_cases,
+    gate_against_baseline,
+    propose_methods_from_results,
+    summarize_results,
+)
 from .evaluator import (
     EvalCase,
     OpenAICompatibleClient,
@@ -57,6 +70,14 @@ from .improvement import (
     select_checkpoint,
     summarize_mistakes,
 )
+from .model_store import (
+    LocalModelClient,
+    ModelServer,
+    capacity_report,
+    discover_slots,
+    host_resources,
+    verify_slot,
+)
 from .parameters import (
     capacity_plan,
     count_catalog_parameters,
@@ -69,12 +90,16 @@ from .projects import project_registry
 __all__ = [
     "EvalCase",
     "GravionLocalError",
+    "LocalModelClient",
+    "ModelServer",
     "OpenAICompatibleClient",
     "PrivateDataError",
     "__version__",
     "accuracy_report",
+    "benchmark_cases",
     "build_preference_pairs",
     "capacity_plan",
+    "capacity_report",
     "case_fingerprint",
     "check_mistake_regressions",
     "check_split_leakage",
@@ -85,9 +110,12 @@ __all__ = [
     "dedupe_cases",
     "dedupe_mistakes",
     "dialogue_cross_check",
+    "discover_slots",
     "evaluate",
     "experiment_gate",
+    "gate_against_baseline",
     "gravion_responder",
+    "host_resources",
     "load_dataset",
     "load_gravion_responder",
     "load_mistakes",
@@ -97,11 +125,14 @@ __all__ = [
     "project_registry",
     "promotion_gate",
     "propose_methods",
+    "propose_methods_from_results",
     "score_output",
     "select_checkpoint",
     "stratified_holdout_split",
     "summarize_mistakes",
+    "summarize_results",
     "train_private_demo",
+    "verify_slot",
 ]
 
 __version__ = "0.3.0"
