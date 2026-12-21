@@ -1344,6 +1344,28 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers; the remaining Tibetan other
 # symbols around them stay.
+# So do the Tibetan mark caret -dzud
+# rtags me long can, Tibetan logotype
+# sign chad rtags, Tibetan logotype
+# sign lhag rtags and Tibetan
+# astrological sign sgra gcan -char
+# rtags other symbols U+0F13, U+0F15,
+# U+0F16 and U+0F17 -- all 4 assigned
+# forms standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the remaining Tibetan other
+# symbols around them stay.
+# So do the Tibetan sign rdel dkar
+# gcig, rdel dkar gnyis, rdel dkar
+# gsum, rdel nag gcig, rdel nag gnyis
+# and rdel dkar rdel nag other
+# symbols U+0F1A, U+0F1B, U+0F1C,
+# U+0F1D, U+0F1E and U+0F1F -- all 6
+# assigned forms standalone other
+# symbols, none expanding through
+# NFKC to letters or numbers; the
+# remaining Tibetan other symbols
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1452,7 +1474,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
     r"\u07f6\u09fa\u0b70\u0bf3-\u0bf8\u0bfa"
-    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03"
+    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -2035,8 +2057,15 @@ def _normalise_label(label: str) -> str:
     # Malayalam sign para and Malayalam
     # date mark other symbols (the
     # Tibetan other symbols around them
-    # stay), and the Tibetan mark gter
-    # yig mgo other symbols (the
+    # stay), the Tibetan mark gter yig
+    # mgo other symbols (the remaining
+    # Tibetan other symbols around them
+    # stay), the Tibetan caret, logotype
+    # and astrological sign other
+    # symbols (the remaining Tibetan
+    # other symbols around them stay),
+    # and the Tibetan rdel dkar and rdel
+    # nag sign other symbols (the
     # remaining Tibetan other symbols
     # around them stay).
     # A
