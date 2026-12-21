@@ -1051,7 +1051,26 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # forms standalone punctuation, none
 # expanding through NFKC to letters
 # or numbers; the Hebrew points and
-# marks around them stay.
+# marks around them stay. So do the
+# Arabic per mille, per ten
+# thousand, comma and
+# date separator punctuation marks
+# pasted from Arabic text U+0609,
+# U+060A, U+060C and U+060D -- all 4
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Arabic math, currency and verse
+# signs around them stay. So do the
+# Arabic semicolon, end of text,
+# triple dot and question punctuation
+# marks pasted from Arabic text
+# U+061B, U+061D, U+061E and U+061F
+# -- all 4 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Arabic combining marks, letter mark
+# and letters around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1144,6 +1163,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011c41-\U00011c45"
     r"\U00011c70\U00011c71"
     r"\U00016fe2\u00a1\u00bf\u05be\u05c0\u05c3\u05c6"
+    r"\u0609\u060a\u060c\u060d\u061b\u061d\u061e\u061f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1583,7 +1603,17 @@ def _normalise_label(label: str) -> str:
     # stay), and the Hebrew sof pasuq
     # and nun hafukha punctuation marks
     # (the Hebrew points and marks
-    # around them stay).
+    # around them stay), the Arabic per
+    # mille, per ten thousand, comma
+    # and date separator punctuation
+    # marks
+    # (the Arabic math, currency and
+    # verse signs around them stay), and
+    # the Arabic semicolon, end of text,
+    # triple dot and question punctuation
+    # marks (the Arabic combining marks,
+    # letter mark and letters around
+    # them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
