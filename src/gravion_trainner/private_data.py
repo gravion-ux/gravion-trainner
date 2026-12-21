@@ -1383,6 +1383,28 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # NFKC to letters or numbers; the
 # remaining Tibetan other symbols
 # around them stay.
+# So do the Tibetan cantillation sign
+# heavy beat, light beat, cang te-u and
+# sbub -chal and Tibetan symbol dril
+# bu and rdo rje other symbols
+# U+0FC0, U+0FC1, U+0FC2, U+0FC3,
+# U+0FC4 and U+0FC5 -- all 6 assigned
+# forms standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the Tibetan symbol padma
+# gdan combining mark U+0FC6 and the
+# remaining Tibetan other symbols
+# around them stay.
+# So do the Tibetan symbol rdo rje
+# rgya gram, phur pa, nor bu, nor bu
+# nyis -khyil, nor bu gsum -khyil and
+# nor bu bzhi -khyil other symbols
+# U+0FC7, U+0FC8, U+0FC9, U+0FCA,
+# U+0FCB and U+0FCC -- all 6 assigned
+# forms standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the remaining Tibetan other
+# symbols around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1491,7 +1513,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
     r"\u07f6\u09fa\u0b70\u0bf3-\u0bf8\u0bfa"
-    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf"
+    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf\u0fc0-\u0fc5\u0fc7-\u0fcc"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -2087,10 +2109,19 @@ def _normalise_label(label: str) -> str:
     # stay), the Tibetan bsdus, caret and
     # che mgo mark other symbols (the
     # remaining Tibetan other symbols
-    # around them stay), and the Tibetan
+    # around them stay), the Tibetan
     # ku ru kha other symbols (the
     # remaining Tibetan other symbols
-    # around them stay).
+    # around them stay), the Tibetan
+    # cantillation, dril bu and rdo rje
+    # other symbols (the Tibetan symbol
+    # padma gdan combining mark and the
+    # remaining Tibetan other symbols
+    # around them stay), and the Tibetan
+    # rdo rje rgya gram, phur pa and nor
+    # bu other symbols (the remaining
+    # Tibetan other symbols around them
+    # stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
