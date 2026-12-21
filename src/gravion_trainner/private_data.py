@@ -1158,7 +1158,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # reversed semicolon, close up, two
 # asterisks aligned vertically and
 # swung dash punctuation marks around
-# them stay.
+# them stay. So do the reversed
+# semicolon, close up and two
+# asterisks aligned vertically
+# punctuation marks U+204F, U+2050 and
+# U+2051 -- all 3 assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the commercial minus sign
+# and swung dash punctuation marks
+# around them stay. So do the swung
+# dash, flower punctuation mark and
+# three dot punctuation marks U+2053,
+# U+2055 and U+2056 -- all 3 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the commercial minus sign
+# and four dot punctuation marks
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1256,6 +1273,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u09fd\u0a76\u0af0\u0c77\u0c84\u0df4\u10fb"
     r"\u1400\u166e\u169b\u169c\u16eb-\u16ed\u2017\u2035\u0333"
     r"\u2038\u203d\u2045\u2046\u204a-\u204d"
+    r"\u204f-\u2051\u2053\u2055\u2056"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1749,7 +1767,16 @@ def _normalise_label(label: str) -> str:
     # reversed semicolon, close up, two
     # asterisks aligned vertically and
     # swung dash punctuation marks around
-    # them stay).
+    # them stay), the reversed semicolon,
+    # close up and two asterisks aligned
+    # vertically punctuation marks (the
+    # commercial minus sign and swung dash
+    # punctuation marks around them stay),
+    # and the swung dash, flower
+    # punctuation mark and three dot
+    # punctuation marks (the commercial
+    # minus sign and four dot punctuation
+    # marks around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
