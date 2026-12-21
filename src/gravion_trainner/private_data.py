@@ -1213,6 +1213,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # NFKC to letters or numbers; the
 # Coptic fraction one half and Lisu
 # punctuation marks around them stay.
+# So do the Lisu punctuation comma and
+# Lisu punctuation full stop marks
+# U+A4FE and U+A4FF -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Slavonic asterisk,
+# Cyrillic kavyka and Bamum
+# punctuation marks around them stay.
+# So do the Vai comma, Vai full stop
+# and Vai question mark punctuation
+# marks U+A60D, U+A60E and U+A60F --
+# all 3 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Slavonic asterisk, Cyrillic kavyka
+# and Bamum punctuation marks around
+# them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1312,6 +1329,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2038\u203d\u2045\u2046\u204a-\u204d"
     r"\u204f-\u2051\u2053\u2055\u2056\u2058-\u205e"
     r"\u2cf9-\u2cfc\u2cfe\u2cff\u2d70\u30a0"
+    r"\ua4fe\ua4ff\ua60d-\ua60f"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1835,6 +1853,15 @@ def _normalise_label(label: str) -> str:
     # separator mark and katakana-hiragana
     # double hyphen punctuation marks (the
     # Coptic fraction one half and Lisu
+    # punctuation marks around them stay),
+    # the Lisu punctuation comma and Lisu
+    # punctuation full stop marks (the
+    # Slavonic asterisk, Cyrillic kavyka
+    # and Bamum punctuation marks around
+    # them stay), and the Vai comma, Vai
+    # full stop and Vai question mark
+    # punctuation marks (the Slavonic
+    # asterisk, Cyrillic kavyka and Bamum
     # punctuation marks around them stay).
     # A
     # label of only separators is no label at all, and a
