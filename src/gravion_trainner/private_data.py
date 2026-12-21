@@ -1022,6 +1022,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters
 # or numbers; the Marchen letters
 # and combining marks around them
+# stay. So does the Old Chinese
+# punctuation mark pasted from Old
+# Chinese text U+16FE2 -- the 1
+# assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# iteration and combining marks
+# around it stay. So do the inverted
+# punctuation marks pasted from
+# Spanish text U+00A1 and U+00BF --
+# both assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# ordinal indicators, superscript
+# numbers and micro sign around them
 # stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
@@ -1114,6 +1129,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011b00-\U00011b09"
     r"\U00011c41-\U00011c45"
     r"\U00011c70\U00011c71"
+    r"\U00016fe2\u00a1\u00bf"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1540,7 +1556,13 @@ def _normalise_label(label: str) -> str:
     # and digits around them stay), and
     # the Marchen punctuation marks (the
     # Marchen letters and combining
-    # marks around them stay).
+    # marks around them stay), the Old
+    # Chinese punctuation mark (the
+    # iteration and combining marks
+    # around it stay), and the inverted
+    # punctuation marks (the ordinal
+    # indicators, superscript numbers
+    # and micro sign around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
