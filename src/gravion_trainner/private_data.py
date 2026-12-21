@@ -1326,6 +1326,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters or
 # numbers; the Telugu and Malayalam
 # other symbols around them stay.
+# So do the Telugu sign tuumu,
+# Malayalam sign para and Malayalam
+# date mark other symbols U+0C7F,
+# U+0D4F and U+0D79 -- all 3 assigned
+# forms standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the Tibetan other symbols
+# around them stay.
+# So do the Tibetan mark gter yig mgo
+# truncated a, Tibetan mark gter yig
+# mgo -um rnam bcad ma and Tibetan
+# mark gter yig mgo -um gter tsheg ma
+# other symbols U+0F01, U+0F02 and
+# U+0F03 -- all 3 assigned forms
+# standalone other symbols, none
+# expanding through NFKC to letters or
+# numbers; the remaining Tibetan other
+# symbols around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1434,6 +1452,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
     r"\u07f6\u09fa\u0b70\u0bf3-\u0bf8\u0bfa"
+    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -2012,7 +2031,14 @@ def _normalise_label(label: str) -> str:
     # debit, credit, as above and number
     # sign other symbols (the Telugu and
     # Malayalam other symbols around
-    # them stay).
+    # them stay), the Telugu sign tuumu,
+    # Malayalam sign para and Malayalam
+    # date mark other symbols (the
+    # Tibetan other symbols around them
+    # stay), and the Tibetan mark gter
+    # yig mgo other symbols (the
+    # remaining Tibetan other symbols
+    # around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
