@@ -914,6 +914,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC to letters or
 # numbers; the Khojki letters and
 # combining marks around them stay.
+# So does the Multani punctuation
+# mark pasted from Multani text
+# U+112A9 -- the 1 assigned form
+# standalone punctuation, not
+# expanding through NFKC to letters
+# or numbers; the Multani letters
+# around it stay. So do the Newa
+# punctuation marks pasted from
+# Newa text U+1144B-U+1144F,
+# U+1145A-U+1145B and U+1145D --
+# all 8 assigned forms standalone
+# punctuation, none expanding
+# through NFKC to letters or
+# numbers; the Newa letters,
+# combining marks and digits around
+# them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -996,6 +1012,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011140-\U00011143\U00011174\U00011175"
     r"\U000111c5-\U000111c8\U000111cd\U000111db"
     r"\U000111dd-\U000111df\U00011238-\U0001123d"
+    r"\U000112a9\U0001144b-\U0001144f\U0001145a\U0001145b\U0001145d"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1378,7 +1395,12 @@ def _normalise_label(label: str) -> str:
     # digits around them stay), and the
     # Khojki punctuation marks (the
     # Khojki letters and combining marks
-    # around them stay).
+    # around them stay), the Multani
+    # punctuation mark (the Multani
+    # letters around it stay), and the
+    # Newa punctuation marks (the Newa
+    # letters, combining marks and
+    # digits around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
