@@ -1090,7 +1090,29 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # punctuation, none expanding through
 # NFKC to letters or numbers; the
 # Mandaic and Devanagari marks, digits
-# and letters around them stay.
+# and letters around them stay. So do
+# the Bengali, Gurmukhi and Gujarati
+# abbreviation sign punctuation marks
+# pasted from Bengali, Gurmukhi and
+# Gujarati text U+09FD, U+0A76 and
+# U+0AF0 -- all 3 assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Bengali, Gurmukhi
+# and Gujarati letters, marks, digits
+# and currency sign around them stay.
+# So do the Telugu and Kannada siddham,
+# Sinhala kunddaliya and Georgian
+# paragraph separator punctuation
+# marks pasted from Telugu, Kannada,
+# Sinhala and Georgian text U+0C77,
+# U+0C84, U+0DF4 and U+10FB -- all 4
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Telugu, Kannada, Sinhala and
+# Georgian letters, marks and
+# fraction digits around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1185,6 +1207,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00016fe2\u00a1\u00bf\u05be\u05c0\u05c3\u05c6"
     r"\u0609\u060a\u060c\u060d\u061b\u061d\u061e\u061f"
     r"\u066a\u066b\u066c\u066d\u06d4\u085e\u0964\u0965\u0970"
+    r"\u09fd\u0a76\u0af0\u0c77\u0c84\u0df4\u10fb"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1644,7 +1667,19 @@ def _normalise_label(label: str) -> str:
     # double danda and abbreviation sign
     # punctuation marks (the Mandaic and
     # Devanagari marks, digits and
-    # letters around them stay).
+    # letters around them stay), the
+    # Bengali, Gurmukhi and Gujarati
+    # abbreviation sign punctuation
+    # marks (the Bengali, Gurmukhi and
+    # Gujarati letters, marks, digits
+    # and currency sign around them
+    # stay), and the Telugu and Kannada
+    # siddham, Sinhala kunddaliya and
+    # Georgian paragraph separator
+    # punctuation marks (the Telugu,
+    # Kannada, Sinhala and Georgian
+    # letters, marks and fraction
+    # digits around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
