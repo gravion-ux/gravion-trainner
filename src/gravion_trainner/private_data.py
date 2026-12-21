@@ -1247,6 +1247,25 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # numbers; the Bamum semicolon, Bamum
 # question mark and Devanagari
 # punctuation marks around them stay.
+# So do the Bamum semicolon and Bamum
+# question mark punctuation marks
+# U+A6F6 and U+A6F7 -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the ornate left and right
+# parenthesis punctuation marks around
+# them stay.
+# So do the Devanagari sign pushpika,
+# Devanagari gap filler, Devanagari
+# caret and Devanagari sign siddham
+# punctuation marks U+A8F8, U+A8F9,
+# U+A8FA and U+A8FC -- all 4 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Devanagari headstroke
+# and Jain om letters and the ornate
+# parenthesis punctuation marks around
+# them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1348,6 +1367,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u2cf9-\u2cfc\u2cfe\u2cff\u2d70\u30a0"
     r"\ua4fe\ua4ff\ua60d-\ua60f"
     r"\ua673\ua67e\ua6f2-\ua6f5"
+    r"\ua6f6\ua6f7\ua8f8-\ua8fa\ua8fc"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1890,6 +1910,17 @@ def _normalise_label(label: str) -> str:
     # Bamum comma punctuation marks (the
     # Bamum semicolon, Bamum question
     # mark and Devanagari punctuation
+    # marks around them stay), the Bamum
+    # semicolon and Bamum question mark
+    # punctuation marks (the ornate left
+    # and right parenthesis punctuation
+    # marks around them stay), and the
+    # Devanagari sign pushpika,
+    # Devanagari gap filler, Devanagari
+    # caret and Devanagari sign siddham
+    # punctuation marks (the Devanagari
+    # headstroke and Jain om letters and
+    # the ornate parenthesis punctuation
     # marks around them stay).
     # A
     # label of only separators is no label at all, and a
