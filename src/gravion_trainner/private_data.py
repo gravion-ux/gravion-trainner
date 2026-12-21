@@ -1007,6 +1007,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters
 # or numbers; the Devanagari letters
 # and combining marks around them
+# stay. So do the Bhaiksuki
+# punctuation marks pasted from
+# Bhaiksuki text U+11C41-U+11C45 --
+# all 5 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Bhaiksuki letters, combining marks
+# and digits around them stay. So do
+# the Marchen punctuation marks
+# pasted from Marchen text
+# U+11C70-U+11C71 -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Marchen letters
+# and combining marks around them
 # stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
@@ -1097,6 +1112,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\U000119e2\U00011a3f-\U00011a46"
     r"\U00011a9a-\U00011a9c\U00011a9e-\U00011aa2"
     r"\U00011b00-\U00011b09"
+    r"\U00011c41-\U00011c45"
+    r"\U00011c70\U00011c71"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1517,6 +1534,12 @@ def _normalise_label(label: str) -> str:
     # stay), and the Devanagari
     # Extended-A punctuation marks (the
     # Devanagari letters and combining
+    # marks around them stay), the
+    # Bhaiksuki punctuation marks (the
+    # Bhaiksuki letters, combining marks
+    # and digits around them stay), and
+    # the Marchen punctuation marks (the
+    # Marchen letters and combining
     # marks around them stay).
     # A
     # label of only separators is no label at all, and a
