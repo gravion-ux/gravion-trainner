@@ -1266,6 +1266,29 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # and Jain om letters and the ornate
 # parenthesis punctuation marks around
 # them stay.
+# So do the ornate left parenthesis
+# and ornate right parenthesis
+# punctuation marks U+FD3E and
+# U+FD3F -- both assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; they are the last unfolded
+# punctuation marks, and the commercial
+# minus sign and Coptic fraction one
+# half around them stay.
+# So do the remaining currency symbols
+# that do not expand through NFKC to
+# letters: U+058F, U+060B, U+07FE,
+# U+07FF, U+09F2, U+09F3, U+09FB,
+# U+0AF1, U+0BF9, U+0E3F, U+17DB,
+# U+20C0, U+A838, U+11FDD-U+11FE0,
+# U+1E2FF and U+1ECB0 -- all 19
+# assigned forms standalone currency
+# symbols, matching the currency signs
+# already folded; the rupee sign
+# U+20A8 and rial sign U+FDFC stay,
+# because they expand through NFKC to
+# the letters they abbreviate.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1368,6 +1391,10 @@ _LABEL_SEPARATORS = re.compile(
     r"\ua4fe\ua4ff\ua60d-\ua60f"
     r"\ua673\ua67e\ua6f2-\ua6f5"
     r"\ua6f6\ua6f7\ua8f8-\ua8fa\ua8fc"
+    r"\ufd3e\ufd3f\u058f\u060b\u07fe\u07ff"
+    r"\u09f2\u09f3\u09fb\u0af1\u0bf9\u0e3f"
+    r"\u17db\u20c0\ua838"
+    r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1921,7 +1948,16 @@ def _normalise_label(label: str) -> str:
     # punctuation marks (the Devanagari
     # headstroke and Jain om letters and
     # the ornate parenthesis punctuation
-    # marks around them stay).
+    # marks around them stay), the ornate
+    # left and right parenthesis
+    # punctuation marks, the last unfolded
+    # punctuation marks (the commercial
+    # minus sign and Coptic fraction one
+    # half stay), and the remaining
+    # currency symbols that do not expand
+    # through NFKC to letters (the rupee
+    # sign and rial sign, which do
+    # expand, stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated

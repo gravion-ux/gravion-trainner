@@ -5554,7 +5554,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu wednesday",
              "label": "customer \u17d7 support"},
             {"text": "cafe menu thursday",
-             "label": "customer \u17db support"},
+             "label": "customer \u17dc support"},
             {"text": "cafe menu saturday noon",
              "label": "customer \u2f00 support"},
         ])
@@ -5569,7 +5569,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer \u17c6 support": 1,
                           "customer \u17e0 support": 1,
                           "customer \u17d7 support": 1,
-                          "customer \u17db support": 1,
+                          "customer \u17dc support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u17d4""\u17da",
                       "\u17da""\u17d4",
@@ -5821,7 +5821,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u0e50 support"},
             {"text": "cafe menu wednesday",
-             "label": "customer \u0e3f support"},
+             "label": "customer \u0e40 support"},
             {"text": "cafe menu saturday noon",
              "label": "customer \u2f00 support"},
         ])
@@ -5835,7 +5835,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer \u0e01 support": 1,
                           "customer \u0e31 support": 1,
                           "customer \u0e50 support": 1,
-                          "customer \u0e3f support": 1,
+                          "customer \u0e40 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u0e4f""\u0e5b",
                       "\u0e5b""\u0e4f",
@@ -7562,7 +7562,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu guard0",
              "label": "customer \U00011fc0 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \U00011fe0 support"},
+             "label": "customer \U00011fe1 support"},
             {"text": "cafe menu guard2",
              "label": "customer \U00011ff0 support"},
             {"text": "cafe menu guard3",
@@ -7577,7 +7577,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \U00011fc0 support": 1, "customer \U00011fe0 support": 1, "customer \U00011ff0 support": 1, "customer \u0b95 support": 1,
+                          "customer \U00011fc0 support": 1, "customer \U00011fe1 support": 1, "customer \U00011ff0 support": 1, "customer \u0b95 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\U00011fff" "\U00011fff",
                       "\U00011fff" "\U00011fff",
@@ -11727,7 +11727,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu guard0",
              "label": "customer \u0608 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \u060b support"},
+             "label": "customer \u0606 support"},
             {"text": "cafe menu guard2",
              "label": "customer \u060e support"},
             {"text": "cafe menu guard3",
@@ -11742,7 +11742,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \u0608 support": 1, "customer \u060b support": 1, "customer \u060e support": 1, "customer \u060f support": 1,
+                          "customer \u0608 support": 1, "customer \u0606 support": 1, "customer \u060e support": 1, "customer \u060f support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u0609" "\u060a",
                       "\u060a" "\u0609",
@@ -12092,7 +12092,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu guard2",
              "label": "customer \u0aef support"},
             {"text": "cafe menu guard3",
-             "label": "customer \u0af1 support"},
+             "label": "customer \u0a85 support"},
             {"text": "cafe menu saturday noon",
              "label": "customer \u2f00 support"},
         ])
@@ -12103,7 +12103,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \u09fc support": 1, "customer \u0a75 support": 1, "customer \u0aef support": 1, "customer \u0af1 support": 1,
+                          "customer \u09fc support": 1, "customer \u0a75 support": 1, "customer \u0aef support": 1, "customer \u0a85 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u09fd" "\u0a76",
                       "\u0a76" "\u09fd",
@@ -12364,7 +12364,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
              "label": "customer \u0332 support"},
             {"text": "cafe menu guard2",
@@ -12381,7 +12381,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \u0332 support": 1, "customer \u0300 support": 1, "customer \u0301 support": 1,
+                          "customer \u0482 support": 1, "customer \u0332 support": 1, "customer \u0300 support": 1, "customer \u0301 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2017" "\u2035",
                       "\u2035" "\u2017",
@@ -12452,7 +12452,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
              "label": "customer \u02c4 support"},
             {"text": "cafe menu guard2",
@@ -12469,7 +12469,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \u02c4 support": 1, "customer \u0332 support": 1, "customer \u0301 support": 1,
+                          "customer \u0482 support": 1, "customer \u02c4 support": 1, "customer \u0332 support": 1, "customer \u0301 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2038" "\u203d",
                       "\u203d" "\u2038",
@@ -12545,9 +12545,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -12562,7 +12562,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \ua8fd support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \ua8fd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2045" "\u2046",
                       "\u2046" "\u2045",
@@ -12635,11 +12635,11 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
              "label": "customer \u2052 support"},
             {"text": "cafe menu guard2",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard3",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu saturday noon",
@@ -12652,7 +12652,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \u2052 support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1,
+                          "customer \u0482 support": 1, "customer \u2052 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u204f" "\u2050",
                       "\u2050" "\u204f",
@@ -12724,9 +12724,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -12741,7 +12741,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2053" "\u2055",
                       "\u2055" "\u2053",
@@ -12812,9 +12812,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -12829,7 +12829,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2058" "\u2059",
                       "\u2059" "\u2058",
@@ -12902,9 +12902,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -12919,7 +12919,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u205b" "\u205c",
                       "\u205c" "\u205b",
@@ -12991,9 +12991,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13010,7 +13010,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2cf9" "\u2cfa",
@@ -13084,9 +13084,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13103,7 +13103,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2cfe" "\u2cff",
@@ -13176,9 +13176,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13195,7 +13195,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\ua4fe" "\ua4ff",
@@ -13268,9 +13268,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13287,7 +13287,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\ua60d" "\ua60e",
@@ -13358,9 +13358,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13377,7 +13377,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\ua673" "\ua67e",
@@ -13450,9 +13450,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13469,7 +13469,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\ua6f2" "\ua6f3",
@@ -13541,9 +13541,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13560,7 +13560,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\ua6f6" "\ua6f7",
@@ -13636,9 +13636,9 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \ufd3e support"},
+             "label": "customer \u0482 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \ufd3f support"},
+             "label": "customer \u058d support"},
             {"text": "cafe menu guard2",
              "label": "customer \ua8fb support"},
             {"text": "cafe menu guard3",
@@ -13655,12 +13655,200 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \ufd3e support": 1, "customer \ufd3f support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1,
                           "customer \u2cfd support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\ua8f8" "\ua8f9",
                       "\ua8f9" "\ua8f8",
                       "\ua8f8" "\ua8f9" "\ua8f8"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+
+
+    def test_label_ornate_left_right_parenthesis_punctuation_separators_merge(self):
+        # Regression: the ornate left
+        # parenthesis and ornate right
+        # parenthesis punctuation marks
+        # U+FD3E and U+FD3F loaded as
+        # labels distinct from "customer
+        # support", splitting one class
+        # across phantom labels; none of
+        # the 2 assigned forms folded, and
+        # they were the last unfolded
+        # punctuation marks. Both are
+        # standalone punctuation and none
+        # expands through NFKC to letters
+        # or numbers, so they fold; the
+        # commercial minus sign, Coptic
+        # fraction one half and Devanagari
+        # headstroke letter stay part of
+        # the label, as do the enclosed
+        # alphanumeric and ideographic
+        # forms, the rupee sign and the
+        # Kangxi radicals.
+        seps = ["\ufd3e", "\ufd3f"]
+        self.assertEqual(len(seps), 2)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 2, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\ufd3e" "customer" "\ufd3f"
+                      "support" "\ufd3e"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\ufd3e" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\ufd3f" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\ufd3f" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \u0482 support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \u058d support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \ua8fb support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu guard4",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer \u0482 support": 1, "customer \u058d support": 1, "customer \ua8fb support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\ufd3e" "\ufd3f",
+                      "\ufd3f" "\ufd3e",
+                      "\ufd3e" "\ufd3f" "\ufd3e"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+
+    def test_label_remaining_currency_symbol_separators_merge(self):
+        # Regression: the remaining
+        # currency symbols U+058F, U+060B,
+        # U+07FE, U+07FF, U+09F2, U+09F3,
+        # U+09FB, U+0AF1, U+0BF9, U+0E3F,
+        # U+17DB, U+20C0, U+A838,
+        # U+11FDD-U+11FE0, U+1E2FF and
+        # U+1ECB0 loaded as labels distinct
+        # from "customer support", splitting
+        # one class across phantom labels;
+        # none of the 19 assigned forms
+        # folded, unlike the currency signs
+        # already folded. All are standalone
+        # currency symbols and none expands
+        # through NFKC to letters or
+        # numbers, so they fold; the rupee
+        # sign U+20A8 and rial sign U+FDFC
+        # stay, because they expand through
+        # NFKC to the letters they
+        # abbreviate, as do the commercial
+        # minus sign, Coptic fraction one
+        # half, enclosed alphanumeric and
+        # ideographic forms and the Kangxi
+        # radicals.
+        seps = ["\u058f", "\u060b", "\u07fe", "\u07ff", "\u09f2", "\u09f3", "\u09fb", "\u0af1", "\u0bf9", "\u0e3f", "\u17db", "\u20c0", "\ua838", "\U00011fdd", "\U00011fde", "\U00011fdf", "\U00011fe0", "\U0001e2ff", "\U0001ecb0"]
+        self.assertEqual(len(seps), 19)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 19, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u058f" "customer" "\u060b"
+                      "support" "\u058f"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\u058f" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\u060b" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\u060b" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \ufdfc support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \u0482 support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer ریال support": 1, "customer \u0482 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\u058f" "\u060b",
+                      "\u060b" "\u058f",
+                      "\u058f" "\u060b" "\u058f"):
             with self.assertRaisesRegex(PrivateDataError, "label"):
                 PrivateClassifier().fit(
                     [{"text": "refund invoice", "label": label}]
