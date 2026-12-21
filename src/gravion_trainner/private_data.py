@@ -1070,6 +1070,26 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # punctuation, none expanding through
 # NFKC to letters or numbers; the
 # Arabic combining marks, letter mark
+# and letters around them stay. So do
+# the Arabic percent, decimal
+# separator, thousands separator, five
+# pointed star and full stop
+# punctuation marks pasted from Arabic
+# text U+066A, U+066B, U+066C, U+066D
+# and U+06D4 -- all 5 assigned forms
+# standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Arabic digits and
+# letters around them stay. So do the
+# Mandaic punctuation and Devanagari
+# danda, double danda and abbreviation
+# sign punctuation marks pasted from
+# Mandaic and Devanagari text U+085E,
+# U+0964, U+0965 and U+0970 -- all 4
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Mandaic and Devanagari marks, digits
 # and letters around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
@@ -1164,6 +1184,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011c70\U00011c71"
     r"\U00016fe2\u00a1\u00bf\u05be\u05c0\u05c3\u05c6"
     r"\u0609\u060a\u060c\u060d\u061b\u061d\u061e\u061f"
+    r"\u066a\u066b\u066c\u066d\u06d4\u085e\u0964\u0965\u0970"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1613,7 +1634,17 @@ def _normalise_label(label: str) -> str:
     # triple dot and question punctuation
     # marks (the Arabic combining marks,
     # letter mark and letters around
-    # them stay).
+    # them stay), the Arabic percent,
+    # decimal separator, thousands
+    # separator, five pointed star and
+    # full stop punctuation marks (the
+    # Arabic digits and letters around
+    # them stay), and the Mandaic
+    # punctuation and Devanagari danda,
+    # double danda and abbreviation sign
+    # punctuation marks (the Mandaic and
+    # Devanagari marks, digits and
+    # letters around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
