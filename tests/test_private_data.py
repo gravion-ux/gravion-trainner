@@ -12364,7 +12364,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu tuesday",
              "label": "customer \u20a8 support"},
             {"text": "cafe menu guard0",
-             "label": "customer \u2038 support"},
+             "label": "customer \u204f support"},
             {"text": "cafe menu guard1",
              "label": "customer \u0332 support"},
             {"text": "cafe menu guard2",
@@ -12381,11 +12381,192 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \u2038 support": 1, "customer \u0332 support": 1, "customer \u0300 support": 1, "customer \u0301 support": 1,
+                          "customer \u204f support": 1, "customer \u0332 support": 1, "customer \u0300 support": 1, "customer \u0301 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2017" "\u2035",
                       "\u2035" "\u2017",
                       "\u2017" "\u2035" "\u2017"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+
+
+    def test_label_caret_interrobang_punctuation_separators_merge(self):
+        # Regression: the caret and
+        # interrobang punctuation marks
+        # U+2038 and U+203D loaded as
+        # labels distinct from "customer
+        # support", splitting one class
+        # across phantom labels; neither of
+        # the 2 assigned forms folded. Both
+        # are standalone punctuation and
+        # neither expands through NFKC to
+        # letters or numbers, so they fold;
+        # the reversed semicolon, modifier
+        # letter and combining marks around
+        # them stay part of the label, as do
+        # the enclosed alphanumeric and
+        # ideographic forms, the rupee sign
+        # and the Kangxi radicals.
+        seps = ["\u2038", "\u203d"]
+        self.assertEqual(len(seps), 2)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 2, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u2038" "customer" "\u203d"
+                      "support" "\u2038"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\u2038" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\u203d" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\u203d" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \u204f support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \u02c4 support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \u0332 support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \u00b4 support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer \u204f support": 1, "customer \u02c4 support": 1, "customer \u0332 support": 1, "customer \u0301 support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\u2038" "\u203d",
+                      "\u203d" "\u2038",
+                      "\u2038" "\u203d" "\u2038"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+
+
+    def test_label_quill_bracket_tironian_reversed_pilcrow_bullet_punctuation_separators_merge(self):
+        # Regression: the left and right
+        # square bracket with quill,
+        # Tironian sign et, reversed
+        # pilcrow sign and black leftwards
+        # and rightwards bullet punctuation
+        # marks U+2045, U+2046, U+204A,
+        # U+204B, U+204C and U+204D loaded
+        # as labels distinct from "customer
+        # support", splitting one class
+        # across phantom labels; none of
+        # the 6 assigned forms folded. All
+        # are standalone punctuation and none
+        # expands through NFKC to letters or
+        # numbers, so they fold; the
+        # reversed semicolon, close up, two
+        # asterisks aligned vertically and
+        # swung dash punctuation marks around
+        # them stay part of the label, as do
+        # the enclosed alphanumeric and
+        # ideographic forms, the rupee sign
+        # and the Kangxi radicals.
+        seps = ["\u2045", "\u2046", "\u204a", "\u204b", "\u204c", "\u204d"]
+        self.assertEqual(len(seps), 6)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 6, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u2045" "customer" "\u2046"
+                      "support" "\u2045"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\u2045" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\u2046" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\u2046" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \u204f support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \u2050 support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \u2051 support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \u2053 support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer \u204f support": 1, "customer \u2050 support": 1, "customer \u2051 support": 1, "customer \u2053 support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\u2045" "\u2046",
+                      "\u2046" "\u2045",
+                      "\u2045" "\u2046" "\u2045"):
             with self.assertRaisesRegex(PrivateDataError, "label"):
                 PrivateClassifier().fit(
                     [{"text": "refund invoice", "label": label}]

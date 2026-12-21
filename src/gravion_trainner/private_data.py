@@ -1138,7 +1138,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # the reversed double and triple
 # primes expand only to U+2035);
 # the caret and combining marks
-# around them stay.
+# around them stay. So do the caret
+# and interrobang punctuation marks
+# U+2038 and U+203D -- both assigned
+# forms standalone punctuation,
+# neither expanding through NFKC to
+# letters or numbers; the reversed
+# semicolon, modifier letter and
+# combining marks around them stay.
+# So do the left and right square
+# bracket with quill, Tironian sign
+# et, reversed pilcrow sign and black
+# leftwards and rightwards bullet
+# punctuation marks U+2045, U+2046,
+# U+204A, U+204B, U+204C and U+204D
+# -- all 6 assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# reversed semicolon, close up, two
+# asterisks aligned vertically and
+# swung dash punctuation marks around
+# them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1235,6 +1255,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u066a\u066b\u066c\u066d\u06d4\u085e\u0964\u0965\u0970"
     r"\u09fd\u0a76\u0af0\u0c77\u0c84\u0df4\u10fb"
     r"\u1400\u166e\u169b\u169c\u16eb-\u16ed\u2017\u2035\u0333"
+    r"\u2038\u203d\u2045\u2046\u204a-\u204d"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1716,7 +1737,19 @@ def _normalise_label(label: str) -> str:
     # them stay), and the double low line
     # and reversed prime punctuation
     # marks (the caret and combining
-    # marks around them stay).
+    # marks around them stay), the caret
+    # and interrobang punctuation marks
+    # (the reversed semicolon, modifier
+    # letter and combining marks around
+    # them stay), and the left and right
+    # square bracket with quill, Tironian
+    # sign et, reversed pilcrow sign and
+    # black leftwards and rightwards
+    # bullet punctuation marks (the
+    # reversed semicolon, close up, two
+    # asterisks aligned vertically and
+    # swung dash punctuation marks around
+    # them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
