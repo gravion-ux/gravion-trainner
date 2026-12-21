@@ -1230,6 +1230,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # Slavonic asterisk, Cyrillic kavyka
 # and Bamum punctuation marks around
 # them stay.
+# So do the Slavonic asterisk and
+# Cyrillic kavyka punctuation marks
+# U+A673 and U+A67E -- both assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Bamum semicolon, Bamum
+# question mark and Devanagari
+# punctuation marks around them stay.
+# So do the Bamum njaemli, Bamum full
+# stop, Bamum colon and Bamum comma
+# punctuation marks U+A6F2, U+A6F3,
+# U+A6F4 and U+A6F5 -- all 4 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters or
+# numbers; the Bamum semicolon, Bamum
+# question mark and Devanagari
+# punctuation marks around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1330,6 +1347,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u204f-\u2051\u2053\u2055\u2056\u2058-\u205e"
     r"\u2cf9-\u2cfc\u2cfe\u2cff\u2d70\u30a0"
     r"\ua4fe\ua4ff\ua60d-\ua60f"
+    r"\ua673\ua67e\ua6f2-\ua6f5"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1862,7 +1880,17 @@ def _normalise_label(label: str) -> str:
     # full stop and Vai question mark
     # punctuation marks (the Slavonic
     # asterisk, Cyrillic kavyka and Bamum
-    # punctuation marks around them stay).
+    # punctuation marks around them stay),
+    # the Slavonic asterisk and Cyrillic
+    # kavyka punctuation marks (the Bamum
+    # semicolon, Bamum question mark and
+    # Devanagari punctuation marks around
+    # them stay), and the Bamum njaemli,
+    # Bamum full stop, Bamum colon and
+    # Bamum comma punctuation marks (the
+    # Bamum semicolon, Bamum question
+    # mark and Devanagari punctuation
+    # marks around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
