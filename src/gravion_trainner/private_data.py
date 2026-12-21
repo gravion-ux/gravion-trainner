@@ -974,7 +974,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters
 # or numbers; the Dives Akuru
 # letters, combining marks and
-# digits around them stay.
+# digits around them stay. So does
+# the Nandinagari punctuation mark
+# pasted from Nandinagari text
+# U+119E2 -- the 1 assigned form
+# standalone punctuation, not
+# expanding through NFKC to letters
+# or numbers; the Nandinagari
+# letters and combining marks
+# around it stay. So do the
+# Zanabazar punctuation marks
+# pasted from Zanabazar text
+# U+11A3F-U+11A46 -- all 8 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Zanabazar letters
+# and combining marks around them
+# stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1061,6 +1077,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U000114c6\U00011641-\U00011643"
     r"\U000116b9\U0001173c-\U0001173e"
     r"\U0001183b\U00011944-\U00011946"
+    r"\U000119e2\U00011a3f-\U00011a46"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1464,10 +1481,17 @@ def _normalise_label(label: str) -> str:
     # stay), the Dogra punctuation
     # mark (the Dogra letters and
     # combining marks around it stay),
-    # and the Dives Akuru punctuation
+    # the Dives Akuru punctuation
     # marks (the Dives Akuru letters,
     # combining marks and digits
-    # around them stay).
+    # around them stay), the
+    # Nandinagari punctuation mark
+    # (the Nandinagari letters and
+    # combining marks around it stay),
+    # and the Zanabazar punctuation
+    # marks (the Zanabazar letters and
+    # combining marks around them
+    # stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
