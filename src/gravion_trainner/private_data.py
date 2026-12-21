@@ -929,6 +929,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC to letters or
 # numbers; the Newa letters,
 # combining marks and digits around
+# them stay. So does the Tirhuta
+# punctuation mark pasted from
+# Tirhuta text U+114C6 -- the 1
+# assigned form standalone
+# punctuation, not expanding through
+# NFKC to letters or numbers; the
+# Tirhuta letters, combining marks
+# and digits around it stay. So do
+# the Modi punctuation marks pasted
+# from Modi text U+11641-U+11643 --
+# all 3 assigned forms standalone
+# punctuation, none expanding
+# through NFKC to letters or
+# numbers; the Modi letters,
+# combining marks and digits around
 # them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
@@ -1013,6 +1028,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U000111c5-\U000111c8\U000111cd\U000111db"
     r"\U000111dd-\U000111df\U00011238-\U0001123d"
     r"\U000112a9\U0001144b-\U0001144f\U0001145a\U0001145b\U0001145d"
+    r"\U000114c6\U00011641-\U00011643"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1400,6 +1416,12 @@ def _normalise_label(label: str) -> str:
     # letters around it stay), and the
     # Newa punctuation marks (the Newa
     # letters, combining marks and
+    # digits around them stay), the
+    # Tirhuta punctuation mark (the
+    # Tirhuta letters, combining marks
+    # and digits around it stay), and
+    # the Modi punctuation marks (the
+    # Modi letters, combining marks and
     # digits around them stay).
     # A
     # label of only separators is no label at all, and a
