@@ -990,6 +990,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expanding through NFKC to letters
 # or numbers; the Zanabazar letters
 # and combining marks around them
+# stay. So do the Soyombo
+# punctuation marks pasted from
+# Soyombo text U+11A9A-U+11A9C and
+# U+11A9E-U+11AA2 -- all 8 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Soyombo letters
+# (including the pluta U+11A9D
+# between them) and combining marks
+# around them stay. So do the
+# Devanagari Extended-A punctuation
+# marks pasted from Devanagari text
+# U+11B00-U+11B09 -- all 10 assigned
+# forms standalone punctuation, none
+# expanding through NFKC to letters
+# or numbers; the Devanagari letters
+# and combining marks around them
 # stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
@@ -1078,6 +1095,8 @@ _LABEL_SEPARATORS = re.compile(
     r"\U000116b9\U0001173c-\U0001173e"
     r"\U0001183b\U00011944-\U00011946"
     r"\U000119e2\U00011a3f-\U00011a46"
+    r"\U00011a9a-\U00011a9c\U00011a9e-\U00011aa2"
+    r"\U00011b00-\U00011b09"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1488,10 +1507,17 @@ def _normalise_label(label: str) -> str:
     # Nandinagari punctuation mark
     # (the Nandinagari letters and
     # combining marks around it stay),
-    # and the Zanabazar punctuation
+    # the Zanabazar punctuation
     # marks (the Zanabazar letters and
     # combining marks around them
-    # stay).
+    # stay), the Soyombo punctuation
+    # marks (the Soyombo letters,
+    # including the pluta between them,
+    # and combining marks around them
+    # stay), and the Devanagari
+    # Extended-A punctuation marks (the
+    # Devanagari letters and combining
+    # marks around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
