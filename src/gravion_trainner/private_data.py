@@ -1113,6 +1113,32 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # Telugu, Kannada, Sinhala and
 # Georgian letters, marks and
 # fraction digits around them stay.
+# So do the Canadian syllabics hyphen
+# and full stop, Ogham feather and
+# reversed feather, and Runic single,
+# multiple and cross punctuation
+# marks pasted from Canadian
+# syllabics, Ogham and Runic text
+# U+1400, U+166E, U+169B, U+169C,
+# U+16EB, U+16EC and U+16ED -- all 7
+# assigned forms standalone
+# punctuation, none expanding through
+# NFKC to letters or numbers; the
+# Canadian syllabics, Ogham and Runic
+# letters, signs and number around
+# them stay. So do the double low
+# line and reversed prime punctuation
+# marks U+2017 and U+2035 -- both
+# assigned forms standalone
+# punctuation, neither expanding
+# through NFKC to letters or numbers
+# (U+2017 expands only to a space and
+# the combining double low line
+# U+0333, which folds with it, and
+# the reversed double and triple
+# primes expand only to U+2035);
+# the caret and combining marks
+# around them stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1208,6 +1234,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\u0609\u060a\u060c\u060d\u061b\u061d\u061e\u061f"
     r"\u066a\u066b\u066c\u066d\u06d4\u085e\u0964\u0965\u0970"
     r"\u09fd\u0a76\u0af0\u0c77\u0c84\u0df4\u10fb"
+    r"\u1400\u166e\u169b\u169c\u16eb-\u16ed\u2017\u2035\u0333"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -1678,8 +1705,18 @@ def _normalise_label(label: str) -> str:
     # Georgian paragraph separator
     # punctuation marks (the Telugu,
     # Kannada, Sinhala and Georgian
-    # letters, marks and fraction
-    # digits around them stay).
+    # Georgian letters, marks and fraction
+    # digits around them stay), the
+    # Canadian syllabics hyphen and full
+    # stop, Ogham feather and reversed
+    # feather, and Runic single, multiple
+    # and cross punctuation marks (the
+    # Canadian syllabics, Ogham and Runic
+    # letters, signs and number around
+    # them stay), and the double low line
+    # and reversed prime punctuation
+    # marks (the caret and combining
+    # marks around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
