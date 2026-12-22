@@ -1926,6 +1926,50 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # linking mark U+3190 and circled
 # human figure U+1F16F encode no
 # letter or word and still fold above.
+# The squared Latin other symbols
+# U+1F130-U+1F14F likewise deliberately
+# do not fold: all 32 assigned forms
+# expand through NFKC to the capital
+# letter or letters each encloses --
+# the 26 single letters A-Z plus HV,
+# MV, SD, SS, PPV and WC -- joined to
+# their neighbours and casefolded with
+# the rest of the label, with no
+# case-only pairs and no internal
+# separator in any expansion, so the
+# 32 forms load as 32 distinct labels
+# and folding would erase label text
+# and merge distinct classes. They
+# stay part of the label, the next 32
+# of the 197 other symbols that expand
+# through NFKC and stay, leaving 165
+# unpinned; the ideographic annotation
+# linking mark U+3190 and circled
+# human figure U+1F16F encode no
+# letter or word and still fold above.
+# The parenthesized Hangul other
+# symbols U+3200-U+321E likewise
+# deliberately do not fold: all 31
+# assigned forms expand through NFKC
+# to a parenthesized Hangul jamo,
+# syllable or Korean word, and the
+# parentheses in each expansion fold
+# to spaces, so the Hangul text stays
+# as its own word between its
+# neighbours and the spaced and
+# unspaced spellings load as the same
+# label, with no case-only pairs, so
+# the 31 forms load as 31 distinct
+# labels and folding the symbols
+# themselves would erase label text
+# and merge distinct classes. They
+# stay part of the label, the next 31
+# of the 165 other symbols that expand
+# through NFKC and stay, leaving 134
+# unpinned; the Korean standard symbol
+# U+327F and circled postal mark
+# U+3036 encode no letter or word and
+# still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
