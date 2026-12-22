@@ -2248,6 +2248,36 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # complete the Sm fold set at 933 forms; the 15 meaning-
 # bearing math symbols above, including the not sign and
 # its fullwidth form, still stay.
+# The last space, line and paragraph separators that fold
+# are the no-break space U+00A0, ogham space mark U+1680,
+# en and em quads U+2000-U+2001, en, em, three-per-em,
+# four-per-em, six-per-em, figure, punctuation, thin and
+# hair spaces U+2002-U+200A, line separator U+2028,
+# paragraph separator U+2029, narrow no-break space
+# U+202F and medium mathematical space U+205F: each folds
+# only incidentally through the whitespace class below
+# (14 also expand through NFKC to the space U+0020; the
+# ogham space mark and the line and paragraph separators
+# do not), so narrowing the class would silently split
+# one class. They complete the Z fold set at 19 forms;
+# no separator stays, and the space and ideographic
+# space U+3000 were already pinned.
+# The last open and close punctuation brackets that fold
+# only through NFKC are the superscript left and right
+# parentheses U+207D-U+207E, subscript left and right
+# parentheses U+208D-U+208E, fullwidth left and right
+# square brackets U+FF3B and U+FF3D, fullwidth left and
+# right curly brackets U+FF5B and U+FF5D, fullwidth left
+# and right white parentheses U+FF5F-U+FF60 and
+# halfwidth left and right corner brackets
+# U+FF62-U+FF63: none is matched directly below and each
+# expands through NFKC to a bracket separator already
+# folded (parenthesis, square, curly, white or corner
+# bracket), so removing a target would silently split
+# one class. They complete the Ps/Pe fold set at 156
+# forms; no bracket stays, and the fullwidth parentheses
+# U+FF08-U+FF09 were the only NFKC-only brackets already
+# pinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
