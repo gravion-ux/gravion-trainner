@@ -1713,6 +1713,26 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # human figure U+1F16F and mask work
 # symbol U+1F1AD encode no letter or
 # word and still fold above.
+# The circled CC U+1F16D, circled C
+# with overlaid backslash U+1F16E and
+# negative squared forms U+1F170-
+# U+1F18F (34 assigned), and the
+# squared word and abbreviation forms
+# U+1F191-U+1F1AC (28 assigned),
+# likewise deliberately do not fold:
+# all 62 are standalone other symbols
+# with no NFKC expansion, but each
+# encodes the letter, word, number or
+# abbreviation it encloses, so folding
+# would erase label text and merge
+# distinct classes. They stay part of
+# the label; the neighbouring circled
+# human figure U+1F16F and mask work
+# symbol U+1F1AD encode no letter or
+# word and still fold above, and the
+# square DJ U+1F190 still expands
+# through NFKC to the letters it
+# abbreviates.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
