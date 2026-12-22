@@ -1888,6 +1888,44 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # mark U+3190 and circled human
 # figure U+1F16F encode no letter or
 # word and still fold above.
+# The circled ideograph other symbols
+# U+328A-U+32B0 likewise deliberately
+# do not fold: all 39 assigned forms
+# expand through NFKC to the single
+# ideograph each encloses, joined to
+# its neighbours, with no case-only
+# pairs and no internal separator in
+# any expansion, so the 39 forms load
+# as 39 distinct labels and folding
+# would erase label text and merge
+# distinct classes. They stay part of
+# the label, the next 39 of the 280
+# other symbols that expand through
+# NFKC and stay, leaving 241 unpinned;
+# the Korean standard symbol U+327F
+# and circled postal mark U+3036
+# encode no letter or word and still
+# fold above.
+# The squared CJK ideograph other
+# symbols U+1F210-U+1F23B likewise
+# deliberately do not fold: all 44
+# assigned forms expand through NFKC
+# to the single character each
+# encloses -- 43 ideographs and the
+# squared katakana de U+1F213 --
+# joined to its neighbours, with no
+# case-only pairs and no internal
+# separator in any expansion, so the
+# 44 forms load as 44 distinct labels
+# and folding would erase label text
+# and merge distinct classes. They
+# stay part of the label, the next 44
+# of the 241 other symbols that expand
+# through NFKC and stay, leaving 197
+# unpinned; the ideographic annotation
+# linking mark U+3190 and circled
+# human figure U+1F16F encode no
+# letter or word and still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
