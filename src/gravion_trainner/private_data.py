@@ -1675,6 +1675,29 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expand through NFKC to a space and
 # a combining accent, and the Greek
 # lower numeral sign U+0375 stay.
+# So do the Latin modifier symbols
+# U+A720, U+A721, U+A789, U+A78A,
+# U+AB5B, U+AB6A and U+AB6B -- all 7
+# assigned standalone modifier symbols
+# in the Latin Extended blocks, none
+# expanding through NFKC to letters
+# or numbers and none encoding a
+# letter or word, the same way the
+# spacing modifier symbols above
+# fold; the modifier and Latin
+# letters around them and the Greek
+# lower numeral sign U+0375 stay.
+# So do the Arabic presentation-form
+# symbols U+FBB2-U+FBC2 -- all 17
+# assigned standalone dot, bar, ring,
+# small tah and wasla symbols, none
+# expanding through NFKC to letters
+# or numbers and none encoding a
+# letter or word; the Arabic letters
+# around them, the Arabic raised
+# round dot U+0888, a meaning-bearing
+# orthographic dot, and the Greek
+# lower numeral sign U+0375 stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1783,7 +1806,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
     r"\u07f6\u09fa\u0b70\u0bf3-\u0bf8\u0bfa"
-    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf\u0fc0-\u0fc5\u0fc7-\u0fcc\u0fce\u0fcf\u0fd5-\u0fd8\u109e\u109f\u1390-\u1399\u166d\u1940\u19de\u19df\u19e0-\u19ff\u1b61-\u1b6a\u1b74-\u1b7c\u2104\u2108\u2114\u2117\u211e\u211f\u2123\u2125\u2127\u2129\u212e\u213a\u214a\u214c\u214d\u214f\u218a\u218b\u2ce5-\u2cea\u3190\u3191\ua828-\ua82b\u327f\ua836\ua837\ua839\uaa77-\uaa79\ufd40-\ufd4f\ufdcf\ufdfd-\ufdff\ufffc\ufffd\U00010877\U00010878\U00010ac8\U0001173f\U00011fd5-\U00011fdc\U00011fe1-\U00011ff1\U00016b3c-\U00016b3f\U00016b45\U0001bc9c\U0001e14f\U0001ecac\U0001ed2e\U0001f10d-\U0001f10f\U0001f12f\U0001f16f\U0001f1ad\u02c2-\u02c5\u02d2-\u02d7\u02de\u02df\u02e5-\u02eb\u02ed\u02ef-\u02ff"
+    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf\u0fc0-\u0fc5\u0fc7-\u0fcc\u0fce\u0fcf\u0fd5-\u0fd8\u109e\u109f\u1390-\u1399\u166d\u1940\u19de\u19df\u19e0-\u19ff\u1b61-\u1b6a\u1b74-\u1b7c\u2104\u2108\u2114\u2117\u211e\u211f\u2123\u2125\u2127\u2129\u212e\u213a\u214a\u214c\u214d\u214f\u218a\u218b\u2ce5-\u2cea\u3190\u3191\ua828-\ua82b\u327f\ua836\ua837\ua839\uaa77-\uaa79\ufd40-\ufd4f\ufdcf\ufdfd-\ufdff\ufffc\ufffd\U00010877\U00010878\U00010ac8\U0001173f\U00011fd5-\U00011fdc\U00011fe1-\U00011ff1\U00016b3c-\U00016b3f\U00016b45\U0001bc9c\U0001e14f\U0001ecac\U0001ed2e\U0001f10d-\U0001f10f\U0001f12f\U0001f16f\U0001f1ad\u02c2-\u02c5\u02d2-\u02d7\u02de\u02df\u02e5-\u02eb\u02ed\u02ef-\u02ff\ua720\ua721\ua789\ua78a\uab5b\uab6a\uab6b\ufbb2-\ufbc2"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -2501,7 +2524,14 @@ def _normalise_label(label: str) -> str:
     # modifier letters, the combining-
     # accent expansions and the Greek
     # lower numeral sign around them
-    # stay).
+    # stay), the Latin modifier symbols
+    # (the modifier and Latin letters
+    # and the Greek lower numeral sign
+    # around them stay), and the Arabic
+    # presentation-form symbols (the
+    # Arabic letters, the Arabic raised
+    # round dot and the Greek lower
+    # numeral sign around them stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated
