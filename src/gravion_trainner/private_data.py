@@ -2178,6 +2178,44 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # U+3190 and circled human figure
 # U+1F16F encode no letter or word
 # and still fold above.
+# The musical-note other symbols fold
+# as label separators: the 13 named
+# forms are quarter note U+2669,
+# eighth note U+266A, beamed eighth
+# notes U+266B, beamed sixteenth
+# notes U+266C, music flat sign
+# U+266D, music natural sign U+266E,
+# musical keyboard with jacks
+# U+1F398, beamed ascending musical
+# notes U+1F39C, beamed descending
+# musical notes U+1F39D, musical
+# note U+1F3B5, multiple musical
+# notes U+1F3B6, musical keyboard
+# U+1F3B9 and musical score U+1F3BC.
+# They fold through the broad
+# miscellaneous-symbols and
+# pictographs ranges below and none
+# expands through NFKC to letters or
+# numbers, so all 13 load as one
+# label; the neighbouring music
+# sharp sign U+266F is a math symbol
+# and folds with those below.
+# The last spacing modifier symbols
+# that fold are Greek varia U+1FEF,
+# fullwidth circumflex accent U+FF3E
+# and fullwidth grave accent U+FF40:
+# none is matched directly below and
+# each folds only through NFKC, the
+# varia and fullwidth grave to the
+# grave accent U+0060 and the
+# fullwidth circumflex to the
+# circumflex accent U+005E, so
+# removing either target would
+# silently split one class. They
+# complete the Sk fold set at 94
+# forms; the diaeresis, macron and
+# breve, which expand to a space and
+# a combining accent, still stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
