@@ -2119,6 +2119,65 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # recording copyright U+2117 encode
 # no letter or word and still fold
 # above.
+# The radical, partnership and raised
+# other symbols likewise deliberately
+# do not fold: the 6 assigned forms
+# that expand through NFKC are CJK
+# radical mother U+2E9F, CJK radical
+# c-simplified turtle U+2EF3,
+# partnership sign U+3250 and raised
+# MC U+1F16A, MD U+1F16B and MR
+# U+1F16C signs. The radicals expand
+# to the single ideograph each stands
+# for and the partnership and raised
+# signs to the letters they abbreviate
+# (PTE, MC, MD, MR), all joined to
+# their neighbours casefolded, so the
+# spaced spelling stays distinct from
+# the joined one; with no case-only
+# pairs and no internal separator in
+# any expansion, the 6 forms load as
+# 6 distinct labels and folding the
+# symbols themselves would erase label
+# text and merge distinct classes.
+# They stay part of the label, the
+# next 6 of the 12 other symbols that
+# expand through NFKC and stay,
+# leaving 6 unpinned; the neighbouring
+# CJK radical death U+2E9E and circled
+# human figure U+1F16F encode no
+# letter or word and still fold above.
+# The square DJ, square kana and
+# circled ideograph advantage/accept
+# other symbols likewise deliberately
+# do not fold: the last 6 assigned
+# forms that expand through NFKC are
+# square DJ U+1F190, square hiragana
+# hoka U+1F200, squared katakana koko
+# U+1F201 and sa U+1F202, and circled
+# ideograph advantage U+1F250 and
+# accept U+1F251. Each expands to the
+# letters, kana or ideograph it
+# stands for (DJ, hoka, koko, sa,
+# advantage and accept ideographs),
+# joined to its neighbours casefolded,
+# so the spaced spelling stays
+# distinct from the joined one; with
+# no case-only pairs and no internal
+# separator in any expansion, the 6
+# forms load as 6 distinct labels and
+# folding the symbols themselves would
+# erase label text and merge distinct
+# classes. They stay part of the
+# label, the last 6 of the 6 other
+# symbols that expand through NFKC
+# and stay, leaving 0 unpinned and
+# completing the So NFKC-expanding
+# stay set at 892 forms; the
+# ideographic annotation linking mark
+# U+3190 and circled human figure
+# U+1F16F encode no letter or word
+# and still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
