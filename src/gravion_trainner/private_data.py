@@ -2216,6 +2216,38 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # forms; the diaeresis, macron and
 # breve, which expand to a space and
 # a combining accent, still stay.
+# The last currency symbols that fold are the fullwidth
+# dollar sign U+FF04, fullwidth cent sign U+FFE0,
+# fullwidth pound sign U+FFE1, fullwidth yen sign U+FFE5
+# and fullwidth won sign U+FFE6: none is matched directly
+# below and each folds only through NFKC, to the dollar
+# sign U+0024, cent sign U+00A2, pound sign U+00A3, yen
+# sign U+00A5 and won sign U+20A9, so removing any target
+# would silently split one class. They complete the Sc
+# fold set at 61 forms; the rupee sign U+20A8 and rial
+# sign U+FDFC, which expand to the text they abbreviate,
+# still stay, and the small dollar sign U+FE69 folds
+# through the small-forms range below.
+# The last math symbols that fold only through NFKC are
+# the superscript plus, minus and equals signs
+# U+207A-U+207C, subscript plus, minus and equals signs
+# U+208A-U+208C, double-struck n-ary summation U+2140,
+# Hebrew letter alternative plus sign U+FB29, fullwidth
+# plus, less-than, equals, greater-than, vertical line and
+# tilde U+FF0B, U+FF1C-U+FF1E, U+FF5C and U+FF5E,
+# halfwidth leftwards, upwards, rightwards and downwards
+# arrows U+FFE9-U+FFEC, and the mathematical bold, italic,
+# bold italic and sans-serif bold nabla and partial
+# differential forms U+1D6C1, U+1D6DB, U+1D6FB, U+1D715,
+# U+1D735, U+1D74F, U+1D76F, U+1D789, U+1D7A9 and U+1D7C3:
+# none is matched directly below and each expands through
+# NFKC to a separator already folded (plus, minus, equals,
+# summation, less-than, greater-than, vertical line,
+# tilde, arrow, nabla or partial differential), so
+# removing a target would silently split one class. They
+# complete the Sm fold set at 933 forms; the 15 meaning-
+# bearing math symbols above, including the not sign and
+# its fullwidth form, still stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
