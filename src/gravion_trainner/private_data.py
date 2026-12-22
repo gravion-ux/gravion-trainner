@@ -2334,6 +2334,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # spelling loads as the same label, but none folds
 # to a separator; the remaining 1965 nonspacing
 # marks that stay are unchanged under NFKC.
+# The spacing combining marks of the Indic blocks
+# U+0900-U+0D7F also stay: the Devanagari 11, Bengali
+# 10, Gurmukhi 4, Gujarati 7, Oriya 9, Tamil 11,
+# Telugu 7, Kannada 15 and Malayalam 12 forms (86 in
+# all) none expand through NFKC and none are matched
+# below, so folding one would erase the vowel or sign
+# its label carries and merge distinct classes; 360
+# of the 446 spacing combining marks that stay remain
+# unpinned.
+# The decimal digits that change under NFKC also stay:
+# the fullwidth digits U+FF10-U+FF19, mathematical
+# bold, double-struck, sans-serif, sans-serif bold
+# and monospace digits U+1D7CE-U+1D7FF and segmented
+# digits U+1FBF0-U+1FBF9 (70 forms) canonicalise to
+# their plain ASCII digits, so the styled and plain
+# spellings load as the same label, but none folds to
+# a separator; the remaining 610 decimal digits that
+# stay are unchanged under NFKC.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
