@@ -1733,6 +1733,43 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # square DJ U+1F190 still expands
 # through NFKC to the letters it
 # abbreviates.
+# The rounded symbols for fu, lu, shou,
+# xi, shuangxi and cai U+1F260-U+1F265
+# likewise deliberately do not fold:
+# all 6 assigned forms are standalone
+# other symbols with no NFKC expansion,
+# but each encodes the word it names,
+# so folding would erase label text and
+# merge distinct classes. They stay
+# part of the label, completing the
+# 120 standalone other symbols with no
+# NFKC expansion that stay; the
+# neighbouring circled human figure
+# U+1F16F encodes no letter or word and
+# still folds above, and the circled
+# ideograph forms U+1F250 and U+1F251
+# still expand through NFKC to the
+# ideographs they enclose.
+# The 31 modifier symbols that do not
+# fold likewise stay part of the label:
+# 29 of them expand through NFKC to a
+# space and one or two combining
+# accents (the diaeresis, macron, acute,
+# cedilla and spacing accent forms, the
+# Greek tonos and breathing forms, the
+# katakana-hiragana sound marks and the
+# fullwidth macron), so the accent each
+# carries stays distinct the same way
+# accents in words stay distinct, and
+# spellings expanding to the same
+# accent sequence are one label. The
+# remaining 2, the Greek lower numeral
+# sign U+0375 and the Arabic raised
+# round dot U+0888, do not expand
+# through NFKC and are meaning-bearing
+# marks. The standalone spacing
+# modifier symbols around them encode
+# no accent and still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
