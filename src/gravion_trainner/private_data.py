@@ -2062,6 +2062,63 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # annotation linking mark U+3190 and
 # reverse mark U+3191 expand to no
 # letter or word and still fold above.
+# The tortoise shell bracketed CJK
+# other symbols U+1F240-U+1F248
+# likewise deliberately do not fold:
+# all 9 assigned forms expand through
+# NFKC to the tortoise shell brackets
+# U+3014/U+3015 around the single
+# ideograph each encloses -- origin,
+# three, two, safety, point, strike,
+# steal, victory and defeat. The
+# brackets are separators and fold to
+# spaces, so each ideograph stays as
+# its own word between its neighbours
+# and the spaced and unspaced
+# spellings load as the same label;
+# with no case-only pairs, the 9 forms
+# load as 9 distinct labels and
+# folding the symbols themselves would
+# erase label text and merge distinct
+# classes. They stay part of the
+# label, the next 9 of the 32 other
+# symbols that expand through NFKC
+# and stay, leaving 23 unpinned; the
+# ideographic annotation linking mark
+# U+3190 and circled human figure
+# U+1F16F encode no letter or word
+# and still fold above.
+# The letterlike other symbols
+# likewise deliberately do not fold:
+# the 11 assigned forms that expand
+# through NFKC are account of U+2100,
+# addressed to the subject U+2101,
+# degree Celsius U+2103, care of
+# U+2105, cada una U+2106, degree
+# Fahrenheit U+2109, numero sign
+# U+2116, service mark U+2120,
+# telephone sign U+2121, trade mark
+# sign U+2122 and facsimile sign
+# U+213B. The slash in the a/c, a/s,
+# c/o and c/u expansions and the
+# degree sign in the Celsius and
+# Fahrenheit expansions fold to
+# spaces, while the numero, service,
+# telephone, trade and facsimile
+# expansions join their neighbours
+# casefolded; with no case-only
+# pairs, the 11 forms load as 11
+# distinct labels and folding the
+# symbols themselves would erase label
+# text and merge distinct classes.
+# They stay part of the label, the
+# next 11 of the 23 other symbols
+# that expand through NFKC and stay,
+# leaving 12 unpinned; the centre
+# line symbol U+2104 and sound
+# recording copyright U+2117 encode
+# no letter or word and still fold
+# above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
