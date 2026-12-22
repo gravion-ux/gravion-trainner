@@ -2278,6 +2278,38 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # forms; no bracket stays, and the fullwidth parentheses
 # U+FF08-U+FF09 were the only NFKC-only brackets already
 # pinned.
+# The last other punctuation marks that fold are the
+# Greek question mark U+037E, Greek ano teleia U+0387,
+# one and two dot leaders U+2024-U+2025, horizontal
+# ellipsis U+2026, triple prime U+2034, reversed
+# double and triple primes U+2036-U+2037, double
+# exclamation mark U+203C, overline U+203E, double
+# question mark U+2047, question exclamation mark
+# U+2048, exclamation question mark U+2049, quadruple
+# prime U+2057, Meetei Mayek cheikhan U+AAF0,
+# fullwidth quotation mark U+FF02, fullwidth percent
+# sign U+FF05, fullwidth apostrophe U+FF07, fullwidth
+# asterisk U+FF0A, fullwidth full stop U+FF0E,
+# fullwidth solidus U+FF0F, fullwidth question mark
+# U+FF1F, halfwidth ideographic full stop U+FF61 and
+# halfwidth ideographic comma U+FF64: only the
+# cheikhan is matched directly below and the other 23
+# expand through NFKC to separators already folded,
+# so removing a target would silently split one
+# class. They complete the Po fold set at 628 forms;
+# no other punctuation stays.
+# The last dash punctuation mark that folds is the
+# fullwidth hyphen-minus U+FF0D, expanding through
+# NFKC to the hyphen-minus, completing the Pd fold
+# set at 26 forms with no dash staying. The only
+# combining marks that fold are the musical symbol
+# combining stem U+1D165 and combining flags
+# U+1D16E-U+1D172 and the combining overline U+0305,
+# combining double low line U+0333 and combining
+# long solidus overlay U+0338, matched directly
+# below (the nonspacing three as expansion marks);
+# they complete the Mc and Mn fold sets at 6 and 3
+# forms, and the remaining combining marks stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
