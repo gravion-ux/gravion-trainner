@@ -2310,6 +2310,30 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # below (the nonspacing three as expansion marks);
 # they complete the Mc and Mn fold sets at 6 and 3
 # forms, and the remaining combining marks stay.
+# No enclosing combining mark folds: all 13 assigned
+# forms (the combining Cyrillic hundred thousands
+# sign U+0488 and millions sign U+0489, combining
+# parentheses overlay U+1ABE, combining enclosing
+# circle U+20DD, square U+20DE, diamond U+20DF,
+# circle backslash U+20E0, screen U+20E2, keycap
+# U+20E3 and upward pointing triangle U+20E4, and
+# the combining Cyrillic ten millions sign U+A670,
+# hundred millions sign U+A671 and thousand millions
+# sign U+A672) stay part of the label, none
+# expanding through NFKC and none matched below, so
+# folding one would erase the enclosure its label
+# carries and merge distinct classes.
+# The nonspacing combining marks that change under
+# NFKC also stay: the combining grave tone mark
+# U+0340, acute tone mark U+0341, Greek koronis
+# U+0343 and Greek dialytika tonos U+0344, and the
+# Tibetan vowel signs and subjoined letters U+0F73,
+# U+0F75-U+0F79, U+0F81, U+0F93, U+0F9D, U+0FA2,
+# U+0FA7, U+0FAC and U+0FB9 (17 forms) canonicalise
+# to their decomposed spellings, so the canonical
+# spelling loads as the same label, but none folds
+# to a separator; the remaining 1965 nonspacing
+# marks that stay are unchanged under NFKC.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
