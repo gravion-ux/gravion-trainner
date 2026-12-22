@@ -2399,6 +2399,35 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # case folding, but none folds to a separator;
 # the remaining 201 letter numbers that stay are
 # unchanged under NFKC.
+# The spacing combining marks of the Lepcha
+# through Meetei Mayek blocks U+1C24-U+ABFF,
+# the next range after the Tagalog through
+# Batak blocks, also stay: the Lepcha 10,
+# Vedic 2, Hangul tone mark 2, Syloti Nagri
+# 3, Saurashtra 18, Rejang 2, Javanese 8,
+# Cham 5, Myanmar extended 2 and Meetei
+# Mayek 11 forms (63 in all) none expand
+# through NFKC and none are matched below,
+# so folding one would erase the vowel,
+# sign or subjoined letter its label carries
+# and merge distinct classes; 186 of the 446
+# spacing combining marks that stay remain
+# unpinned.
+# The letter numbers of the basic
+# multilingual plane that stay unchanged
+# under NFKC also stay: the Runic symbols 3
+# (U+16EE-U+16F0), Roman numeral late and
+# early forms 7 (U+2180-U+2182,
+# U+2185-U+2188), ideographic number zero
+# and Hangzhou numerals 10 (U+3007,
+# U+3021-U+3029) and Bamum letters 10
+# (U+A6E6-U+A6EF) forms (30 in all) none
+# expand through NFKC and none are matched
+# below, so folding one would erase the
+# number its label carries and merge
+# distinct classes; 171 of the 201 letter
+# numbers that stay unchanged under NFKC
+# remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
