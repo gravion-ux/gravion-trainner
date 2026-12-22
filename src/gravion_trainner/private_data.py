@@ -1602,6 +1602,25 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # Pahawh Hmong sign other symbols and
 # the remaining other symbols around
 # them stay.
+# So do the Pahawh Hmong sign other
+# symbols U+16B3C-U+16B3F and U+16B45
+# -- all 5 assigned forms standalone
+# other symbols, none expanding through
+# NFKC to letters or numbers; the
+# Duployan sign other symbol and the
+# remaining other symbols around them
+# stay.
+# So do the Duployan sign o with cross,
+# Nyiakeng Puachue Hmong circled ca,
+# Indic Siyaq placeholder and Ottoman
+# Siyaq marratan other symbols U+1BC9C,
+# U+1E14F, U+1ECAC and U+1ED2E -- all 4
+# assigned forms standalone other
+# symbols, none expanding through NFKC
+# to letters or numbers; the circled
+# zero with slash other symbol and the
+# remaining other symbols around them
+# stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1710,7 +1729,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
     r"\u07f6\u09fa\u0b70\u0bf3-\u0bf8\u0bfa"
-    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf\u0fc0-\u0fc5\u0fc7-\u0fcc\u0fce\u0fcf\u0fd5-\u0fd8\u109e\u109f\u1390-\u1399\u166d\u1940\u19de\u19df\u19e0-\u19ff\u1b61-\u1b6a\u1b74-\u1b7c\u2104\u2108\u2114\u2117\u211e\u211f\u2123\u2125\u2127\u2129\u212e\u213a\u214a\u214c\u214d\u214f\u218a\u218b\u2ce5-\u2cea\u3190\u3191\ua828-\ua82b\u327f\ua836\ua837\ua839\uaa77-\uaa79\ufd40-\ufd4f\ufdcf\ufdfd-\ufdff\ufffc\ufffd\U00010877\U00010878\U00010ac8\U0001173f\U00011fd5-\U00011fdc\U00011fe1-\U00011ff1"
+    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf\u0fc0-\u0fc5\u0fc7-\u0fcc\u0fce\u0fcf\u0fd5-\u0fd8\u109e\u109f\u1390-\u1399\u166d\u1940\u19de\u19df\u19e0-\u19ff\u1b61-\u1b6a\u1b74-\u1b7c\u2104\u2108\u2114\u2117\u211e\u211f\u2123\u2125\u2127\u2129\u212e\u213a\u214a\u214c\u214d\u214f\u218a\u218b\u2ce5-\u2cea\u3190\u3191\ua828-\ua82b\u327f\ua836\ua837\ua839\uaa77-\uaa79\ufd40-\ufd4f\ufdcf\ufdfd-\ufdff\ufffc\ufffd\U00010877\U00010878\U00010ac8\U0001173f\U00011fd5-\U00011fdc\U00011fe1-\U00011ff1\U00016b3c-\U00016b3f\U00016b45\U0001bc9c\U0001e14f\U0001ecac\U0001ed2e"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -2396,6 +2415,16 @@ def _normalise_label(label: str) -> str:
     # symbols around them stay), and the
     # Tamil sign other symbols (the
     # Pahawh Hmong sign forms and the
+    # remaining other symbols around
+    # them stay), the Pahawh Hmong sign
+    # other symbols (the Duployan sign
+    # form and the remaining other
+    # symbols around them stay), and the
+    # Duployan sign o with cross, Nyiakeng
+    # Puachue Hmong circled ca, Indic
+    # Siyaq placeholder and Ottoman Siyaq
+    # marratan other symbols (the circled
+    # zero with slash form and the
     # remaining other symbols around
     # them stay).
     # A
