@@ -2377,6 +2377,28 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # that canonicalise alike load as the same label,
 # but none folds to a separator; the remaining 719
 # other numbers that stay are unchanged under NFKC.
+# The spacing combining marks of the Tagalog
+# through Batak blocks U+1700-U+1BFF, the next
+# range after the Sinhala, Tibetan and Myanmar
+# blocks, also stay: the Tagalog 1, Hanunoo 1,
+# Khmer 11, Limbu 15, Buginese 2, Tai Tham 11,
+# Balinese 10, Sundanese 5 and Batak 7 forms (63
+# in all) none expand through NFKC and none are
+# matched below, so folding one would erase the
+# vowel, sign or subjoined letter its label
+# carries and merge distinct classes; 249 of the
+# 446 spacing combining marks that stay remain
+# unpinned.
+# The letter-number forms that change under NFKC
+# also stay: the Roman numerals U+2160-U+216F,
+# small Roman numerals U+2170-U+217F and Hangzhou
+# numerals U+3038-U+303A (35 forms) canonicalise
+# to their plain letter or ideograph spellings,
+# so upper, small and plain spellings that
+# canonicalise alike load as the same label after
+# case folding, but none folds to a separator;
+# the remaining 201 letter numbers that stay are
+# unchanged under NFKC.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
