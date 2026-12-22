@@ -2014,6 +2014,54 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # linking mark U+3190 and circled human
 # figure U+1F16F encode no letter or
 # word and still fold above.
+# The parenthesized ideograph other
+# symbols U+322A-U+3247 likewise
+# deliberately do not fold: the 30
+# assigned forms are the 26
+# parenthesized ideographs
+# U+322A-U+3243 and the four circled
+# ideographs U+3244-U+3247 (question,
+# kindergarten, school and koto).
+# Parentheses in the parenthesized
+# expansions fold to spaces, so each
+# ideograph stays as its own word and
+# the spaced and unspaced spellings
+# load as the same label, while the
+# circled forms expand to the bare
+# ideograph joined to their
+# neighbours; with no case-only pairs,
+# the 30 forms load as 30 distinct
+# labels and folding the symbols
+# themselves would erase label text
+# and merge distinct classes. They
+# stay part of the label, the next 30
+# of the 72 other symbols that expand
+# through NFKC and stay, leaving 42
+# unpinned; the ideographic annotation
+# linking mark U+3190 and circled
+# human figure U+1F16F encode no
+# letter or word and still fold above.
+# The ideographic annotation other
+# symbols U+3196-U+319F likewise
+# deliberately do not fold: all 10
+# assigned forms expand through NFKC
+# to the single ideograph each stands
+# for -- top, middle, bottom, first,
+# second, third, fourth, heaven,
+# earth and man -- joined to their
+# neighbours, with no case-only pairs
+# and no internal separator in any
+# expansion, so the 10 forms load as
+# 10 distinct labels and folding
+# would erase label text and merge
+# distinct classes. They stay part of
+# the label, the next 10 of the 42
+# other symbols that expand through
+# NFKC and stay, leaving 32 unpinned;
+# the neighbouring ideographic
+# annotation linking mark U+3190 and
+# reverse mark U+3191 expand to no
+# letter or word and still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
