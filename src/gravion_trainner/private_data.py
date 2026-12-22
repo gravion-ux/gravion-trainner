@@ -1770,6 +1770,47 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # marks. The standalone spacing
 # modifier symbols around them encode
 # no accent and still fold above.
+# The parenthesized and circled Latin
+# letter other symbols U+249C-U+24E9
+# likewise deliberately do not fold:
+# all 78 assigned forms expand through
+# NFKC to the letter they enclose, the
+# parenthesized forms leaving the
+# letter as its own word once the
+# parentheses fold and the circled forms
+# joining the bare letter to its
+# neighbours, so the 78 forms load as
+# 52 distinct labels and folding would
+# erase label text and merge distinct
+# classes. They stay part of the label,
+# the first 78 of the 892 other symbols
+# that expand through NFKC and stay;
+# the neighbouring circled human figure
+# U+1F16F encodes no letter or word and
+# still folds above, and the circled
+# ideograph forms U+1F250 and U+1F251
+# still expand through NFKC to the
+# ideographs they enclose.
+# The 15 math symbols that do not fold
+# likewise stay part of the label: the
+# not sign U+00AC and its fullwidth
+# form U+FFE2, which expands through
+# NFKC to the same not sign, carry
+# negation; the Greek reversed lunate
+# epsilon symbol U+03F6, the script
+# capital P U+2118, the turned
+# sans-serif capital letters
+# U+2141-U+2144 and the turned
+# ampersand U+214B encode letters; and
+# the Arabic-Indic cube root, fourth
+# root and ray U+0606-U+0608, the
+# commercial minus sign U+2052 and the
+# Arabic mathematical operators
+# U+1EEF0 and U+1EEF1 encode operators,
+# so the 15 forms load as 14 distinct
+# labels. The operator symbols around
+# them encode no letter or word and
+# still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
