@@ -22125,6 +22125,348 @@ class PrivateDataTests(unittest.TestCase):
         self.assertEqual(dict(lone.label_counts),
                          {"0": 1, "account": 1})
 
+    def test_label_sinhala_tibetan_myanmar_spacing_marks_stay(self):
+        # Classification pin (Mc next-range stay revisit):
+        # the spacing combining marks of the Sinhala,
+        # Tibetan and Myanmar blocks U+0D80-U+109F, the
+        # next range after the Indic blocks, stay part
+        # of the label, none folding as a separator.
+        # The 48 forms are the Sinhala 15 (U+0D82-U+0D83,
+        # U+0DCF-U+0DD1, U+0DD8-U+0DDF, U+0DF2-U+0DF3),
+        # Tibetan 3 (U+0F3E-U+0F3F, U+0F7F) and Myanmar
+        # 30 (U+102B-U+102C, U+1031, U+1038,
+        # U+103B-U+103C, U+1056-U+1057, U+1062-U+1064,
+        # U+1067-U+106D, U+1083-U+1084, U+1087-U+108C,
+        # U+108F, U+109A-U+109C). None expands through
+        # NFKC and none is matched directly, so each
+        # joins its neighbours and the spaced spelling
+        # stays distinct from the joined one. There are
+        # no case-only pairs, so the 48 forms load as 48
+        # distinct labels; folding them would erase the
+        # vowel, sign or tone each label carries and
+        # merge distinct classes. They stay like the
+        # Greek lower numeral sign U+0375, commercial
+        # minus sign U+2052, Coptic fraction one half
+        # U+2CFD and rupee sign U+20A8, while the
+        # combining overline U+0305 and musical symbol
+        # combining stem U+1D165 still fold. This pins
+        # 48 more of the 446 spacing combining marks
+        # that stay, leaving 312 unpinned.
+        seps = [
+                "\u0d82", "\u0d83", "\u0dcf", "\u0dd0",
+                "\u0dd1", "\u0dd8", "\u0dd9", "\u0dda",
+                "\u0ddb", "\u0ddc", "\u0ddd", "\u0dde",
+                "\u0ddf", "\u0df2", "\u0df3", "\u0f3e",
+                "\u0f3f", "\u0f7f", "\u102b", "\u102c",
+                "\u1031", "\u1038", "\u103b", "\u103c",
+                "\u1056", "\u1057", "\u1062", "\u1063",
+                "\u1064", "\u1067", "\u1068", "\u1069",
+                "\u106a", "\u106b", "\u106c", "\u106d",
+                "\u1083", "\u1084", "\u1087", "\u1088",
+                "\u1089", "\u108a", "\u108b", "\u108c",
+                "\u108f", "\u109a", "\u109b", "\u109c",
+        ]
+        self.assertEqual(len(seps), 48)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 48)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u0d82op"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u0dcfbar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u102bbar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u0d82support"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u0d82 support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u109c support"},
+            {"text": "cafe menu friday2",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu saturday2",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu sunday2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu monday2",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u0d82op": 1,
+                          "caf\u00e9\u0dcfbar": 1,
+                          "cafe\u102bbar": 1,
+                          "customer support": 2,
+                          "customer\u0d82support": 1,
+                          "customer \u0d82 support": 1,
+                          "customer \u109c support": 1,
+                          "customer \u0375 support": 1,
+                          "customer \u2052 support": 1,
+                          "customer \u2cfd support": 1,
+                          "customer rs support": 1})
+        # A lone Sinhala sign anusvaraya is a meaningful
+        # label on its own, not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u0d82"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u0d82": 1, "account": 1})
+
+    def test_label_nfkc_changed_other_numbers_stay(self):
+        # Classification pin (No NFKC-changed stay
+        # revisit): the other-number forms that change
+        # under NFKC still stay part of the label. The
+        # 166 forms are the superscripts U+00B2-U+00B3
+        # and U+00B9, vulgar fractions U+00BC-U+00BE,
+        # superscripts U+2070 and U+2074-U+2079,
+        # subscripts U+2080-U+2089, vulgar fractions
+        # U+2150-U+215F, vulgar fraction zero thirds
+        # U+2189, circled numbers U+2460-U+2473,
+        # parenthesized numbers U+2474-U+2487, number
+        # full stops U+2488-U+249B, circled zero
+        # U+24EA, ideographic annotation marks
+        # U+3192-U+3195, parenthesized ideographs
+        # U+3220-U+3229, circled numbers U+3251-U+325F,
+        # circled ideographs U+3280-U+3289, circled
+        # numbers U+32B1-U+32BF and digit full stop and
+        # comma forms U+1F100-U+1F10A. Each
+        # canonicalises through NFKC to its plain
+        # digits, fraction or ideograph spelling, so
+        # styled and plain spellings that canonicalise
+        # alike load as the same label (the fraction
+        # slash, parentheses, full stop and comma of
+        # an expansion fold as separators inside it),
+        # but none folds away to a separator and the
+        # spaced spelling stays distinct from the
+        # joined one. There are no case-only pairs, so
+        # the 166 forms load as 131 distinct labels;
+        # folding them would erase the number each
+        # label carries and merge distinct classes.
+        # They stay like the Greek lower numeral sign
+        # U+0375, commercial minus sign U+2052, Coptic
+        # fraction one half U+2CFD and rupee sign
+        # U+20A8, while the combining overline U+0305
+        # and musical symbol combining stem U+1D165
+        # still fold. This completes the No
+        # NFKC-changed stay set at all 166 forms,
+        # leaving the remaining 719 other numbers that
+        # stay unchanged under NFKC.
+        seps = [
+                "\u00b2", "\u00b3", "\u00b9", "\u00bc",
+                "\u00bd", "\u00be", "\u2070", "\u2074",
+                "\u2075", "\u2076", "\u2077", "\u2078",
+                "\u2079", "\u2080", "\u2081", "\u2082",
+                "\u2083", "\u2084", "\u2085", "\u2086",
+                "\u2087", "\u2088", "\u2089", "\u2150",
+                "\u2151", "\u2152", "\u2153", "\u2154",
+                "\u2155", "\u2156", "\u2157", "\u2158",
+                "\u2159", "\u215a", "\u215b", "\u215c",
+                "\u215d", "\u215e", "\u215f", "\u2189",
+                "\u2460", "\u2461", "\u2462", "\u2463",
+                "\u2464", "\u2465", "\u2466", "\u2467",
+                "\u2468", "\u2469", "\u246a", "\u246b",
+                "\u246c", "\u246d", "\u246e", "\u246f",
+                "\u2470", "\u2471", "\u2472", "\u2473",
+                "\u2474", "\u2475", "\u2476", "\u2477",
+                "\u2478", "\u2479", "\u247a", "\u247b",
+                "\u247c", "\u247d", "\u247e", "\u247f",
+                "\u2480", "\u2481", "\u2482", "\u2483",
+                "\u2484", "\u2485", "\u2486", "\u2487",
+                "\u2488", "\u2489", "\u248a", "\u248b",
+                "\u248c", "\u248d", "\u248e", "\u248f",
+                "\u2490", "\u2491", "\u2492", "\u2493",
+                "\u2494", "\u2495", "\u2496", "\u2497",
+                "\u2498", "\u2499", "\u249a", "\u249b",
+                "\u24ea", "\u3192", "\u3193", "\u3194",
+                "\u3195", "\u3220", "\u3221", "\u3222",
+                "\u3223", "\u3224", "\u3225", "\u3226",
+                "\u3227", "\u3228", "\u3229", "\u3251",
+                "\u3252", "\u3253", "\u3254", "\u3255",
+                "\u3256", "\u3257", "\u3258", "\u3259",
+                "\u325a", "\u325b", "\u325c", "\u325d",
+                "\u325e", "\u325f", "\u3280", "\u3281",
+                "\u3282", "\u3283", "\u3284", "\u3285",
+                "\u3286", "\u3287", "\u3288", "\u3289",
+                "\u32b1", "\u32b2", "\u32b3", "\u32b4",
+                "\u32b5", "\u32b6", "\u32b7", "\u32b8",
+                "\u32b9", "\u32ba", "\u32bb", "\u32bc",
+                "\u32bd", "\u32be", "\u32bf", "\U0001f100",
+                "\U0001f101", "\U0001f102", "\U0001f103", "\U0001f104",
+                "\U0001f105", "\U0001f106", "\U0001f107", "\U0001f108",
+                "\U0001f109", "\U0001f10a",
+        ]
+        self.assertEqual(len(seps), 166)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {
+                "customer 1 support": 2, "customer 10 support": 2,
+                "customer 11 support": 2, "customer 12 support": 2,
+                "customer 13 support": 2, "customer 14 support": 2,
+                "customer 15 support": 2, "customer 16 support": 2,
+                "customer 17 support": 2, "customer 18 support": 2,
+                "customer 19 support": 2, "customer 2 support": 2,
+                "customer 20 support": 2, "customer 3 support": 2,
+                "customer 4 support": 2, "customer 5 support": 2,
+                "customer 6 support": 2, "customer 7 support": 2,
+                "customer 8 support": 2, "customer 9 support": 2,
+                "customer \u4e00 support": 2, "customer \u4e03 support": 2,
+                "customer \u4e09 support": 2, "customer \u4e5d support": 2,
+                "customer \u4e8c support": 2, "customer \u4e94 support": 2,
+                "customer \u516b support": 2, "customer \u516d support": 2,
+                "customer \u5341 support": 2, "customer \u56db support": 2,
+                "customer0 3support": 2, "customer0 support": 4,
+                "customer0support": 6, "customer1 10support": 2,
+                "customer1 2support": 2, "customer1 3support": 2,
+                "customer1 4support": 2, "customer1 5support": 2,
+                "customer1 6support": 2, "customer1 7support": 2,
+                "customer1 8support": 2, "customer1 9support": 2,
+                "customer1 support": 6, "customer10 support": 2,
+                "customer10support": 2, "customer11 support": 2,
+                "customer11support": 2, "customer12 support": 2,
+                "customer12support": 2, "customer13 support": 2,
+                "customer13support": 2, "customer14 support": 2,
+                "customer14support": 2, "customer15 support": 2,
+                "customer15support": 2, "customer16 support": 2,
+                "customer16support": 2, "customer17 support": 2,
+                "customer17support": 2, "customer18 support": 2,
+                "customer18support": 2, "customer19 support": 2,
+                "customer19support": 2, "customer1support": 6,
+                "customer2 3support": 2, "customer2 5support": 2,
+                "customer2 support": 4, "customer20 support": 2,
+                "customer20support": 2, "customer21support": 2,
+                "customer22support": 2, "customer23support": 2,
+                "customer24support": 2, "customer25support": 2,
+                "customer26support": 2, "customer27support": 2,
+                "customer28support": 2, "customer29support": 2,
+                "customer2support": 6, "customer3 4support": 2,
+                "customer3 5support": 2, "customer3 8support": 2,
+                "customer3 support": 4, "customer30support": 2,
+                "customer31support": 2, "customer32support": 2,
+                "customer33support": 2, "customer34support": 2,
+                "customer35support": 2, "customer36support": 2,
+                "customer37support": 2, "customer38support": 2,
+                "customer39support": 2, "customer3support": 6,
+                "customer4 5support": 2, "customer4 support": 4,
+                "customer40support": 2, "customer41support": 2,
+                "customer42support": 2, "customer43support": 2,
+                "customer44support": 2, "customer45support": 2,
+                "customer46support": 2, "customer47support": 2,
+                "customer48support": 2, "customer49support": 2,
+                "customer4support": 6, "customer5 6support": 2,
+                "customer5 8support": 2, "customer5 support": 4,
+                "customer50support": 2, "customer5support": 6,
+                "customer6 support": 4, "customer6support": 6,
+                "customer7 8support": 2, "customer7 support": 4,
+                "customer7support": 6, "customer8 support": 4,
+                "customer8support": 6, "customer9 support": 4,
+                "customer9support": 6, "customer\u4e00support": 4,
+                "customer\u4e03support": 2, "customer\u4e09support": 4,
+                "customer\u4e5dsupport": 2, "customer\u4e8csupport": 4,
+                "customer\u4e94support": 2, "customer\u516bsupport": 2,
+                "customer\u516dsupport": 2, "customer\u5341support": 2,
+                "customer\u56dbsupport": 4,
+        }
+        self.assertEqual(len(expected), 131)
+        self.assertEqual(sum(expected.values()), 332)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         set(expected) | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**expected, "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u00bdop"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u00b2bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u2460bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u00bdsupport"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u00bd support"},
+            {"text": "cafe menu thursday",
+             "label": "customer\u3251support"},
+            {"text": "cafe menu friday2",
+             "label": "customer21support"},
+            {"text": "cafe menu saturday2",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu sunday2",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu monday2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu tuesday2",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co1 2op": 1,
+                          "caf\u00e92bar": 1,
+                          "cafe1bar": 1,
+                          "customer support": 2,
+                          "customer1 2support": 1,
+                          "customer 1 2 support": 1,
+                          "customer21support": 2,
+                          "customer \u0375 support": 1,
+                          "customer \u2052 support": 1,
+                          "customer \u2cfd support": 1,
+                          "customer rs support": 1})
+        # A lone vulgar fraction one half canonicalises
+        # to its fraction spelling, a meaningful label
+        # on its own, not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u00bd"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"1 2": 1, "account": 1})
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),

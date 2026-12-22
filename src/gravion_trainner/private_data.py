@@ -2352,6 +2352,31 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # spellings load as the same label, but none folds to
 # a separator; the remaining 610 decimal digits that
 # stay are unchanged under NFKC.
+# The spacing combining marks of the Sinhala,
+# Tibetan and Myanmar blocks U+0D80-U+109F, the next
+# range after the Indic blocks, also stay: the
+# Sinhala 15, Tibetan 3 and Myanmar 30 forms (48 in
+# all) none expand through NFKC and none are matched
+# below, so folding one would erase the vowel, sign
+# or tone its label carries and merge distinct
+# classes; 312 of the 446 spacing combining marks
+# that stay remain unpinned.
+# The other-number forms that change under NFKC also
+# stay: the superscripts, subscripts and vulgar
+# fractions U+00B2-U+00B3, U+00B9, U+00BC-U+00BE,
+# U+2070, U+2074-U+2079, U+2080-U+2089,
+# U+2150-U+215F and U+2189, circled, parenthesized
+# and full-stop numbers U+2460-U+249B and U+24EA,
+# ideographic annotation marks U+3192-U+3195,
+# parenthesized and circled ideographs and circled
+# numbers U+3220-U+3229, U+3251-U+325F,
+# U+3280-U+3289 and U+32B1-U+32BF, and digit full
+# stop and comma forms U+1F100-U+1F10A (166 forms)
+# canonicalise to their plain digits, fraction or
+# ideograph spellings, so styled and plain spellings
+# that canonicalise alike load as the same label,
+# but none folds to a separator; the remaining 719
+# other numbers that stay are unchanged under NFKC.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
