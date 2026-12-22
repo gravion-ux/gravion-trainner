@@ -1843,6 +1843,51 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # while the ideographic description
 # character U+2FF0 encodes no letter
 # or word and still folds above.
+# The telegraph month, square unit,
+# limited liability, circled katakana
+# and square era-name other symbols
+# U+32C0-U+32FF likewise deliberately
+# do not fold: all 64 assigned forms
+# expand through NFKC to the month,
+# unit, katakana or era text each
+# abbreviates, joined to its
+# neighbours, so the 64 forms load as
+# 64 distinct labels and folding would
+# erase label text and merge distinct
+# classes. They stay part of the
+# label, the next 64 of the 600 other
+# symbols that expand through NFKC
+# and stay, leaving 536 unpinned; the
+# Korean standard symbol U+327F and
+# circled postal mark U+3036 encode
+# no letter or word and still fold
+# above.
+# The square katakana word, square
+# unit and telegraph hour/day other
+# symbols U+3300-U+33FF likewise
+# deliberately do not fold: all 256
+# assigned forms expand through NFKC
+# to the word, unit or date text each
+# abbreviates, joined to its
+# neighbours. Ten expansions carry an
+# internal division slash or period
+# that folds to a space above, but
+# their letters stay, and five pairs
+# expand to spellings differing only
+# in letter case (pA/Pa, MB/mb,
+# km/KM, mV/MV, mW/MW), so
+# casefolding merges each pair and
+# the 256 forms load as 251 distinct
+# labels. They stay part of the
+# label, the next 256 of the 536
+# other symbols that expand through
+# NFKC and stay, leaving 280
+# unpinned and completing the
+# U+32C0-U+33FF range at 320 forms;
+# the ideographic annotation linking
+# mark U+3190 and circled human
+# figure U+1F16F encode no letter or
+# word and still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"

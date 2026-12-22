@@ -19077,6 +19077,375 @@ class PrivateDataTests(unittest.TestCase):
         self.assertEqual(dict(lone.label_counts),
                          {"\u4e00": 1, "account": 1})
 
+    def test_label_telegraph_circled_katakana_other_symbols_stay(self):
+        # Classification pin (So NFKC-expanding revisit,
+        # third batch): the telegraph month, square unit,
+        # limited liability, circled katakana and square
+        # era-name other symbols U+32C0-U+32FF do not fold
+        # as label separators. All 64 assigned forms expand
+        # through NFKC to the month, unit, katakana or era
+        # text each abbreviates, joined to its neighbours,
+        # so the 64 forms load as 64 distinct labels and
+        # folding them would erase the text each label
+        # carries and merge distinct classes. They stay
+        # part of the label, like the Kangxi radical forms
+        # pinned before them and like the Greek lower
+        # numeral sign U+0375, the Arabic raised round dot
+        # U+0888, the commercial minus sign U+2052 and the
+        # Coptic fraction one half U+2CFD; the Korean
+        # standard symbol U+327F and the circled postal
+        # mark U+3036, which encode no letter or word,
+        # still fold. This pins 64 of the 600 other symbols
+        # that expand through NFKC and stay part of the
+        # label, leaving 536 unpinned.
+        seps = [
+                "\u32c0", "\u32c1", "\u32c2", "\u32c3", "\u32c4", "\u32c5",
+                "\u32c6", "\u32c7", "\u32c8", "\u32c9", "\u32ca", "\u32cb",
+                "\u32cc", "\u32cd", "\u32ce", "\u32cf", "\u32d0", "\u32d1",
+                "\u32d2", "\u32d3", "\u32d4", "\u32d5", "\u32d6", "\u32d7",
+                "\u32d8", "\u32d9", "\u32da", "\u32db", "\u32dc", "\u32dd",
+                "\u32de", "\u32df", "\u32e0", "\u32e1", "\u32e2", "\u32e3",
+                "\u32e4", "\u32e5", "\u32e6", "\u32e7", "\u32e8", "\u32e9",
+                "\u32ea", "\u32eb", "\u32ec", "\u32ed", "\u32ee", "\u32ef",
+                "\u32f0", "\u32f1", "\u32f2", "\u32f3", "\u32f4", "\u32f5",
+                "\u32f6", "\u32f7", "\u32f8", "\u32f9", "\u32fa", "\u32fb",
+                "\u32fc", "\u32fd", "\u32fe", "\u32ff",
+        ]
+        self.assertEqual(len(seps), 64)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {
+                "customer1\u6708support", "customer2\u6708support", "customer3\u6708support",
+                "customer4\u6708support", "customer5\u6708support", "customer6\u6708support",
+                "customer7\u6708support", "customer8\u6708support", "customer9\u6708support",
+                "customer10\u6708support", "customer11\u6708support", "customer12\u6708support",
+                "customerhgsupport", "customerergsupport", "customerevsupport",
+                "customerltdsupport", "customer\u30a2support", "customer\u30a4support",
+                "customer\u30a6support", "customer\u30a8support", "customer\u30aasupport",
+                "customer\u30absupport", "customer\u30adsupport", "customer\u30afsupport",
+                "customer\u30b1support", "customer\u30b3support", "customer\u30b5support",
+                "customer\u30b7support", "customer\u30b9support", "customer\u30bbsupport",
+                "customer\u30bdsupport", "customer\u30bfsupport", "customer\u30c1support",
+                "customer\u30c4support", "customer\u30c6support", "customer\u30c8support",
+                "customer\u30casupport", "customer\u30cbsupport", "customer\u30ccsupport",
+                "customer\u30cdsupport", "customer\u30cesupport", "customer\u30cfsupport",
+                "customer\u30d2support", "customer\u30d5support", "customer\u30d8support",
+                "customer\u30dbsupport", "customer\u30desupport", "customer\u30dfsupport",
+                "customer\u30e0support", "customer\u30e1support", "customer\u30e2support",
+                "customer\u30e4support", "customer\u30e6support", "customer\u30e8support",
+                "customer\u30e9support", "customer\u30easupport", "customer\u30ebsupport",
+                "customer\u30ecsupport", "customer\u30edsupport", "customer\u30efsupport",
+                "customer\u30f0support", "customer\u30f1support", "customer\u30f2support",
+                "customer\u4ee4\u548csupport",
+        }
+        self.assertEqual(len(expected), 64)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u32d0op"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u32d0bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u32d0bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u327fsupport"},
+            {"text": "cafe menu monday",
+             "label": "customer\u3036support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u32c0 support"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u32ff support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu friday2",
+             "label": "customer \u0888 support"},
+            {"text": "cafe menu saturday2",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu sunday2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu monday2",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u30a2op": 1,
+                          "caf\u00e9\u30a2bar": 1, "cafe\u30a2bar": 1,
+                          "customer support": 2, "customer 1\u6708 support": 1,
+                          "customer \u4ee4\u548c support": 1, "customer \u0375 support": 1,
+                          "customer \u0888 support": 1, "customer \u2052 support": 1,
+                          "customer \u2cfd support": 1, "customer \u4e00 support": 1})
+        # A lone telegraph January symbol expands to the text it
+        # abbreviates, so it is a meaningful label on
+        # its own, not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u32c0"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"1\u6708": 1, "account": 1})
+
+
+    def test_label_square_word_unit_telegraph_other_symbols_stay(self):
+        # Classification pin (So NFKC-expanding revisit,
+        # fourth batch): the square katakana word, square
+        # unit and telegraph hour/day other symbols
+        # U+3300-U+33FF do not fold as label separators.
+        # All 256 assigned forms expand through NFKC to
+        # the word, unit or date text each abbreviates,
+        # joined to its neighbours; ten expansions carry
+        # an internal division slash or period that folds
+        # to a space, but their letters stay, and five
+        # pairs expand to spellings differing only in
+        # letter case (pA/Pa, MB/mb, km/KM, mV/MV, mW/MW),
+        # so casefolding merges each pair and the 256
+        # forms load as 251 distinct labels. Folding them
+        # would erase the text each label carries. They
+        # stay part of the label, like the telegraph and
+        # circled katakana forms pinned before them and
+        # like the Greek lower numeral sign U+0375, the
+        # Arabic raised round dot U+0888, the commercial
+        # minus sign U+2052 and the Coptic fraction one
+        # half U+2CFD; the ideographic annotation linking
+        # mark U+3190 and the circled human figure
+        # U+1F16F, which encode no letter or word, still
+        # fold. This pins 256 of the 536 other symbols
+        # that expand through NFKC and stay part of the
+        # label, leaving 280 unpinned, and completes the
+        # U+32C0-U+33FF range at 320 forms.
+        seps = [
+                "\u3300", "\u3301", "\u3302", "\u3303", "\u3304", "\u3305",
+                "\u3306", "\u3307", "\u3308", "\u3309", "\u330a", "\u330b",
+                "\u330c", "\u330d", "\u330e", "\u330f", "\u3310", "\u3311",
+                "\u3312", "\u3313", "\u3314", "\u3315", "\u3316", "\u3317",
+                "\u3318", "\u3319", "\u331a", "\u331b", "\u331c", "\u331d",
+                "\u331e", "\u331f", "\u3320", "\u3321", "\u3322", "\u3323",
+                "\u3324", "\u3325", "\u3326", "\u3327", "\u3328", "\u3329",
+                "\u332a", "\u332b", "\u332c", "\u332d", "\u332e", "\u332f",
+                "\u3330", "\u3331", "\u3332", "\u3333", "\u3334", "\u3335",
+                "\u3336", "\u3337", "\u3338", "\u3339", "\u333a", "\u333b",
+                "\u333c", "\u333d", "\u333e", "\u333f", "\u3340", "\u3341",
+                "\u3342", "\u3343", "\u3344", "\u3345", "\u3346", "\u3347",
+                "\u3348", "\u3349", "\u334a", "\u334b", "\u334c", "\u334d",
+                "\u334e", "\u334f", "\u3350", "\u3351", "\u3352", "\u3353",
+                "\u3354", "\u3355", "\u3356", "\u3357", "\u3358", "\u3359",
+                "\u335a", "\u335b", "\u335c", "\u335d", "\u335e", "\u335f",
+                "\u3360", "\u3361", "\u3362", "\u3363", "\u3364", "\u3365",
+                "\u3366", "\u3367", "\u3368", "\u3369", "\u336a", "\u336b",
+                "\u336c", "\u336d", "\u336e", "\u336f", "\u3370", "\u3371",
+                "\u3372", "\u3373", "\u3374", "\u3375", "\u3376", "\u3377",
+                "\u3378", "\u3379", "\u337a", "\u337b", "\u337c", "\u337d",
+                "\u337e", "\u337f", "\u3380", "\u3381", "\u3382", "\u3383",
+                "\u3384", "\u3385", "\u3386", "\u3387", "\u3388", "\u3389",
+                "\u338a", "\u338b", "\u338c", "\u338d", "\u338e", "\u338f",
+                "\u3390", "\u3391", "\u3392", "\u3393", "\u3394", "\u3395",
+                "\u3396", "\u3397", "\u3398", "\u3399", "\u339a", "\u339b",
+                "\u339c", "\u339d", "\u339e", "\u339f", "\u33a0", "\u33a1",
+                "\u33a2", "\u33a3", "\u33a4", "\u33a5", "\u33a6", "\u33a7",
+                "\u33a8", "\u33a9", "\u33aa", "\u33ab", "\u33ac", "\u33ad",
+                "\u33ae", "\u33af", "\u33b0", "\u33b1", "\u33b2", "\u33b3",
+                "\u33b4", "\u33b5", "\u33b6", "\u33b7", "\u33b8", "\u33b9",
+                "\u33ba", "\u33bb", "\u33bc", "\u33bd", "\u33be", "\u33bf",
+                "\u33c0", "\u33c1", "\u33c2", "\u33c3", "\u33c4", "\u33c5",
+                "\u33c6", "\u33c7", "\u33c8", "\u33c9", "\u33ca", "\u33cb",
+                "\u33cc", "\u33cd", "\u33ce", "\u33cf", "\u33d0", "\u33d1",
+                "\u33d2", "\u33d3", "\u33d4", "\u33d5", "\u33d6", "\u33d7",
+                "\u33d8", "\u33d9", "\u33da", "\u33db", "\u33dc", "\u33dd",
+                "\u33de", "\u33df", "\u33e0", "\u33e1", "\u33e2", "\u33e3",
+                "\u33e4", "\u33e5", "\u33e6", "\u33e7", "\u33e8", "\u33e9",
+                "\u33ea", "\u33eb", "\u33ec", "\u33ed", "\u33ee", "\u33ef",
+                "\u33f0", "\u33f1", "\u33f2", "\u33f3", "\u33f4", "\u33f5",
+                "\u33f6", "\u33f7", "\u33f8", "\u33f9", "\u33fa", "\u33fb",
+                "\u33fc", "\u33fd", "\u33fe", "\u33ff",
+        ]
+        self.assertEqual(len(seps), 256)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {
+                "customer\u30a2\u30d1\u30fc\u30c8support", "customer\u30a2\u30eb\u30d5\u30a1support", "customer\u30a2\u30f3\u30da\u30a2support",
+                "customer\u30a2\u30fc\u30ebsupport", "customer\u30a4\u30cb\u30f3\u30b0support", "customer\u30a4\u30f3\u30c1support",
+                "customer\u30a6\u30a9\u30f3support", "customer\u30a8\u30b9\u30af\u30fc\u30c9support", "customer\u30a8\u30fc\u30ab\u30fcsupport",
+                "customer\u30aa\u30f3\u30b9support", "customer\u30aa\u30fc\u30e0support", "customer\u30ab\u30a4\u30easupport",
+                "customer\u30ab\u30e9\u30c3\u30c8support", "customer\u30ab\u30ed\u30ea\u30fcsupport", "customer\u30ac\u30ed\u30f3support",
+                "customer\u30ac\u30f3\u30desupport", "customer\u30ae\u30acsupport", "customer\u30ae\u30cb\u30fcsupport",
+                "customer\u30ad\u30e5\u30ea\u30fcsupport", "customer\u30ae\u30eb\u30c0\u30fcsupport", "customer\u30ad\u30edsupport",
+                "customer\u30ad\u30ed\u30b0\u30e9\u30e0support", "customer\u30ad\u30ed\u30e1\u30fc\u30c8\u30ebsupport", "customer\u30ad\u30ed\u30ef\u30c3\u30c8support",
+                "customer\u30b0\u30e9\u30e0support", "customer\u30b0\u30e9\u30e0\u30c8\u30f3support", "customer\u30af\u30eb\u30bc\u30a4\u30edsupport",
+                "customer\u30af\u30ed\u30fc\u30cdsupport", "customer\u30b1\u30fc\u30b9support", "customer\u30b3\u30eb\u30casupport",
+                "customer\u30b3\u30fc\u30ddsupport", "customer\u30b5\u30a4\u30af\u30ebsupport", "customer\u30b5\u30f3\u30c1\u30fc\u30e0support",
+                "customer\u30b7\u30ea\u30f3\u30b0support", "customer\u30bb\u30f3\u30c1support", "customer\u30bb\u30f3\u30c8support",
+                "customer\u30c0\u30fc\u30b9support", "customer\u30c7\u30b7support", "customer\u30c9\u30ebsupport",
+                "customer\u30c8\u30f3support", "customer\u30ca\u30cesupport", "customer\u30ce\u30c3\u30c8support",
+                "customer\u30cf\u30a4\u30c4support", "customer\u30d1\u30fc\u30bb\u30f3\u30c8support", "customer\u30d1\u30fc\u30c4support",
+                "customer\u30d0\u30fc\u30ec\u30ebsupport", "customer\u30d4\u30a2\u30b9\u30c8\u30ebsupport", "customer\u30d4\u30af\u30ebsupport",
+                "customer\u30d4\u30b3support", "customer\u30d3\u30ebsupport", "customer\u30d5\u30a1\u30e9\u30c3\u30c9support",
+                "customer\u30d5\u30a3\u30fc\u30c8support", "customer\u30d6\u30c3\u30b7\u30a7\u30ebsupport", "customer\u30d5\u30e9\u30f3support",
+                "customer\u30d8\u30af\u30bf\u30fc\u30ebsupport", "customer\u30da\u30bdsupport", "customer\u30da\u30cb\u30d2support",
+                "customer\u30d8\u30eb\u30c4support", "customer\u30da\u30f3\u30b9support", "customer\u30da\u30fc\u30b8support",
+                "customer\u30d9\u30fc\u30bfsupport", "customer\u30dd\u30a4\u30f3\u30c8support", "customer\u30dc\u30eb\u30c8support",
+                "customer\u30db\u30f3support", "customer\u30dd\u30f3\u30c9support", "customer\u30db\u30fc\u30ebsupport",
+                "customer\u30db\u30fc\u30f3support", "customer\u30de\u30a4\u30af\u30edsupport", "customer\u30de\u30a4\u30ebsupport",
+                "customer\u30de\u30c3\u30cfsupport", "customer\u30de\u30eb\u30afsupport", "customer\u30de\u30f3\u30b7\u30e7\u30f3support",
+                "customer\u30df\u30af\u30ed\u30f3support", "customer\u30df\u30easupport", "customer\u30df\u30ea\u30d0\u30fc\u30ebsupport",
+                "customer\u30e1\u30acsupport", "customer\u30e1\u30ac\u30c8\u30f3support", "customer\u30e1\u30fc\u30c8\u30ebsupport",
+                "customer\u30e4\u30fc\u30c9support", "customer\u30e4\u30fc\u30ebsupport", "customer\u30e6\u30a2\u30f3support",
+                "customer\u30ea\u30c3\u30c8\u30ebsupport", "customer\u30ea\u30e9support", "customer\u30eb\u30d4\u30fcsupport",
+                "customer\u30eb\u30fc\u30d6\u30ebsupport", "customer\u30ec\u30e0support", "customer\u30ec\u30f3\u30c8\u30b2\u30f3support",
+                "customer\u30ef\u30c3\u30c8support", "customer0\u70b9support", "customer1\u70b9support",
+                "customer2\u70b9support", "customer3\u70b9support", "customer4\u70b9support",
+                "customer5\u70b9support", "customer6\u70b9support", "customer7\u70b9support",
+                "customer8\u70b9support", "customer9\u70b9support", "customer10\u70b9support",
+                "customer11\u70b9support", "customer12\u70b9support", "customer13\u70b9support",
+                "customer14\u70b9support", "customer15\u70b9support", "customer16\u70b9support",
+                "customer17\u70b9support", "customer18\u70b9support", "customer19\u70b9support",
+                "customer20\u70b9support", "customer21\u70b9support", "customer22\u70b9support",
+                "customer23\u70b9support", "customer24\u70b9support", "customerhpasupport",
+                "customerdasupport", "customerausupport", "customerbarsupport",
+                "customerovsupport", "customerpcsupport", "customerdmsupport",
+                "customerdm2support", "customerdm3support", "customeriusupport",
+                "customer\u5e73\u6210support", "customer\u662d\u548csupport", "customer\u5927\u6b63support",
+                "customer\u660e\u6cbbsupport", "customer\u682a\u5f0f\u4f1a\u793esupport", "customerpasupport",
+                "customernasupport", "customer\u03bcasupport", "customermasupport",
+                "customerkasupport", "customerkbsupport", "customermbsupport",
+                "customergbsupport", "customercalsupport", "customerkcalsupport",
+                "customerpfsupport", "customernfsupport", "customer\u03bcfsupport",
+                "customer\u03bcgsupport", "customermgsupport", "customerkgsupport",
+                "customerhzsupport", "customerkhzsupport", "customermhzsupport",
+                "customerghzsupport", "customerthzsupport", "customer\u03bclsupport",
+                "customermlsupport", "customerdlsupport", "customerklsupport",
+                "customerfmsupport", "customernmsupport", "customer\u03bcmsupport",
+                "customermmsupport", "customercmsupport", "customerkmsupport",
+                "customermm2support", "customercm2support", "customerm2support",
+                "customerkm2support", "customermm3support", "customercm3support",
+                "customerm3support", "customerkm3support", "customerm ssupport",
+                "customerm s2support", "customerkpasupport", "customermpasupport",
+                "customergpasupport", "customerradsupport", "customerrad ssupport",
+                "customerrad s2support", "customerpssupport", "customernssupport",
+                "customer\u03bcssupport", "customermssupport", "customerpvsupport",
+                "customernvsupport", "customer\u03bcvsupport", "customermvsupport",
+                "customerkvsupport", "customerpwsupport", "customernwsupport",
+                "customer\u03bcwsupport", "customermwsupport", "customerkwsupport",
+                "customerk\u03c9support", "customerm\u03c9support", "customera m support",
+                "customerbqsupport", "customerccsupport", "customercdsupport",
+                "customerc kgsupport", "customerco support", "customerdbsupport",
+                "customergysupport", "customerhasupport", "customerhpsupport",
+                "customerinsupport", "customerkksupport", "customerktsupport",
+                "customerlmsupport", "customerlnsupport", "customerlogsupport",
+                "customerlxsupport", "customermilsupport", "customermolsupport",
+                "customerphsupport", "customerp m support", "customerppmsupport",
+                "customerprsupport", "customersrsupport", "customersvsupport",
+                "customerwbsupport", "customerv msupport", "customera msupport",
+                "customer1\u65e5support", "customer2\u65e5support", "customer3\u65e5support",
+                "customer4\u65e5support", "customer5\u65e5support", "customer6\u65e5support",
+                "customer7\u65e5support", "customer8\u65e5support", "customer9\u65e5support",
+                "customer10\u65e5support", "customer11\u65e5support", "customer12\u65e5support",
+                "customer13\u65e5support", "customer14\u65e5support", "customer15\u65e5support",
+                "customer16\u65e5support", "customer17\u65e5support", "customer18\u65e5support",
+                "customer19\u65e5support", "customer20\u65e5support", "customer21\u65e5support",
+                "customer22\u65e5support", "customer23\u65e5support", "customer24\u65e5support",
+                "customer25\u65e5support", "customer26\u65e5support", "customer27\u65e5support",
+                "customer28\u65e5support", "customer29\u65e5support", "customer30\u65e5support",
+                "customer31\u65e5support", "customergalsupport",
+        }
+        self.assertEqual(len(expected), 251)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        # Five pairs expand to spellings differing
+        # only in letter case, so casefolding merges
+        # each pair into one label with four documents;
+        # every other form keeps its own two.
+        merged = {
+                "customerpasupport", "customermbsupport",
+                "customerkmsupport", "customermvsupport",
+                "customermwsupport",
+        }
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: (4 if label in merged else 2)
+                             for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u3300op"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u3300bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u3300bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u3190support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f16fsupport"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u3300 support"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u33ff support"},
+            {"text": "cafe menu thursday2",
+             "label": "customer \u33a7 support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu friday2",
+             "label": "customer \u0888 support"},
+            {"text": "cafe menu saturday2",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu sunday2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu monday2",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u30a2\u30d1\u30fc\u30c8op": 1,
+                          "caf\u00e9\u30a2\u30d1\u30fc\u30c8bar": 1, "cafe\u30a2\u30d1\u30fc\u30c8bar": 1,
+                          "customer support": 2, "customer \u30a2\u30d1\u30fc\u30c8 support": 1,
+                          "customer gal support": 1, "customer m s support": 1,
+                          "customer \u0375 support": 1, "customer \u0888 support": 1,
+                          "customer \u2052 support": 1, "customer \u2cfd support": 1,
+                          "customer \u4e00 support": 1})
+        # A lone square apaato symbol expands to the text it
+        # abbreviates, so it is a meaningful label on
+        # its own, not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u3300"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u30a2\u30d1\u30fc\u30c8": 1, "account": 1})
+
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),
