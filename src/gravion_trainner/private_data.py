@@ -1698,6 +1698,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # round dot U+0888, a meaning-bearing
 # orthographic dot, and the Greek
 # lower numeral sign U+0375 stay.
+# The negative circled Latin capital
+# letters U+1F150-U+1F169 and the
+# regional indicator symbol letters
+# U+1F1E6-U+1F1FF deliberately do not
+# fold: all 52 assigned forms are
+# standalone other symbols with no
+# NFKC expansion, but each encodes a
+# letter (regional indicator pairs
+# encode country flags), so folding
+# would erase label text and merge
+# distinct classes. They stay part of
+# the label; the neighbouring circled
+# human figure U+1F16F and mask work
+# symbol U+1F1AD encode no letter or
+# word and still fold above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
