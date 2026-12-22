@@ -1641,6 +1641,40 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # the negative circled letter other
 # symbols and the remaining other
 # symbols around them stay.
+# The fullwidth broken bar U+FFE4 and
+# the halfwidth forms light vertical,
+# black square and white circle
+# U+FFE8, U+FFED and U+FFEE fold
+# through NFKC to the broken bar
+# U+00A6, box drawing light vertical
+# U+2502, black square U+25A0 and
+# white circle U+25CB separators
+# above; pinned so that incidental
+# folding cannot regress. The
+# fullwidth macron U+FFE3 expands
+# through NFKC to a space and a
+# combining macron and the fullwidth
+# not sign U+FFE2 to the not sign
+# U+00AC, so both stay part of the
+# label, as accents stay distinct.
+# So do the standalone spacing
+# modifier symbols U+02C2-U+02C5,
+# U+02D2-U+02D7, U+02DE-U+02DF,
+# U+02E5-U+02EB, U+02ED and
+# U+02EF-U+02FF -- all 37 assigned
+# forms standalone modifier symbols,
+# none expanding through NFKC to
+# letters or numbers and none
+# encoding a letter or word, the
+# same way the modifier tone letters
+# U+A700-U+A716 already fold; the
+# modifier letters around them, the
+# breve, dot above, ring above,
+# ogonek, small tilde and double
+# acute accent U+02D8-U+02DD, which
+# expand through NFKC to a space and
+# a combining accent, and the Greek
+# lower numeral sign U+0375 stay.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
@@ -1749,7 +1783,7 @@ _LABEL_SEPARATORS = re.compile(
     r"\U00011fdd-\U00011fe0\U0001e2ff\U0001ecb0"
     r"\u0482\u058d\u058e\u060e\u060f\u06de\u06e9\u06fd\u06fe"
     r"\u07f6\u09fa\u0b70\u0bf3-\u0bf8\u0bfa"
-    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf\u0fc0-\u0fc5\u0fc7-\u0fcc\u0fce\u0fcf\u0fd5-\u0fd8\u109e\u109f\u1390-\u1399\u166d\u1940\u19de\u19df\u19e0-\u19ff\u1b61-\u1b6a\u1b74-\u1b7c\u2104\u2108\u2114\u2117\u211e\u211f\u2123\u2125\u2127\u2129\u212e\u213a\u214a\u214c\u214d\u214f\u218a\u218b\u2ce5-\u2cea\u3190\u3191\ua828-\ua82b\u327f\ua836\ua837\ua839\uaa77-\uaa79\ufd40-\ufd4f\ufdcf\ufdfd-\ufdff\ufffc\ufffd\U00010877\U00010878\U00010ac8\U0001173f\U00011fd5-\U00011fdc\U00011fe1-\U00011ff1\U00016b3c-\U00016b3f\U00016b45\U0001bc9c\U0001e14f\U0001ecac\U0001ed2e\U0001f10d-\U0001f10f\U0001f12f\U0001f16f\U0001f1ad"
+    r"\u0c7f\u0d4f\u0d79\u0f01-\u0f03\u0f13\u0f15-\u0f17\u0f1a-\u0f1f\u0f34\u0f36\u0f38\u0fbe\u0fbf\u0fc0-\u0fc5\u0fc7-\u0fcc\u0fce\u0fcf\u0fd5-\u0fd8\u109e\u109f\u1390-\u1399\u166d\u1940\u19de\u19df\u19e0-\u19ff\u1b61-\u1b6a\u1b74-\u1b7c\u2104\u2108\u2114\u2117\u211e\u211f\u2123\u2125\u2127\u2129\u212e\u213a\u214a\u214c\u214d\u214f\u218a\u218b\u2ce5-\u2cea\u3190\u3191\ua828-\ua82b\u327f\ua836\ua837\ua839\uaa77-\uaa79\ufd40-\ufd4f\ufdcf\ufdfd-\ufdff\ufffc\ufffd\U00010877\U00010878\U00010ac8\U0001173f\U00011fd5-\U00011fdc\U00011fe1-\U00011ff1\U00016b3c-\U00016b3f\U00016b45\U0001bc9c\U0001e14f\U0001ecac\U0001ed2e\U0001f10d-\U0001f10f\U0001f12f\U0001f16f\U0001f1ad\u02c2-\u02c5\u02d2-\u02d7\u02de\u02df\u02e5-\u02eb\u02ed\u02ef-\u02ff"
     r"\u2e00-\u2e7f"
     r"\u3001-\u3004\u3008-\u301f\u3020\u3030"
     r"\u3036\u3037\u303d-\u303f"
@@ -2456,7 +2490,18 @@ def _normalise_label(label: str) -> str:
     # human figure and mask work other
     # symbols (the negative circled letter
     # forms and the remaining other
-    # symbols around them stay).
+    # symbols around them stay), the
+    # fullwidth broken bar and halfwidth
+    # light vertical, black square and
+    # white circle forms folding through
+    # NFKC to their separator targets
+    # (the fullwidth macron and not sign
+    # forms stay), and the standalone
+    # spacing modifier symbols (the
+    # modifier letters, the combining-
+    # accent expansions and the Greek
+    # lower numeral sign around them
+    # stay).
     # A
     # label of only separators is no label at all, and a
     # joined spelling ("coop") stays distinct from a separated

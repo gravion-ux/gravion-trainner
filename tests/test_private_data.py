@@ -12454,7 +12454,7 @@ class PrivateDataTests(unittest.TestCase):
             {"text": "cafe menu guard0",
              "label": "customer \U0001f150 support"},
             {"text": "cafe menu guard1",
-             "label": "customer \u02c4 support"},
+             "label": "customer \u02c6 support"},
             {"text": "cafe menu guard2",
              "label": "customer \u0332 support"},
             {"text": "cafe menu guard3",
@@ -12469,7 +12469,7 @@ class PrivateDataTests(unittest.TestCase):
                           "customer0 support": 1,
                           "customer\u30b3\u30b3support": 1,
                           "customer rs support": 1,
-                          "customer \U0001f150 support": 1, "customer \u02c4 support": 1, "customer \u0332 support": 1, "customer \u0301 support": 1,
+                          "customer \U0001f150 support": 1, "customer \u02c6 support": 1, "customer \u0332 support": 1, "customer \u0301 support": 1,
                           "customer \u4e00 support": 1})
         for label in ("\u2038" "\u203d",
                       "\u203d" "\u2038",
@@ -17434,6 +17434,236 @@ class PrivateDataTests(unittest.TestCase):
         for label in ("\U0001f16f" "\U0001f1ad",
                       "\U0001f1ad" "\U0001f16f",
                       "\U0001f16f" "\U0001f16f" "\U0001f1ad"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+    def test_label_fullwidth_halfwidth_symbol_separators_merge(self):
+        # Regression pin: the fullwidth broken bar U+FFE4 and the
+        # halfwidth forms light vertical U+FFE8, black square
+        # U+FFED and white circle U+FFEE folded only incidentally,
+        # through NFKC to the broken bar U+00A6, box drawing light
+        # vertical U+2502, black square U+25A0 and white circle
+        # U+25CB separators, with no test pinning any of the 4;
+        # removing a target would silently split one class across
+        # phantom labels. The fullwidth macron U+FFE3, which
+        # expands through NFKC to a space and a combining macron,
+        # the fullwidth not sign U+FFE2, which expands to the not
+        # sign U+00AC, the negative circled letter other symbols,
+        # commercial minus sign, Coptic fraction one half, rupee
+        # and rial signs, enclosed alphanumeric and ideographic
+        # forms and the CJK and Kangxi radicals stay.
+        seps = ["\uffe4", "\uffe8", "\uffed", "\uffee"]
+        self.assertEqual(len(seps), 4)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 4, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\uffe4" "customer" "\uffe8"
+                      "support" "\uffed"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\uffee" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\uffe4" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\uffe4" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \ufdfc support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \U0001f150 support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu guard4",
+             "label": "customer \u249c support"},
+            {"text": "cafe menu guard5",
+             "label": "customer \u24e9 support"},
+            {"text": "cafe menu guard6",
+             "label": "customer \u2e9f support"},
+            {"text": "cafe menu guard7",
+             "label": "customer \uffe3 support"},
+            {"text": "cafe menu guard8",
+             "label": "customer \uffe2 support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer ریال support": 1, "customer \U0001f150 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1,
+                          "customer a support": 1,
+                          "customer z support": 1,
+                          "customer \u6bcd support": 1,
+                          "customer \u0304 support": 1,
+                          "customer \u00ac support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\uffe4" "\uffe8",
+                      "\uffed" "\uffee",
+                      "\uffe4" "\uffe4" "\uffee"):
+            with self.assertRaisesRegex(PrivateDataError, "label"):
+                PrivateClassifier().fit(
+                    [{"text": "refund invoice", "label": label}]
+                )
+
+    def test_label_spacing_modifier_symbol_separators_merge(self):
+        # Regression: the standalone spacing modifier symbols
+        # U+02C2-U+02C5, U+02D2-U+02D7, U+02DE-U+02DF,
+        # U+02E5-U+02EB, U+02ED and U+02EF-U+02FF loaded as
+        # labels distinct from "customer support", splitting one
+        # class across phantom labels; none of the 37 assigned
+        # forms folded, although the modifier tone letters
+        # U+A700-U+A716 already fold. All are standalone modifier
+        # symbols and none expands through NFKC to letters or
+        # numbers, so they fold; the modifier letters around
+        # them, the breve, dot above, ring above, ogonek, small
+        # tilde and double acute accent U+02D8-U+02DD, which
+        # expand through NFKC to a space and a combining accent,
+        # the Greek lower numeral sign U+0375, the negative
+        # circled letter other symbols, commercial minus sign,
+        # Coptic fraction one half, rupee and rial signs,
+        # enclosed alphanumeric and ideographic forms and the
+        # CJK and Kangxi radicals stay.
+        seps = [
+                "\u02c2", "\u02c3", "\u02c4", "\u02c5", "\u02d2", "\u02d3",
+                "\u02d4", "\u02d5", "\u02d6", "\u02d7", "\u02de", "\u02df",
+                "\u02e5", "\u02e6", "\u02e7", "\u02e8", "\u02e9", "\u02ea",
+                "\u02eb", "\u02ed", "\u02ef", "\u02f0", "\u02f1", "\u02f2",
+                "\u02f3", "\u02f4", "\u02f5", "\u02f6", "\u02f7", "\u02f8",
+                "\u02f9", "\u02fa", "\u02fb", "\u02fc", "\u02fd", "\u02fe",
+                "\u02ff",
+        ]
+        self.assertEqual(len(seps), 37)
+        docs = [
+            {"text": f"refund invoice payment {i}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         {"customer support", "account"})
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {"customer support": 37, "account": 2})
+        self.assertEqual(model.predict("refund invoice"),
+                         "customer support")
+        mixed = PrivateClassifier().fit([
+            {"text": "refund invoice payment",
+             "label": "\u02c2" "customer" "\u02e5"
+                      "support" "\u02ff"},
+            {"text": "cafe menu today", "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co" "\u02d6" "op"},
+            {"text": "cafe menu friday",
+             "label": "café" "\u02f8" "bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe" "\u02f8" "bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\U0001f100support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001f201support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer \u20a8 support"},
+            {"text": "cafe menu guard0",
+             "label": "customer \ufdfc support"},
+            {"text": "cafe menu guard1",
+             "label": "customer \U0001f150 support"},
+            {"text": "cafe menu guard2",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu guard3",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu guard4",
+             "label": "customer \u249c support"},
+            {"text": "cafe menu guard5",
+             "label": "customer \u24e9 support"},
+            {"text": "cafe menu guard6",
+             "label": "customer \u2e9f support"},
+            {"text": "cafe menu guard7",
+             "label": "customer \u02c6 support"},
+            {"text": "cafe menu guard8",
+             "label": "customer \u02c8 support"},
+            {"text": "cafe menu guard9",
+             "label": "customer \u02d0 support"},
+            {"text": "cafe menu guard10",
+             "label": "customer \u02d8 support"},
+            {"text": "cafe menu guard11",
+             "label": "customer \u02dc support"},
+            {"text": "cafe menu guard12",
+             "label": "customer \u02e0 support"},
+            {"text": "cafe menu guard13",
+             "label": "customer \u02ec support"},
+            {"text": "cafe menu guard14",
+             "label": "customer \u02ee support"},
+            {"text": "cafe menu guard15",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu saturday noon",
+             "label": "customer \u2f00 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"customer support": 1, "coop": 1,
+                          "co op": 1, "café bar": 1,
+                          "cafe bar": 1,
+                          "customer0 support": 1,
+                          "customer\u30b3\u30b3support": 1,
+                          "customer rs support": 1,
+                          "customer ریال support": 1, "customer \U0001f150 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1,
+                          "customer a support": 1,
+                          "customer z support": 1,
+                          "customer \u6bcd support": 1,
+                          "customer \u02c6 support": 1,
+                          "customer \u02c8 support": 1,
+                          "customer \u02d0 support": 1,
+                          "customer \u0306 support": 1,
+                          "customer \u0303 support": 1,
+                          "customer \u0263 support": 1,
+                          "customer \u02ec support": 1,
+                          "customer \u02ee support": 1,
+                          "customer \u0375 support": 1,
+                          "customer \u4e00 support": 1})
+        for label in ("\u02c2" "\u02e5",
+                      "\u02ff" "\u02c2",
+                      "\u02c2" "\u02c2" "\u02ff"):
             with self.assertRaisesRegex(PrivateDataError, "label"):
                 PrivateClassifier().fit(
                     [{"text": "refund invoice", "label": label}]
