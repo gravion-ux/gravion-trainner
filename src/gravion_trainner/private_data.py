@@ -1811,6 +1811,38 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # labels. The operator symbols around
 # them encode no letter or word and
 # still fold above.
+# The rupee sign U+20A8 and the rial
+# sign U+FDFC likewise deliberately do
+# not fold: of the 63 assigned currency
+# symbols, 61 fold above, but these two
+# expand through NFKC to the text they
+# abbreviate -- the rupee sign to the
+# letters "Rs" and the rial sign to the
+# rial word -- so folding would erase
+# label text. The Indian rupee sign
+# U+20B9, the euro, cent, pound, yen
+# and dollar signs encode no letters
+# and still fold above; this completes
+# the currency-symbol classification,
+# 61 fold and 2 stay.
+# The Kangxi radical other symbols
+# U+2F00-U+2FD5 likewise deliberately
+# do not fold: all 214 assigned forms
+# expand through NFKC to the ideograph
+# each radical stands for, joined to
+# its neighbours, so the 214 forms load
+# as 214 distinct labels and folding
+# would erase label text and merge
+# distinct classes. They stay part of
+# the label, the next 214 of the 814
+# other symbols that expand through
+# NFKC and stay, leaving 600 unpinned;
+# the neighbouring mother radical
+# U+2E9F and simplified turtle radical
+# U+2EF3 expand the same way and stay,
+# while the ideographic description
+# character U+2FF0 encodes no letter
+# or word and still folds above.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
