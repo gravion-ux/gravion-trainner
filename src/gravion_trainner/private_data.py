@@ -2726,6 +2726,36 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # folding one would erase the number its label carries and merge
 # distinct classes; 179 of the 719 other numbers that stay unchanged
 # under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the remaining Tibetan subjoined letters U+0FA3-U+0FA6 (4),
+# U+0FA8-U+0FAB (4) and U+0FAD-U+0FB8 (12), the Tibetan subjoined fixed-
+# form letters U+0FBA-U+0FBC (3), the Tibetan symbol padma gdan U+0FC6,
+# the Myanmar vowel signs U+102D-U+1030 (4) and U+1032-U+1037 (6), the
+# Myanmar sign virama and sign asat U+1039-U+103A (2), the Myanmar
+# consonant signs medial wa and medial ha U+103D-U+103E (2), the Myanmar
+# vowel signs vocalic l and ll U+1058-U+1059 (2), the Myanmar consonant
+# signs mon medial U+105E-U+1060 (3), the Myanmar vowel signs
+# U+1071-U+1074 (4), the Myanmar consonant sign shan medial wa U+1082,
+# the Myanmar vowel signs shan U+1085-U+1086 (2), the Myanmar sign shan
+# council emphatic tone U+108D, the Myanmar vowel sign aiton ai U+109D,
+# the Ethiopic combining marks U+135D-U+135F (3), the Tagalog vowel
+# signs and sign virama U+1712-U+1714 (3) and the Hanunoo vowel signs
+# U+1732-U+1733 (2), from the Tibetan subjoined letter na U+0FA3 through
+# the Hanunoo vowel sign u U+1733; the 60 forms none expand through NFKC
+# and none are matched below, so folding one would erase the accent or
+# mark its label carries and merge distinct classes; 1,365 of the 1,965
+# nonspacing combining marks that stay unchanged under NFKC remain
+# unpinned.
+# The next other numbers that stay unchanged under NFKC also stay: the
+# remaining Mayan numerals 17 (U+1D2E3-U+1D2F3), counting rod unit and
+# tens digits 18 (U+1D360-U+1D371), ideographic tally marks 5
+# (U+1D372-U+1D376), tally marks 2 (U+1D377-U+1D378), Mende Kikakui
+# digits 9 (U+1E8C7-U+1E8CF) and the first Indic Siyaq numbers 9
+# (U+1EC71-U+1EC79), from the Mayan numeral three U+1D2E3 through the
+# Indic Siyaq number nine U+1EC79; the 60 forms none expand through NFKC
+# and none are matched below, so folding one would erase the number its
+# label carries and merge distinct classes; 119 of the 719 other numbers
+# that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
