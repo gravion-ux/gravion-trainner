@@ -2601,6 +2601,31 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # one would erase the number its label carries and merge distinct
 # classes; 419 of the 719 other numbers that stay unchanged under
 # NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the Arabic small high and low, curly, tone, open and
+# arrowhead marks U+08D0-U+08E1 (18) and U+08E3-U+08FF (29), the
+# Devanagari inverted candrabindu, candrabindu and anusvara
+# U+0900-U+0902 (3), the Devanagari vowel sign oe U+093A, the
+# Devanagari sign nukta U+093C and the Devanagari vowel signs
+# U+0941-U+0948 (8), from the Arabic sukun below U+08D0 through the
+# Devanagari vowel sign ai U+0948; the 60 forms none expand through
+# NFKC and none are matched below, so folding one would erase the
+# accent or mark its label carries and merge distinct classes; 1,605
+# of the 1,965 nonspacing combining marks that stay unchanged under
+# NFKC remain unpinned.
+# The next other numbers that stay unchanged under NFKC also stay: the
+# remaining Kharoshthi numbers and fraction 5 (U+10A44-U+10A48), Old
+# South Arabian numbers 2 (U+10A7D-U+10A7E), Old North Arabian numbers
+# 3 (U+10A9D-U+10A9F), Manichaean numbers 5 (U+10AEB-U+10AEF),
+# Inscriptional Parthian numbers 8 (U+10B58-U+10B5F), Inscriptional
+# Pahlavi numbers 8 (U+10B78-U+10B7F), Psalter Pahlavi numbers 7
+# (U+10BA9-U+10BAF), Old Hungarian numbers 6 (U+10CFA-U+10CFF) and the
+# first Rumi digits and numbers 16 (U+10E60-U+10E6F), from the
+# Kharoshthi number ten U+10A44 through the Rumi number seventy
+# U+10E6F; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the number its label carries and
+# merge distinct classes; 359 of the 719 other numbers that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
