@@ -2700,6 +2700,32 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # one would erase the number its label carries and merge distinct
 # classes; 239 of the 719 other numbers that stay unchanged under
 # NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the Thai characters U+0E49-U+0E4E (6), the Lao vowel
+# signs U+0EB1 and U+0EB4-U+0EBC (10), the Lao tone, cancellation,
+# niggahita and yamakkan marks U+0EC8-U+0ECE (7), the Tibetan
+# astrological signs U+0F18-U+0F19 (2), the Tibetan marks U+0F35,
+# U+0F37 and U+0F39 (3), the Tibetan vowel signs and sign rjes su nga
+# ro U+0F71, U+0F72, U+0F74 and U+0F7A-U+0F7E (8), the Tibetan vowel
+# sign reversed i and signs U+0F80 and U+0F82-U+0F84 (4), the Tibetan
+# signs lci rtags and yang rtags U+0F86-U+0F87 (2) and the Tibetan
+# subjoined signs and letters U+0F8D-U+0F92 (6), U+0F94-U+0F97 (4),
+# U+0F99-U+0F9C (4) and U+0F9E-U+0FA1 (4), from the Thai character mai
+# tho U+0E49 through the Tibetan subjoined letter da U+0FA1; the 60
+# forms none expand through NFKC and none are matched below, so
+# folding one would erase the accent or mark its label carries and
+# merge distinct classes; 1,425 of the 1,965 nonspacing combining
+# marks that stay unchanged under NFKC remain unpinned.
+# The next other numbers that stay unchanged under NFKC also stay: the
+# remaining Tamil fractions 7 (U+11FCE-U+11FD4), Pahawh Hmong numbers
+# 7 (U+16B5B-U+16B61), Medefaidrin digits and numbers 23
+# (U+16E80-U+16E96), Kaktovik numerals 20 (U+1D2C0-U+1D2D3) and the
+# first Mayan numerals 3 (U+1D2E0-U+1D2E2), from the Tamil fraction
+# three sixteenths U+11FCE through the Mayan numeral two U+1D2E2; the
+# 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the number its label carries and merge
+# distinct classes; 179 of the 719 other numbers that stay unchanged
+# under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
