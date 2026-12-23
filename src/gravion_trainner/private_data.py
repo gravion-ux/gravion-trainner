@@ -2902,6 +2902,33 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expand through NFKC and none are matched below, so folding one would erase
 # the digit its label carries and merge distinct classes; 370 of the 610
 # decimal numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the remaining Kayah Li tones U+A92C-U+A92D (2), the Rejang vowel and
+# consonant signs U+A947-U+A951 (11), the Javanese signs U+A980-U+A982 (3),
+# sign cecak telu U+A9B3, vowel signs U+A9B6-U+A9B9 (4) and vowel sign pepet
+# and consonant sign keret U+A9BC-U+A9BD (2), the Myanmar sign Shan saw
+# U+A9E5, the Cham vowel signs U+AA29-U+AA2E (6) and U+AA31-U+AA32 (2),
+# consonant signs U+AA35-U+AA36 (2), consonant sign final ng U+AA43 and
+# final m U+AA4C, the Myanmar sign Tai Laing tone-2 U+AA7C, the Tai Viet mai
+# kang U+AAB0, vowels U+AAB2-U+AAB4 (3), mai khit and vowel ia U+AAB7-U+AAB8
+# (2), vowel am and tone mai ek U+AABE-U+AABF (2) and tone mai tho U+AAC1,
+# the Meetei Mayek vowel signs U+AAEC-U+AAED (2), virama U+AAF6, vowel sign
+# anap U+ABE5, vowel sign unap U+ABE8 and apun iyek U+ABED, the Hebrew point
+# Judeo-Spanish varika U+FB1E and the variation selectors U+FE00-U+FE06 (7),
+# from the Kayah Li tone calya U+A92C through the variation selector-7
+# U+FE06; the 60 forms none expand through NFKC and none are matched below,
+# so folding one would erase the accent or mark its label carries and merge
+# distinct classes; 945 of the 1,965 nonspacing combining marks that stay
+# unchanged under NFKC remain unpinned.
+# The next decimal numbers that stay unchanged under NFKC also stay: the Tai
+# Tham Tham digits U+1A90-U+1A99 (10), the Balinese digits U+1B50-U+1B59
+# (10), the Sundanese digits U+1BB0-U+1BB9 (10), the Lepcha digits
+# U+1C40-U+1C49 (10), the Ol Chiki digits U+1C50-U+1C59 (10) and the Vai
+# digits U+A620-U+A629 (10), from the Tai Tham Tham digit zero U+1A90
+# through the Vai digit nine U+A629; the 60 forms none expand through NFKC
+# and none are matched below, so folding one would erase the digit its label
+# carries and merge distinct classes; 310 of the 610 decimal numbers that
+# stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
