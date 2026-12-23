@@ -2428,6 +2428,28 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # distinct classes; 171 of the 201 letter
 # numbers that stay unchanged under NFKC
 # remain unpinned.
+# The spacing combining marks of the Brahmi
+# through Siddham blocks U+11000-U+115BE, the
+# next range after the Lepcha through Meetei
+# Mayek blocks, also stay: the Brahmi 2,
+# Kaithi 6, Chakma 3, Sharada 7, Khojki 6,
+# Khudawadi 3, Grantha 16, Newa 6, Tirhuta 9
+# and Siddham 8 forms (66 in all) none expand
+# through NFKC and none are matched below, so
+# folding one would erase the vowel, sign or
+# virama its label carries and merge distinct
+# classes; 120 of the 446 spacing combining
+# marks that stay remain unpinned.
+# The Greek acrophonic letter numbers
+# U+10140-U+10174 that stay unchanged under
+# NFKC also stay: the 53 contiguous forms from
+# the Attic one quarter through the Stratian
+# fifty mnas none expand through NFKC and none
+# are matched below, so folding one would
+# erase the number its label carries and merge
+# distinct classes; 118 of the 201 letter
+# numbers that stay unchanged under NFKC
+# remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
