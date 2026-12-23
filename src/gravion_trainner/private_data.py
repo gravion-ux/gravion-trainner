@@ -2955,6 +2955,31 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC and none are matched below, so folding one would erase the
 # digit its label carries and merge distinct classes; 250 of the 610 decimal
 # numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the remaining Sogdian combining marks U+10F4A-U+10F50 (7), the Old
+# Uyghur combining dots U+10F82-U+10F85 (4), the Brahmi sign anusvara
+# U+11001, vowel signs and virama U+11038-U+11046 (15), sign old Tamil
+# virama U+11070, vowel signs old Tamil short e and o U+11073-U+11074 (2),
+# number joiner and the Kaithi candrabindu and anusvara U+1107F-U+11081 (3),
+# Kaithi vowel signs U+110B3-U+110B6 (4), virama and nukta U+110B9-U+110BA
+# (2) and vowel sign vocalic r U+110C2, the Chakma candrabindu, anusvara and
+# visarga U+11100-U+11102 (3), vowel signs U+11127-U+1112B (5) and
+# U+1112D-U+11134 (8), the Mahajani sign nukta U+11173, the Sharada
+# candrabindu and anusvara U+11180-U+11181 (2) and vowel sign u U+111B6,
+# from the Sogdian combining curve above U+10F4A through the Sharada vowel
+# sign u U+111B6; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the accent or mark its label carries and
+# merge distinct classes; 825 of the 1,965 nonspacing combining marks that
+# stay unchanged under NFKC remain unpinned.
+# The next decimal numbers that stay unchanged under NFKC also stay: the
+# Osmanya digits U+104A0-U+104A9 (10), the Hanifi Rohingya digits
+# U+10D30-U+10D39 (10), the Brahmi digits U+11066-U+1106F (10), the Sora
+# Sompeng digits U+110F0-U+110F9 (10), the Chakma digits U+11136-U+1113F
+# (10) and the Sharada digits U+111D0-U+111D9 (10), from the Osmanya digit
+# zero U+104A0 through the Sharada digit nine U+111D9; the 60 forms none
+# expand through NFKC and none are matched below, so folding one would erase
+# the digit its label carries and merge distinct classes; 190 of the 610
+# decimal numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
