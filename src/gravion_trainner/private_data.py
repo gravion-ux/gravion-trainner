@@ -2784,6 +2784,33 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expand through NFKC and none are matched below, so folding one would
 # erase the number its label carries and merge distinct classes; 59 of
 # the 719 other numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the remaining Tai Tham vowel signs U+1A6A-U+1A6C (3) and
+# U+1A73, the Tai Tham sign mai kang U+1A74, the Tai Tham tone signs
+# U+1A75-U+1A79 (5), the Tai Tham sign ra haam U+1A7A, the Tai Tham sign
+# mai sam U+1A7B, the Tai Tham sign khuen-lue karan U+1A7C, the Tai Tham
+# combining cryptogrammic dot U+1A7F, the combining diacritical marks
+# U+1AB0-U+1ABD (14) and U+1ABF-U+1ACE (16), the Balinese signs
+# U+1B00-U+1B03 (4), the Balinese sign rerekan U+1B34, the Balinese
+# vowel signs U+1B36-U+1B3A (5), the Balinese vowel sign la lenga
+# U+1B3C, the Balinese vowel sign pepet U+1B42 and the Balinese musical
+# symbol combining marks U+1B6B-U+1B6E (4), from the Tai Tham vowel sign
+# uu U+1A6A through the Balinese musical symbol combining kempli U+1B6E;
+# the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the accent or mark its label carries and merge
+# distinct classes; 1,245 of the 1,965 nonspacing combining marks that
+# stay unchanged under NFKC remain unpinned.
+# The last other numbers that stay unchanged under NFKC also stay: the
+# remaining Ottoman Siyaq numbers 42 (U+1ED04-U+1ED2D), the Ottoman
+# Siyaq alternate numbers 13 (U+1ED2F-U+1ED3B), the Ottoman Siyaq
+# fractions 2 (U+1ED3C-U+1ED3D) and the dingbat circled sans-serif digit
+# zero and negative circled sans-serif digit zero 2 (U+1F10B-U+1F10C),
+# from the Ottoman Siyaq number four U+1ED04 through the dingbat
+# negative circled sans-serif digit zero U+1F10C; the 59 forms none
+# expand through NFKC and none are matched below, so folding one would
+# erase the number its label carries and merge distinct classes; 0 of
+# the 719 other numbers that stay unchanged under NFKC remain unpinned,
+# so the other-number lane is exhausted.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
