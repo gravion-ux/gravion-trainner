@@ -2578,6 +2578,29 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # one would erase the number its label carries and merge
 # distinct classes; 479 of the 719 other numbers that stay
 # unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the Syriac barrekh U+074A, the Thaana vowel signs and
+# sukun U+07A6-U+07B0 (11), the Nko combining tone, nasalization and
+# double dot marks U+07EB-U+07F3 (9), the Nko dantayalan U+07FD, the
+# Samaritan marks and vowel signs U+0816-U+0819 (4), U+081B-U+0823
+# (9), U+0825-U+0827 (3) and U+0829-U+082D (5), the Mandaic
+# affrication, vocalization and gemination marks U+0859-U+085B (3)
+# and the Arabic small high and low marks U+0898-U+089F (8) and
+# U+08CA-U+08CF (6), from the Syriac barrekh U+074A through the
+# Arabic large round dot below U+08CF; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would
+# erase the accent or mark its label carries and merge distinct
+# classes; 1,665 of the 1,965 nonspacing combining marks that stay
+# unchanged under NFKC remain unpinned.
+# The next other numbers that stay unchanged under NFKC also stay:
+# the remaining Meroitic cursive numbers and fractions 56
+# (U+109C6-U+109CF and U+109D2-U+109FF) and the first Kharoshthi
+# digits 4 (U+10A40-U+10A43), from the Meroitic cursive number seven
+# U+109C6 through the Kharoshthi digit four U+10A43; the 60 forms
+# none expand through NFKC and none are matched below, so folding
+# one would erase the number its label carries and merge distinct
+# classes; 419 of the 719 other numbers that stay unchanged under
+# NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
