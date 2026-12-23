@@ -2481,6 +2481,28 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # merge distinct classes; 0 of the 201 letter numbers that stay
 # unchanged under NFKC remain unpinned, closing the Nl unchanged
 # class.
+# The first nonspacing combining marks that stay unchanged
+# under NFKC also stay: the combining diacritical marks
+# U+0300-U+033E except the three already folding in that
+# range (U+0305, U+0333, U+0338) forms (60 in all) none
+# expand through NFKC and none are matched below, so folding
+# one would erase the accent or mark its label carries and
+# merge distinct classes; eight compose with a preceding
+# "r" under NFKC without folding away. 1,905 of the 1,965
+# nonspacing combining marks that stay unchanged under
+# NFKC remain unpinned.
+# The first other numbers that stay unchanged under NFKC
+# also stay: the Bengali currency 6 (U+09F4-U+09F9), Oriya
+# fractions 6 (U+0B72-U+0B77), Tamil numbers 3
+# (U+0BF0-U+0BF2), Telugu fraction digits 7
+# (U+0C78-U+0C7E), Malayalam fractions and numbers 16
+# (U+0D58-U+0D5E, U+0D70-U+0D78), Tibetan half digits 10
+# (U+0F2A-U+0F33) and first Ethiopic digits and numbers 12
+# (U+1369-U+1374) forms (60 in all) none expand through
+# NFKC and none are matched below, so folding one would
+# erase the number its label carries and merge distinct
+# classes; 659 of the 719 other numbers that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
