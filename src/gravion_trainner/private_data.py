@@ -2503,6 +2503,33 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # erase the number its label carries and merge distinct
 # classes; 659 of the 719 other numbers that stay
 # unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under
+# NFKC also stay: the combining double overline U+033F, the Greek
+# perispomeni U+0342, the Greek ypogegrammeni through combining
+# Latin small letter x forms U+0345-U+036F (43), the Cyrillic
+# marks U+0483-U+0487 (5) and the Hebrew accents U+0591-U+059A
+# (10), from the double overline U+033F through the Hebrew accent
+# yetiv U+059A; the four marks in that span that change under NFKC
+# (U+0340, U+0341, U+0343 and U+0344) are not in the unchanged
+# set; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the accent or mark its label
+# carries and merge distinct classes; the Greek ypogegrammeni
+# U+0345 casefolds to the small iota U+03B9 without folding away.
+# 1,845 of the 1,965 nonspacing combining marks that stay
+# unchanged under NFKC remain unpinned.
+# The next other numbers that stay unchanged under NFKC also stay:
+# the final Ethiopic numbers 8 (U+1375-U+137C), Khmer lek attak
+# symbols 10 (U+17F0-U+17F9), New Tai Lue tham digit one U+19DA,
+# circled numbers 21 (U+24EB-U+24FF: negative circled eleven
+# through twenty, double circled one through ten and negative
+# circled zero), Coptic fraction one half U+2CFD, circled numbers
+# on black squares 8 (U+3248-U+324F), North Indic fractions 6
+# (U+A830-U+A835) and first Aegean numbers 5 (U+10107-U+1010B),
+# from the Ethiopic number forty U+1375 through the Aegean number
+# five U+1010B; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the number its
+# label carries and merge distinct classes; 599 of the 719 other
+# numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
