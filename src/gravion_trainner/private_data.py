@@ -2530,6 +2530,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # are matched below, so folding one would erase the number its
 # label carries and merge distinct classes; 599 of the 719 other
 # numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under
+# NFKC also stay: the Hebrew accents, marks and points
+# U+059B-U+05BD (35), U+05BF, U+05C1-U+05C2, U+05C4-U+05C5 and
+# U+05C7 (41 Hebrew forms in all), the Arabic signs and small
+# marks U+0610-U+061A (11) and the Arabic vowel marks
+# U+064B-U+0652 (8), from the Hebrew accent tevir U+059B
+# through the Arabic sukun U+0652; the 60 forms none expand
+# through NFKC and none are matched below, so folding one
+# would erase the accent or mark its label carries and merge
+# distinct classes; 1,785 of the 1,965 nonspacing combining
+# marks that stay unchanged under NFKC remain unpinned.
+# The next other numbers that stay unchanged under NFKC also
+# stay: the remaining Aegean numbers 40 (U+1010C-U+10133),
+# Greek fraction and zero signs 6 (U+10175-U+10178,
+# U+1018A-U+1018B) and first Coptic epact digits and numbers
+# 14 (U+102E1-U+102EE), from the Aegean number six U+1010C
+# through the Coptic epact number sixty U+102EE; the 60 forms
+# none expand through NFKC and none are matched below, so
+# folding one would erase the number its label carries and
+# merge distinct classes; 539 of the 719 other numbers that
+# stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
