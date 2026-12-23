@@ -2838,6 +2838,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC and none are matched below, so folding one would erase the
 # digit its label carries and merge distinct classes; 550 of the 610
 # decimal numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the combining diacritical marks supplement U+1DC0-U+1DFB (60),
+# from the combining dotted grave accent U+1DC0 through the combining
+# deletion mark U+1DFB; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the accent or mark its
+# label carries and merge distinct classes; 1,125 of the 1,965
+# nonspacing combining marks that stay unchanged under NFKC remain
+# unpinned.
+# The next decimal numbers that stay unchanged under NFKC also stay: the
+# Gurmukhi digits U+0A66-U+0A6F (10), the Gujarati digits U+0AE6-U+0AEF
+# (10), the Oriya digits U+0B66-U+0B6F (10), the Tamil digits
+# U+0BE6-U+0BEF (10), the Telugu digits U+0C66-U+0C6F (10) and the
+# Kannada digits U+0CE6-U+0CEF (10), from the Gurmukhi digit zero U+0A66
+# through the Kannada digit nine U+0CEF; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# digit its label carries and merge distinct classes; 490 of the 610
+# decimal numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
