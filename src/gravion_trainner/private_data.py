@@ -2756,6 +2756,34 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # and none are matched below, so folding one would erase the number its
 # label carries and merge distinct classes; 119 of the 719 other numbers
 # that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the Buhid vowel signs U+1752-U+1753 (2), the Tagbanwa vowel
+# signs U+1772-U+1773 (2), the Khmer vowel inherent signs U+17B4-U+17B5
+# (2), the Khmer vowel signs U+17B7-U+17BD (7), the Khmer sign nikahit
+# U+17C6, the Khmer signs U+17C9-U+17D3 (11), the Khmer sign atthacan
+# U+17DD, the Mongolian free variation selectors U+180B-U+180D (3) and
+# U+180F, the Mongolian ali gali baluda and dagalga marks U+1885-U+1886
+# (2) and U+18A9, the Limbu vowel signs U+1920-U+1922 (3) and
+# U+1927-U+1928 (2), the Limbu small letter anusvara U+1932, the Limbu
+# signs U+1939-U+193B (3), the Buginese vowel signs U+1A17-U+1A18 (2)
+# and U+1A1B, the Tai Tham consonant sign medial la U+1A56, the Tai Tham
+# sign mai kang lai U+1A58, the Tai Tham consonant signs U+1A59-U+1A5E
+# (6), the Tai Tham sign sakot U+1A60, the Tai Tham vowel sign mai sat
+# U+1A62 and the Tai Tham vowel signs U+1A65-U+1A69 (5), from the Buhid
+# vowel sign i U+1752 through the Tai Tham vowel sign u U+1A69; the 60
+# forms none expand through NFKC and none are matched below, so folding
+# one would erase the accent or mark its label carries and merge
+# distinct classes; 1,305 of the 1,965 nonspacing combining marks that
+# stay unchanged under NFKC remain unpinned.
+# The next other numbers that stay unchanged under NFKC also stay: the
+# remaining Indic Siyaq numbers and marks 50 (U+1EC7A-U+1ECAB), the
+# Indic Siyaq fractions 3 (U+1ECAD-U+1ECAF), the Indic Siyaq alternate
+# numbers and lakh mark 4 (U+1ECB1-U+1ECB4) and the first Ottoman Siyaq
+# numbers 3 (U+1ED01-U+1ED03), from the Indic Siyaq number ten U+1EC7A
+# through the Ottoman Siyaq number three U+1ED03; the 60 forms none
+# expand through NFKC and none are matched below, so folding one would
+# erase the number its label carries and merge distinct classes; 59 of
+# the 719 other numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
