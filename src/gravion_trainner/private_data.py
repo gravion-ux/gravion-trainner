@@ -2551,6 +2551,33 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # folding one would erase the number its label carries and
 # merge distinct classes; 539 of the 719 other numbers that
 # stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under
+# NFKC also stay: the Arabic maddah through wavy hamza marks
+# U+0653-U+065F (13), the Arabic superscript alef U+0670, the
+# Arabic small high and low marks U+06D6-U+06DC (7),
+# U+06DF-U+06E4 (6), U+06E7-U+06E8 and U+06EA-U+06ED (4), the
+# Syriac superscript alaph U+0711 and the Syriac vowel and dot
+# marks U+0730-U+0749 (26), from the Arabic maddah above
+# U+0653 through the Syriac music U+0749; the 60 forms none
+# expand through NFKC and none are matched below, so folding
+# one would erase the accent or mark its label carries and
+# merge distinct classes; 1,725 of the 1,965 nonspacing
+# combining marks that stay unchanged under NFKC remain
+# unpinned.
+# The next other numbers that stay unchanged under NFKC also
+# stay: the remaining Coptic epact numbers 13
+# (U+102EF-U+102FB), Old Italic numerals 4 (U+10320-U+10323),
+# Imperial Aramaic numbers 8 (U+10858-U+1085F), Palmyrene
+# numbers 7 (U+10879-U+1087F), Nabataean numbers 9
+# (U+108A7-U+108AF), Hatran numbers 5 (U+108FB-U+108FF),
+# Phoenician numbers 6 (U+10916-U+1091B) and Meroitic cursive
+# fractions and numbers 8 (U+109BC-U+109BD, U+109C0-U+109C5),
+# from the Coptic epact number sixty U+102EF through the
+# Meroitic cursive number six U+109C5; the 60 forms none
+# expand through NFKC and none are matched below, so folding
+# one would erase the number its label carries and merge
+# distinct classes; 479 of the 719 other numbers that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
