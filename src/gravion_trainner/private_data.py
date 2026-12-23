@@ -2855,6 +2855,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC and none are matched below, so folding one would erase the
 # digit its label carries and merge distinct classes; 490 of the 610
 # decimal numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the remaining combining diacritical marks supplement
+# U+1DFC-U+1DFF (4), the combining marks for symbols U+20D0-U+20DC (13),
+# the combining left right arrow above U+20E1, the combining marks for
+# symbols U+20E5-U+20F0 (12), the Coptic combining marks U+2CEF-U+2CF1
+# (3), the Tifinagh consonant joiner U+2D7F and the combining Cyrillic
+# letters U+2DE0-U+2DF9 (26), from the combining double inverted breve
+# below U+1DFC through the combining Cyrillic letter monograph uk
+# U+2DF9; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the accent or mark its label carries
+# and merge distinct classes; 1,065 of the 1,965 nonspacing combining
+# marks that stay unchanged under NFKC remain unpinned.
+# The next decimal numbers that stay unchanged under NFKC also stay: the
+# Malayalam digits U+0D66-U+0D6F (10), the Sinhala Lith digits
+# U+0DE6-U+0DEF (10), the Thai digits U+0E50-U+0E59 (10), the Lao digits
+# U+0ED0-U+0ED9 (10), the Tibetan digits U+0F20-U+0F29 (10) and the
+# Myanmar digits U+1040-U+1049 (10), from the Malayalam digit zero
+# U+0D66 through the Myanmar digit nine U+1049; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase
+# the digit its label carries and merge distinct classes; 430 of the 610
+# decimal numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
