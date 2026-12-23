@@ -2660,6 +2660,46 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # NFKC and none are matched below, so folding one would erase the number
 # its label carries and merge distinct classes; 299 of the 719 other
 # numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the Oriya sign virama U+0B4D, the Oriya sign overline
+# and ai length mark U+0B55-U+0B56 (2), the Oriya vowel signs
+# vocalic l and ll U+0B62-U+0B63 (2), the Tamil sign anusvara
+# U+0B82, the Tamil vowel sign ii U+0BC0, the Tamil sign virama
+# U+0BCD, the Telugu sign combining candrabindu above U+0C00, the
+# Telugu sign combining anusvara above U+0C04, the Telugu sign nukta
+# U+0C3C, the Telugu vowel signs U+0C3E-U+0C40 (3), U+0C46-U+0C48
+# (3) and U+0C4A-U+0C4C (3), the Telugu sign virama U+0C4D, the
+# Telugu length and ai length marks U+0C55-U+0C56 (2), the Telugu
+# vowel signs vocalic l and ll U+0C62-U+0C63 (2), the Kannada sign
+# candrabindu U+0C81, the Kannada sign nukta U+0CBC, the Kannada
+# vowel sign i U+0CBF, the Kannada vowel sign e U+0CC6, the Kannada
+# vowel sign au and sign virama U+0CCC-U+0CCD (2), the Kannada vowel
+# signs vocalic l and ll U+0CE2-U+0CE3 (2), the Malayalam sign
+# combining anusvara above and sign candrabindu U+0D00-U+0D01 (2),
+# the Malayalam sign vertical bar virama and sign circular virama
+# U+0D3B-U+0D3C (2), the Malayalam vowel signs U+0D41-U+0D44 (4),
+# the Malayalam sign virama U+0D4D, the Malayalam vowel signs
+# vocalic l and ll U+0D62-U+0D63 (2), the Sinhala sign candrabindu
+# U+0D81, the Sinhala sign al-lakuna U+0DCA, the Sinhala vowel signs
+# U+0DD2-U+0DD4 (3) and U+0DD6, the Thai character mai han-akat
+# U+0E31, the Thai characters U+0E34-U+0E3A (7) and the Thai
+# character maitai khu and mai ek U+0E47-U+0E48 (2), from the Oriya
+# sign virama U+0B4D through the Thai character mai ek U+0E48; the
+# 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the accent or mark its label carries and
+# merge distinct classes; 1,485 of the 1,965 nonspacing combining
+# marks that stay unchanged under NFKC remain unpinned.
+# The next other numbers that stay unchanged under NFKC also stay:
+# the remaining Sinhala archaic digits and numbers 16
+# (U+111E5-U+111F4), Ahom numbers 2 (U+1173A-U+1173B), Warang Citi
+# numbers 9 (U+118EA-U+118F2), Bhaiksuki numbers and hundreds unit
+# mark 19 (U+11C5A-U+11C6C) and the first Tamil fractions 14
+# (U+11FC0-U+11FCD), from the Sinhala archaic digit five U+111E5
+# through the Tamil fraction three twentieths U+11FCD; the 60 forms
+# none expand through NFKC and none are matched below, so folding
+# one would erase the number its label carries and merge distinct
+# classes; 239 of the 719 other numbers that stay unchanged under
+# NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
