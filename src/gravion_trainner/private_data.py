@@ -2876,6 +2876,32 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC and none are matched below, so folding one would erase
 # the digit its label carries and merge distinct classes; 430 of the 610
 # decimal numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the remaining combining Cyrillic letters U+2DFA-U+2DFF (6), the
+# ideographic tone marks U+302A-U+302D (4), the combining katakana-hiragana
+# sound marks U+3099-U+309A (2), the combining Cyrillic vzmet U+A66F, the
+# combining Cyrillic letters U+A674-U+A67D (10), the combining Cyrillic
+# kavyka and payerok U+A69E-U+A69F (2), the Bamum combining marks
+# U+A6F0-U+A6F1 (2), the Syloti Nagri sign dvisvara U+A802, sign hasanta
+# U+A806, sign anusvara U+A80B, vowel signs U+A825-U+A826 (2) and sign
+# alternate hasanta U+A82C, the Saurashtra sign virama and candrabindu
+# U+A8C4-U+A8C5 (2), the combining Devanagari digits and letters
+# U+A8E0-U+A8F1 (18), the Devanagari vowel sign ay U+A8FF and the Kayah Li
+# vowels and tone U+A926-U+A92B (6), from the combining Cyrillic letter yat
+# U+2DFA through the Kayah Li tone plophu U+A92B; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# accent or mark its label carries and merge distinct classes; 1,005 of the
+# 1,965 nonspacing combining marks that stay unchanged under NFKC remain
+# unpinned.
+# The next decimal numbers that stay unchanged under NFKC also stay: the
+# Myanmar Shan digits U+1090-U+1099 (10), the Khmer digits U+17E0-U+17E9
+# (10), the Mongolian digits U+1810-U+1819 (10), the Limbu digits
+# U+1946-U+194F (10), the New Tai Lue digits U+19D0-U+19D9 (10) and the Tai
+# Tham Hora digits U+1A80-U+1A89 (10), from the Myanmar Shan digit zero
+# U+1090 through the Tai Tham Hora digit nine U+1A89; the 60 forms none
+# expand through NFKC and none are matched below, so folding one would erase
+# the digit its label carries and merge distinct classes; 370 of the 610
+# decimal numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
