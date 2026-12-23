@@ -2450,6 +2450,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # distinct classes; 118 of the 201 letter
 # numbers that stay unchanged under NFKC
 # remain unpinned.
+# The spacing combining marks of the Modi through Kawi blocks
+# U+11630-U+11F41, the next range after the Brahmi through Siddham
+# blocks, also stay: the Modi 6, Takri 4, Ahom 3, Dogra 4, Dives Akuru
+# 11, Nandinagari 8, Zanabazar Square 1, Soyombo 3, Bhaiksuki 2,
+# Marchen 3, Gunjala Gondi 8, Makasar 2 and Kawi 6 forms (61 in all)
+# none expand through NFKC and none are matched below, so folding one
+# would erase the vowel, sign or virama its label carries and merge
+# distinct classes; 59 of the 446 spacing combining marks that stay
+# remain unpinned.
+# The Gothic, Old Persian and first Cuneiform letter numbers that stay
+# unchanged under NFKC also stay: the Gothic 2 (U+10341, U+1034A), Old
+# Persian 5 (U+103D1-U+103D5) and Cuneiform numeric 48
+# (U+12400-U+1242F) forms (55 in all) none expand through NFKC and
+# none are matched below, so folding one would erase the number its
+# label carries and merge distinct classes; 63 of the 201 letter
+# numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
