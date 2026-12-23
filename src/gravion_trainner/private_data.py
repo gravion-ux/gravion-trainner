@@ -2626,6 +2626,40 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # below, so folding one would erase the number its label carries and
 # merge distinct classes; 359 of the 719 other numbers that stay
 # unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC
+# also stay: the Devanagari sign virama U+094D, the Devanagari stress,
+# grave, acute and vowel signs U+0951-U+0957 (7), the Devanagari vowel
+# signs vocalic l and ll U+0962-U+0963 (2), the Bengali sign candrabindu
+# U+0981, the Bengali sign nukta U+09BC, the Bengali vowel signs
+# U+09C1-U+09C4 (4), the Bengali sign virama U+09CD, the Bengali vowel
+# signs vocalic l and ll U+09E2-U+09E3 (2), the Bengali sandhi mark
+# U+09FE, the Gurmukhi sign adak bindi and sign bindi U+0A01-U+0A02 (2),
+# the Gurmukhi sign nukta U+0A3C, the Gurmukhi vowel signs U+0A41-U+0A42
+# (2), U+0A47-U+0A48 (2) and U+0A4B-U+0A4D (3), the Gurmukhi sign udaat
+# U+0A51, the Gurmukhi tippi and addak U+0A70-U+0A71 (2), the Gurmukhi
+# sign yakash U+0A75, the Gujarati sign candrabindu and sign anusvara
+# U+0A81-U+0A82 (2), the Gujarati sign nukta U+0ABC, the Gujarati vowel
+# signs U+0AC1-U+0AC5 (5) and U+0AC7-U+0AC8 (2), the Gujarati sign
+# virama U+0ACD, the Gujarati vowel signs vocalic l and ll U+0AE2-U+0AE3
+# (2), the Gujarati sukun, shadda, maddah and nukta marks U+0AFA-U+0AFF
+# (6), the Oriya sign candrabindu U+0B01, the Oriya sign nukta U+0B3C,
+# the Oriya vowel sign i U+0B3F and the Oriya vowel signs U+0B41-U+0B44
+# (4), from the Devanagari sign virama U+094D through the Oriya vowel
+# sign vocalic rr U+0B44; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the accent or mark its
+# label carries and merge distinct classes; 1,545 of the 1,965
+# nonspacing combining marks that stay unchanged under NFKC remain
+# unpinned.
+# The next other numbers that stay unchanged under NFKC also stay: the
+# remaining Rumi numbers and fractions 15 (U+10E70-U+10E7E), Old Sogdian
+# numbers and fraction 10 (U+10F1D-U+10F26), Sogdian numbers 4
+# (U+10F51-U+10F54), Chorasmian numbers 7 (U+10FC5-U+10FCB), Brahmi
+# numbers 20 (U+11052-U+11065) and the first Sinhala archaic digits 4
+# (U+111E1-U+111E4), from the Rumi number eighty U+10E70 through the
+# Sinhala archaic digit four U+111E4; the 60 forms none expand through
+# NFKC and none are matched below, so folding one would erase the number
+# its label carries and merge distinct classes; 299 of the 719 other
+# numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
