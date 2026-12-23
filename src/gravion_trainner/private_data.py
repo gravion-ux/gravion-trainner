@@ -2466,6 +2466,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none are matched below, so folding one would erase the number its
 # label carries and merge distinct classes; 63 of the 201 letter
 # numbers that stay unchanged under NFKC remain unpinned.
+# The final spacing combining marks that stay, the next forms after
+# the Modi through Kawi blocks, also stay: the Miao 55
+# (U+16F51-U+16F87), Vietnamese alternate reading marks 2
+# (U+16FF0-U+16FF1) and musical 2 (U+1D166, U+1D16D) forms (59 in
+# all) none expand through NFKC and none are matched below, so
+# folding one would erase the vowel, sign or mark its label carries
+# and merge distinct classes; 0 of the 446 spacing combining marks
+# that stay remain unpinned, closing the Mc stay class.
+# The final Cuneiform letter numbers that stay unchanged under NFKC
+# also stay: the 63 contiguous Cuneiform numeric signs
+# U+12430-U+1246E none expand through NFKC and none are matched
+# below, so folding one would erase the number its label carries and
+# merge distinct classes; 0 of the 201 letter numbers that stay
+# unchanged under NFKC remain unpinned, closing the Nl unchanged
+# class.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
