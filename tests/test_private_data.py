@@ -28044,6 +28044,229 @@ class PrivateDataTests(unittest.TestCase):
         self.assertEqual(dict(lone.label_counts),
                          {"\U000112f0": 1, "account": 1})
 
+    def test_label_tirhuta_vowel_sign_u_through_dogra_vowel_sign_o_combining_marks_unchanged_stay(self):
+        # Classification pin (Mn NFKC-unchanged stay revisit): the
+        # next nonspacing combining marks that stay unchanged under
+        # NFKC stay part of the label, none folding as a separator.
+        # The 60 forms are the Tirhuta vowel signs U+114B3-U+114B8
+        # (6), vowel sign short e U+114BA, sign candrabindu and
+        # anusvara U+114BF-U+114C0 (2) and sign virama and nukta
+        # U+114C2-U+114C3 (2), the Siddham vowel signs
+        # U+115B2-U+115B5 (4), sign candrabindu and anusvara
+        # U+115BC-U+115BD (2), sign virama and nukta U+115BF-U+115C0
+        # (2) and vowel signs alternate u and uu U+115DC-U+115DD
+        # (2), the Modi vowel signs U+11633-U+1163A (8), sign
+        # anusvara U+1163D, sign virama U+1163F and sign ardhacandra
+        # U+11640, the Takri sign anusvara U+116AB, vowel sign aa
+        # U+116AD, vowel signs U+116B0-U+116B5 (6) and sign nukta
+        # U+116B7, the Ahom consonant signs medial la, ra and
+        # ligating ra U+1171D-U+1171F (3), vowel signs
+        # U+11722-U+11725 (4), vowel signs aw, o, ai and am
+        # U+11727-U+1172A (4) and sign killer U+1172B, and the Dogra
+        # vowel signs U+1182F-U+11835 (7), from the Tirhuta vowel
+        # sign u U+114B3 through the Dogra vowel sign o U+11835.
+        # None expands through NFKC and none is matched directly, so
+        # each joins its neighbours and the spaced spelling stays
+        # distinct from the joined one. There are no case-only
+        # pairs, so the 60 forms load as 60 distinct labels; folding
+        # them would erase the accent or mark each label carries and
+        # merge distinct classes. They stay like the Greek lower
+        # numeral sign U+0375, commercial minus sign U+2052, Coptic
+        # fraction one half \u2cfd and rupee sign U+20A8, while the
+        # combining overline U+0305 and musical symbol combining
+        # stem U+1D165 still fold. This pins the next 60 of the
+        # 1,965 nonspacing combining marks that stay unchanged under
+        # NFKC, leaving 705 unpinned.
+        seps = [
+                "\U000114b3", "\U000114b4", "\U000114b5", "\U000114b6",
+                "\U000114b7", "\U000114b8", "\U000114ba", "\U000114bf",
+                "\U000114c0", "\U000114c2", "\U000114c3", "\U000115b2",
+                "\U000115b3", "\U000115b4", "\U000115b5", "\U000115bc",
+                "\U000115bd", "\U000115bf", "\U000115c0", "\U000115dc",
+                "\U000115dd", "\U00011633", "\U00011634", "\U00011635",
+                "\U00011636", "\U00011637", "\U00011638", "\U00011639",
+                "\U0001163a", "\U0001163d", "\U0001163f", "\U00011640",
+                "\U000116ab", "\U000116ad", "\U000116b0", "\U000116b1",
+                "\U000116b2", "\U000116b3", "\U000116b4", "\U000116b5",
+                "\U000116b7", "\U0001171d", "\U0001171e", "\U0001171f",
+                "\U00011722", "\U00011723", "\U00011724", "\U00011725",
+                "\U00011727", "\U00011728", "\U00011729", "\U0001172a",
+                "\U0001172b", "\U0001182f", "\U00011830", "\U00011831",
+                "\U00011832", "\U00011833", "\U00011834", "\U00011835",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\U000114b3op"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\U000116abbar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\U00011835bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\U000114b3support"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \U000114b3 support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \U000114b4 support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\U000114b3op": 1,
+                          "caf\u00e9\U000116abbar": 1, "cafe\U00011835bar": 1,
+                          "customer support": 2, "customer\U000114b3support": 1,
+                          "customer \U000114b3 support": 1, "customer \U000114b4 support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone Tirhuta vowel sign u is a meaningful label on its
+        # own, not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\U000114b3"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\U000114b3": 1, "account": 1})
+
+    def test_label_warang_citi_through_kawi_decimal_numbers_unchanged_stay(self):
+        # Classification pin (Nd NFKC-unchanged stay): the next
+        # decimal numbers that stay unchanged under NFKC stay part
+        # of the label, none folding as a separator. The 60 forms
+        # are the Warang Citi digits U+118E0-U+118E9 (10), the Dives
+        # Akuru digits U+11950-U+11959 (10), the Bhaiksuki digits
+        # U+11C50-U+11C59 (10), the Masaram Gondi digits
+        # U+11D50-U+11D59 (10), the Gunjala Gondi digits
+        # U+11DA0-U+11DA9 (10) and the Kawi digits U+11F50-U+11F59
+        # (10), from the Warang Citi digit zero U+118E0 through the
+        # Kawi digit nine U+11F59. None expands through NFKC and
+        # none is matched directly, so each joins its neighbours and
+        # the spaced spelling stays distinct from the joined one.
+        # There are no case-only pairs, so the 60 forms load as 60
+        # distinct labels; folding them would erase the digit each
+        # label carries and merge distinct classes. They stay like
+        # the Greek lower numeral sign U+0375, commercial minus sign
+        # U+2052, Coptic fraction one half \u2cfd and rupee sign
+        # U+20A8, while the combining overline U+0305 and musical
+        # symbol combining stem U+1D165 still fold. This pins the
+        # next 60 of the 610 decimal numbers that stay unchanged
+        # under NFKC, leaving 70 unpinned.
+        seps = [
+                "\U000118e0", "\U000118e1", "\U000118e2", "\U000118e3",
+                "\U000118e4", "\U000118e5", "\U000118e6", "\U000118e7",
+                "\U000118e8", "\U000118e9", "\U00011950", "\U00011951",
+                "\U00011952", "\U00011953", "\U00011954", "\U00011955",
+                "\U00011956", "\U00011957", "\U00011958", "\U00011959",
+                "\U00011c50", "\U00011c51", "\U00011c52", "\U00011c53",
+                "\U00011c54", "\U00011c55", "\U00011c56", "\U00011c57",
+                "\U00011c58", "\U00011c59", "\U00011d50", "\U00011d51",
+                "\U00011d52", "\U00011d53", "\U00011d54", "\U00011d55",
+                "\U00011d56", "\U00011d57", "\U00011d58", "\U00011d59",
+                "\U00011da0", "\U00011da1", "\U00011da2", "\U00011da3",
+                "\U00011da4", "\U00011da5", "\U00011da6", "\U00011da7",
+                "\U00011da8", "\U00011da9", "\U00011f50", "\U00011f51",
+                "\U00011f52", "\U00011f53", "\U00011f54", "\U00011f55",
+                "\U00011f56", "\U00011f57", "\U00011f58", "\U00011f59",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\U000118e0op"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\U00011c50bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\U00011f59bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\U000118e0support"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \U000118e0 support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \U000118e1 support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\U000118e0op": 1,
+                          "caf\u00e9\U00011c50bar": 1, "cafe\U00011f59bar": 1,
+                          "customer support": 2, "customer\U000118e0support": 1,
+                          "customer \U000118e0 support": 1, "customer \U000118e1 support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone Warang Citi digit zero is a meaningful label on its
+        # own, not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\U000118e0"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\U000118e0": 1, "account": 1})
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),
