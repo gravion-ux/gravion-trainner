@@ -2811,6 +2811,33 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # erase the number its label carries and merge distinct classes; 0 of
 # the 719 other numbers that stay unchanged under NFKC remain unpinned,
 # so the other-number lane is exhausted.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the remaining Balinese musical symbol combining marks
+# U+1B6F-U+1B73 (5), the Sundanese signs U+1B80-U+1B81 (2), the Sundanese
+# consonant and vowel signs U+1BA2-U+1BA5 (4) and U+1BA8-U+1BA9 (2), the
+# Sundanese sign virama and consonant signs U+1BAB-U+1BAD (3), the Batak
+# sign tompi U+1BE6, the Batak vowel signs U+1BE8-U+1BE9 (2), the Batak
+# vowel sign karo o U+1BED, the Batak vowel and consonant signs
+# U+1BEF-U+1BF1 (3), the Lepcha vowel and consonant signs U+1C2C-U+1C33
+# (8), the Lepcha signs ran and nukta U+1C36-U+1C37 (2), the Vedic tones
+# U+1CD0-U+1CD2 (3), the Vedic signs and tones U+1CD4-U+1CE0 (13) and
+# U+1CE2-U+1CE8 (7), the Vedic sign tiryak U+1CED, the Vedic tone candra
+# above U+1CF4 and the Vedic tones ring above and double ring above
+# U+1CF8-U+1CF9 (2), from the Balinese musical symbol combining jegogan
+# U+1B6F through the Vedic tone double ring above U+1CF9; the 60 forms
+# none expand through NFKC and none are matched below, so folding one
+# would erase the accent or mark its label carries and merge distinct
+# classes; 1,185 of the 1,965 nonspacing combining marks that stay
+# unchanged under NFKC remain unpinned.
+# The first decimal numbers that stay unchanged under NFKC also stay: the
+# digit zero through nine U+0030-U+0039 (10), the Arabic-Indic digits
+# U+0660-U+0669 (10), the extended Arabic-Indic digits U+06F0-U+06F9 (10),
+# the Nko digits U+07C0-U+07C9 (10), the Devanagari digits U+0966-U+096F
+# (10) and the Bengali digits U+09E6-U+09EF (10), from the digit zero
+# U+0030 through the Bengali digit nine U+09EF; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# digit its label carries and merge distinct classes; 550 of the 610
+# decimal numbers that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
