@@ -3315,6 +3315,33 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expand through NFKC and none are matched below, so folding one would erase
 # the letter its label carries and merge distinct classes; 128,963 of the
 # 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Devanagari letters ja through ha U+091C-U+0939 (30), the Devanagari sign
+# avagraha U+093D, the Devanagari om U+0950, the Devanagari letters vocalic
+# rr through vocalic ll U+0960-U+0961 (2), the Devanagari letters candra a
+# through bba U+0972-U+097F (14), the Bengali anji U+0980, the Bengali
+# letters a through vocalic l U+0985-U+098C (8), the Bengali letters e
+# through ai U+098F-U+0990 (2) and the Bengali letter o U+0993, from the
+# Devanagari letter ja U+091C through the Bengali letter o U+0993; the 60
+# forms none expand through NFKC and none are matched below, so folding one
+# would erase the letter its label carries and merge distinct classes;
+# 128,903 of the 129,453 other letters that stay unchanged under NFKC remain
+# unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Bengali letters au through na U+0994-U+09A8 (21), the Bengali letters pa
+# through ra U+09AA-U+09B0 (7), the Bengali letter la U+09B2, the Bengali
+# letters sha through ha U+09B6-U+09B9 (4), the Bengali sign avagraha
+# U+09BD, the Bengali letter khanda ta U+09CE, the Bengali letters vocalic
+# rr through vocalic ll U+09E0-U+09E1 (2), the Bengali letters ra with
+# middle diagonal through ra with lower diagonal U+09F0-U+09F1 (2), the
+# Bengali letter vedic anusvara U+09FC, the Gurmukhi letters a through uu
+# U+0A05-U+0A0A (6), the Gurmukhi letters ee through ai U+0A0F-U+0A10 (2)
+# and the Gurmukhi letters oo through nya U+0A13-U+0A1E (12), from the
+# Bengali letter au U+0994 through the Gurmukhi letter nya U+0A1E; the 60
+# forms none expand through NFKC and none are matched below, so folding one
+# would erase the letter its label carries and merge distinct classes;
+# 128,843 of the 129,453 other letters that stay unchanged under NFKC remain
+# unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
