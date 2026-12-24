@@ -3515,6 +3515,20 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # below, so folding one would erase the letter its label carries and
 # merge distinct classes; 128,003 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Hangul jongseong rieul-mieum-kiyeok through ssangnieun U+11D1-U+11FF (47)
+# and the Ethiopic syllable ha through lee U+1200-U+120C (13), from the
+# Hangul jongseong rieul-mieum-kiyeok U+11D1 through the Ethiopic syllable
+# lee U+120C; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the letter its label carries and merge
+# distinct classes; 127,943 of the 129,453 other letters that stay unchanged
+# under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Ethiopic syllable le through qwa U+120D-U+1248 (60), from the Ethiopic
+# syllable le U+120D through the Ethiopic syllable qwa U+1248; the 60 forms
+# none expand through NFKC and none are matched below, so folding one would
+# erase the letter its label carries and merge distinct classes; 127,883 of
+# the 129,453 other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
