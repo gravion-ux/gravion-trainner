@@ -3342,6 +3342,35 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # would erase the letter its label carries and merge distinct classes;
 # 128,843 of the 129,453 other letters that stay unchanged under NFKC remain
 # unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Gurmukhi letters tta through na U+0A1F-U+0A28 (10), the Gurmukhi
+# letters pa through ra U+0A2A-U+0A30 (7), the Gurmukhi letter la
+# U+0A32, the Gurmukhi letter va U+0A35, the Gurmukhi letters sa
+# through ha U+0A38-U+0A39 (2), the Gurmukhi letter rra U+0A5C, the
+# Gurmukhi iri through ek onkar forms U+0A72-U+0A74 (3), the Gujarati
+# letters a through vowel candra e U+0A85-U+0A8D (9), the Gujarati
+# letters e through vowel candra o U+0A8F-U+0A91 (3), the Gujarati
+# letters o through na U+0A93-U+0AA8 (22) and the Gujarati letter pa
+# U+0AAA, from the Gurmukhi letter tta U+0A1F through the Gujarati
+# letter pa U+0AAA; the 60 forms none expand through NFKC and none are
+# matched below, so folding one would erase the letter its label
+# carries and merge distinct classes; 128,783 of the 129,453 other
+# letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Gujarati letters pha through ra U+0AAB-U+0AB0 (6), the Gujarati
+# letters la through lla U+0AB2-U+0AB3 (2), the Gujarati letters va
+# through ha U+0AB5-U+0AB9 (5), the Gujarati sign avagraha U+0ABD, the
+# Gujarati om U+0AD0, the Gujarati letters vocalic rr through vocalic
+# ll U+0AE0-U+0AE1 (2), the Gujarati letter zha U+0AF9, the Oriya
+# letters a through vocalic l U+0B05-U+0B0C (8), the Oriya letters e
+# through ai U+0B0F-U+0B10 (2), the Oriya letters o through na
+# U+0B13-U+0B28 (22), the Oriya letters pa through ra U+0B2A-U+0B30
+# (7), the Oriya letters la through lla U+0B32-U+0B33 (2) and the
+# Oriya letter va U+0B35, from the Gujarati letter pha U+0AAB through
+# the Oriya letter va U+0B35; the 60 forms none expand through NFKC
+# and none are matched below, so folding one would erase the letter
+# its label carries and merge distinct classes; 128,723 of the 129,453
+# other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
