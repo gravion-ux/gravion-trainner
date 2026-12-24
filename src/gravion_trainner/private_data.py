@@ -3478,6 +3478,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # below, so folding one would erase the letter its label carries and merge
 # distinct classes; 128,243 of the 129,453 other letters that stay unchanged
 # under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Myanmar letter great sa U+103F, the Myanmar letters sha through
+# vocalic ll U+1050-U+1055 (6), the Myanmar letters mon nga through bbe
+# U+105A-U+105D (4), the Myanmar letter sgaw karen sha U+1061, the
+# Myanmar letters western pwo karen tha through pwa U+1065-U+1066 (2),
+# the Myanmar letters eastern pwo karen nna through ghwa U+106E-U+1070
+# (3), the Myanmar letters shan ka through ha U+1075-U+1081 (13), the
+# Myanmar letter rumai palaung fa U+108E, and the Hangul letters
+# choseong kiyeok through mieum-pieup U+1100-U+111C (29), from the
+# Myanmar letter great sa U+103F through the Hangul choseong mieum-pieup
+# U+111C; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the letter its label carries and
+# merge distinct classes; 128,183 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Hangul choseong kapyeounmieum through ssanghieuh U+111D-U+1158
+# (60), from the Hangul choseong kapyeounmieum U+111D through the Hangul
+# choseong ssanghieuh U+1158; the 60 forms none expand through NFKC and
+# none are matched below, so folding one would erase the letter its
+# label carries and merge distinct classes; 128,123 of the 129,453 other
+# letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
