@@ -3181,6 +3181,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # classes; 0 of the 125 modifier letters that stay unchanged under NFKC
 # remain unpinned and 129,398 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the SignWriting eyelashes down and fluttering U+1DA1F-U+1DA20 (2),
+# eyegaze marks U+1DA21-U+1DA29 (9), cheek marks U+1DA2A-U+1DA2F (6), ears
+# U+1DA30, nose marks U+1DA31-U+1DA34 (4), air blowing out and sucking in
+# U+1DA35-U+1DA36 (2), mouth, lip and mouth-wrinkle marks U+1DA3B-U+1DA58
+# (30) and tongue marks U+1DA59-U+1DA5E (6), from the SignWriting eyelashes
+# down U+1DA1F through the SignWriting tongue moves against cheek U+1DA5E;
+# the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the accent or mark its label carries and merge
+# distinct classes; 345 of the 1,965 nonspacing combining marks that stay
+# unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Arabic letters zain through farsi yeh with three dots above U+0632-U+063F
+# (14), feh through yeh U+0641-U+064A (10), dotless beh and dotless qaf
+# U+066E-U+066F (2), alef wasla through high hamza U+0671-U+0674 (4) and
+# tteh through reh with dot below and small tah U+0679-U+0696 (30), from the
+# Arabic letter zain U+0632 through the Arabic letter reh with dot below and
+# small tah U+0696; the 60 forms none expand through NFKC and none are
+# matched below, so folding one would erase the letter its label carries and
+# merge distinct classes; 129,338 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
