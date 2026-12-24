@@ -3432,6 +3432,28 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # folding one would erase the letter its label carries and merge
 # distinct classes; 128,483 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Sinhala letters eeyanna through auyanna U+0D92-U+0D96 (5), the Sinhala
+# letters alpapraana kayanna through dantaja nayanna U+0D9A-U+0DB1 (24),
+# the Sinhala letters sanyaka dayanna through rayanna U+0DB3-U+0DBB (9),
+# the Sinhala letter dantaja layanna U+0DBD, the Sinhala letters vayanna
+# through fayanna U+0DC0-U+0DC6 (7) and the Thai characters ko kai through
+# do chada U+0E01-U+0E0E (14), from the Sinhala letter eeyanna U+0D92
+# through the Thai character do chada U+0E0E; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# letter its label carries and merge distinct classes; 128,423 of the
+# 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Thai characters to patak through sara a U+0E0F-U+0E30 (34), the Thai
+# character sara aa U+0E32, the Thai characters sara e through lakkhangyao
+# U+0E40-U+0E45 (6), the Lao letters ko through kho sung U+0E81-U+0E82
+# (2), the Lao letter kho tam U+0E84, the Lao letters pali gha through so
+# tam U+0E86-U+0E8A (5) and the Lao letters pali jha through tho sung
+# U+0E8C-U+0E96 (11), from the Thai character to patak U+0E0F through the
+# Lao letter tho sung U+0E96; the 60 forms none expand through NFKC and
+# none are matched below, so folding one would erase the letter its label
+# carries and merge distinct classes; 128,363 of the 129,453 other letters
+# that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
