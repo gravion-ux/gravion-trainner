@@ -3663,6 +3663,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # are matched below, so folding one would erase the letter its label carries
 # and merge distinct classes; 126,803 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Tagbanwa letter ba through ya U+176A-U+176C (3), the Tagbanwa letter la
+# through sa U+176E-U+1770 (3), the Khmer letter ka through independent
+# vowel qau U+1780-U+17B3 (52), the Khmer sign avakrahasanya U+17DC (1) and
+# the Mongolian letter a U+1820 (1), from the Tagbanwa letter ba U+176A
+# through the Mongolian letter a U+1820; the 60 forms none expand through
+# NFKC and none are matched below, so folding one would erase the letter its
+# label carries and merge distinct classes; 126,743 of the 129,453 other
+# letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Mongolian letter e through chi U+1821-U+1842 (34) and the Mongolian letter
+# todo e through sibe e U+1844-U+185D (26), from the Mongolian letter e
+# U+1821 through the Mongolian letter sibe e U+185D; the 60 forms none
+# expand through NFKC and none are matched below, so folding one would erase
+# the letter its label carries and merge distinct classes; 126,683 of the
+# 129,453 other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
