@@ -3298,6 +3298,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # below, so folding one would erase the letter its label carries and merge
 # distinct classes; 129,038 of the 129,453 other letters that stay unchanged
 # under NFKC remain unpinned.
+# The final nonspacing combining marks that stay unchanged under NFKC also
+# stay: variation selectors 212 through 256 U+E01C3-U+E01EF (45), from
+# variation selector-212 U+E01C3 through variation selector-256 U+E01EF; the
+# 45 forms none expand through NFKC and none are matched below, so folding
+# one would erase the accent or mark its label carries and merge distinct
+# classes; 0 of the 1,965 nonspacing combining marks that stay unchanged
+# under NFKC remain unpinned, so the category is exhausted.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Arabic tatweel with overstruck waw through baseline round dot forms
+# U+0884-U+0887 (4), the Arabic letter noon with inverted small v through
+# vertical tail forms U+0889-U+088E (6), the Arabic letters beh with small v
+# below through graf U+08A0-U+08C8 (41) and the Devanagari letters short a
+# through cha U+0904-U+091B (24), from the Arabic tatweel with overstruck
+# waw U+0884 through the Devanagari letter cha U+091B; the 75 forms none
+# expand through NFKC and none are matched below, so folding one would erase
+# the letter its label carries and merge distinct classes; 128,963 of the
+# 129,453 other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
