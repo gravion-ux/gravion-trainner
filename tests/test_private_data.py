@@ -32768,6 +32768,216 @@ class PrivateDataTests(unittest.TestCase):
         self.assertEqual(dict(lone.label_counts),
                          {"\u120d": 1, "account": 1})
 
+    def test_label_ethiopic_qwi_through_xwee_other_letters_unchanged_stay(self):
+        # Classification pin (Lo NFKC-unchanged stay revisit): the next other
+        # letters that stay unchanged under NFKC stay part of the label, none
+        # folding as a separator. The 60 forms are the Ethiopic syllable qwi
+        # through qwe U+124A-U+124D (4), the Ethiopic syllable qha through qho
+        # U+1250-U+1256 (7), the Ethiopic syllable qhwa U+1258 (1), the
+        # Ethiopic syllable qhwi through qhwe U+125A-U+125D (4), the Ethiopic
+        # syllable ba through xwa U+1260-U+1288 (41) and the Ethiopic syllable
+        # xwi through xwee U+128A-U+128C (3), from the Ethiopic syllable qwi
+        # U+124A through the Ethiopic syllable xwee U+128C. None expands
+        # through NFKC and none is matched directly, so each joins its
+        # neighbours and the spaced spelling stays distinct from the joined
+        # one. There are no case-only pairs, so the 60 forms load as 60
+        # distinct labels; folding them would erase the mark or letter each
+        # label carries and merge distinct classes. They stay like the Greek
+        # lower numeral sign U+0375, commercial minus sign U+2052, Coptic
+        # fraction one half \u2cfd and rupee sign U+20A8, while the combining
+        # overline U+0305 and musical symbol combining stem U+1D165 still
+        # fold. This pins the next 60 of the 129,453 other letters Lo that
+        # stay unchanged under NFKC, leaving 127,823 unpinned.
+        seps = [
+                "\u124a", "\u124b", "\u124c", "\u124d",
+                "\u1250", "\u1251", "\u1252", "\u1253",
+                "\u1254", "\u1255", "\u1256", "\u1258",
+                "\u125a", "\u125b", "\u125c", "\u125d",
+                "\u1260", "\u1261", "\u1262", "\u1263",
+                "\u1264", "\u1265", "\u1266", "\u1267",
+                "\u1268", "\u1269", "\u126a", "\u126b",
+                "\u126c", "\u126d", "\u126e", "\u126f",
+                "\u1270", "\u1271", "\u1272", "\u1273",
+                "\u1274", "\u1275", "\u1276", "\u1277",
+                "\u1278", "\u1279", "\u127a", "\u127b",
+                "\u127c", "\u127d", "\u127e", "\u127f",
+                "\u1280", "\u1281", "\u1282", "\u1283",
+                "\u1284", "\u1285", "\u1286", "\u1287",
+                "\u1288", "\u128a", "\u128b", "\u128c",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u124aop"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u124bbar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u128cbar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u124asupport"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u124a support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u124b support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u124aop": 1,
+                          "caf\u00e9\u124bbar": 1, "cafe\u128cbar": 1,
+                          "customer support": 2, "customer\u124asupport": 1,
+                          "customer \u124a support": 1, "customer \u124b support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone Ethiopic syllable qwi is a meaningful label on its own,
+        # not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u124a"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u124a": 1, "account": 1})
+
+
+    def test_label_ethiopic_xwe_through_pharyngeal_u_other_letters_unchanged_stay(self):
+        # Classification pin (Lo NFKC-unchanged stay revisit): the next other
+        # letters that stay unchanged under NFKC stay part of the label, none
+        # folding as a separator. The 60 forms are the Ethiopic syllable xwe
+        # U+128D (1), the Ethiopic syllable na through kwa U+1290-U+12B0 (33),
+        # the Ethiopic syllable kwi through kwe U+12B2-U+12B5 (4), the
+        # Ethiopic syllable kxa through kxo U+12B8-U+12BE (7), the Ethiopic
+        # syllable kxwa U+12C0 (1), the Ethiopic syllable kxwi through kxwe
+        # U+12C2-U+12C5 (4) and the Ethiopic syllable wa through pharyngeal u
+        # U+12C8-U+12D1 (10), from the Ethiopic syllable xwe U+128D through
+        # the Ethiopic syllable pharyngeal u U+12D1. None expands through NFKC
+        # and none is matched directly, so each joins its neighbours and the
+        # spaced spelling stays distinct from the joined one. There are no
+        # case-only pairs, so the 60 forms load as 60 distinct labels; folding
+        # them would erase the mark or letter each label carries and merge
+        # distinct classes. They stay like the Greek lower numeral sign
+        # U+0375, commercial minus sign U+2052, Coptic fraction one half
+        # \u2cfd and rupee sign U+20A8, while the combining overline U+0305
+        # and musical symbol combining stem U+1D165 still fold. This pins the
+        # next 60 of the 129,453 other letters Lo that stay unchanged under
+        # NFKC, leaving 127,763 unpinned.
+        seps = [
+                "\u128d", "\u1290", "\u1291", "\u1292",
+                "\u1293", "\u1294", "\u1295", "\u1296",
+                "\u1297", "\u1298", "\u1299", "\u129a",
+                "\u129b", "\u129c", "\u129d", "\u129e",
+                "\u129f", "\u12a0", "\u12a1", "\u12a2",
+                "\u12a3", "\u12a4", "\u12a5", "\u12a6",
+                "\u12a7", "\u12a8", "\u12a9", "\u12aa",
+                "\u12ab", "\u12ac", "\u12ad", "\u12ae",
+                "\u12af", "\u12b0", "\u12b2", "\u12b3",
+                "\u12b4", "\u12b5", "\u12b8", "\u12b9",
+                "\u12ba", "\u12bb", "\u12bc", "\u12bd",
+                "\u12be", "\u12c0", "\u12c2", "\u12c3",
+                "\u12c4", "\u12c5", "\u12c8", "\u12c9",
+                "\u12ca", "\u12cb", "\u12cc", "\u12cd",
+                "\u12ce", "\u12cf", "\u12d0", "\u12d1",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u128dop"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u1290bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u12d1bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u128dsupport"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u128d support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u1290 support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u128dop": 1,
+                          "caf\u00e9\u1290bar": 1, "cafe\u12d1bar": 1,
+                          "customer support": 2, "customer\u128dsupport": 1,
+                          "customer \u128d support": 1, "customer \u1290 support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone Ethiopic syllable xwe is a meaningful label on its own,
+        # not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u128d"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u128d": 1, "account": 1})
+
     def test_modifier_letter_apostrophe_matches_ascii(self):
         # Regression: "donʼt" with U+02BC (a Unicode letter, so
         # one token) matched nothing trained on "don't" (don + t),

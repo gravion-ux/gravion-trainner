@@ -3529,6 +3529,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none expand through NFKC and none are matched below, so folding one would
 # erase the letter its label carries and merge distinct classes; 127,883 of
 # the 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Ethiopic syllable qwi through qwe U+124A-U+124D (4), the Ethiopic syllable
+# qha through qho U+1250-U+1256 (7), the Ethiopic syllable qhwa U+1258 (1),
+# the Ethiopic syllable qhwi through qhwe U+125A-U+125D (4), the Ethiopic
+# syllable ba through xwa U+1260-U+1288 (41) and the Ethiopic syllable xwi
+# through xwee U+128A-U+128C (3), from the Ethiopic syllable qwi U+124A
+# through the Ethiopic syllable xwee U+128C; the 60 forms none expand through
+# NFKC and none are matched below, so folding one would erase the letter its
+# label carries and merge distinct classes; 127,823 of the 129,453 other
+# letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Ethiopic syllable xwe U+128D (1), the Ethiopic syllable na through kwa
+# U+1290-U+12B0 (33), the Ethiopic syllable kwi through kwe U+12B2-U+12B5 (4),
+# the Ethiopic syllable kxa through kxo U+12B8-U+12BE (7), the Ethiopic
+# syllable kxwa U+12C0 (1), the Ethiopic syllable kxwi through kxwe
+# U+12C2-U+12C5 (4) and the Ethiopic syllable wa through pharyngeal u
+# U+12C8-U+12D1 (10), from the Ethiopic syllable xwe U+128D through the
+# Ethiopic syllable pharyngeal u U+12D1; the 60 forms none expand through NFKC
+# and none are matched below, so folding one would erase the letter its label
+# carries and merge distinct classes; 127,763 of the 129,453 other letters
+# that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
