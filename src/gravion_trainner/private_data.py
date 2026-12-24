@@ -3121,6 +3121,34 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # and none are matched below, so folding one would erase the letter its
 # label carries and merge distinct classes; 65 of the 125 modifier letters
 # that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the Znamenny combining marks U+1CF05-U+1CF2D (41), tonal range marks
+# U+1CF30-U+1CF32 (3) and marks U+1CF33-U+1CF3D (11), attaching vertical
+# omet U+1CF3E, curved omet U+1CF3F, kryzh U+1CF40, lower tonal range
+# indicator U+1CF41 and priznak modifier level-2 U+1CF42, from the Znamenny
+# combining mark sredne on left U+1CF05 through the Znamenny priznak
+# modifier level-2 U+1CF42; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the accent or mark its label
+# carries and merge distinct classes; 465 of the 1,965 nonspacing combining
+# marks that stay unchanged under NFKC remain unpinned.
+# The next modifier letters that stay unchanged under NFKC also stay: the
+# Lisu letter tones mya cya, mya bo, mya na and mya jeu U+A4FA-U+A4FD (4),
+# the Vai syllable lengthener U+A60C, the Cyrillic payerok U+A67F, the
+# modifier letters U+A717-U+A71F (9), modifier letter low circumflex accent
+# U+A788, the Javanese pangrangkep U+A9CF, the Myanmar modifier letter Shan
+# reduplication U+A9E6 and Khamti reduplication U+AA70, the Tai Viet symbol
+# sam U+AADD, the Meetei Mayek syllable and word repetition marks
+# U+AAF3-U+AAF4 (2), the modifier letter small capital aa U+10780, the
+# Pahawh Hmong signs U+16B40-U+16B43 (4), the Miao letter tones
+# U+16F93-U+16F9F (13), the Tangut iteration mark U+16FE0, Nushu iteration
+# mark U+16FE1 and Old Chinese iteration mark U+16FE3, the Katakana letter
+# Minnan tones U+1AFF0-U+1AFF3 (4), U+1AFF5-U+1AFFB (7) and U+1AFFD-U+1AFFE
+# (2) and the Nyiakeng Puachue Hmong signs for person, thing, location and
+# animal U+1E137-U+1E13A (4), from the Lisu letter tone mya cya U+A4FA
+# through the Nyiakeng Puachue Hmong sign for animal U+1E13A; the 60 forms
+# none expand through NFKC and none are matched below, so folding one would
+# erase the letter its label carries and merge distinct classes; 5 of the
+# 125 modifier letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
