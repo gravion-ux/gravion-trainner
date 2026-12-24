@@ -3646,6 +3646,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none expand through NFKC and none are matched below, so folding one would
 # erase the letter its label carries and merge distinct classes; 126,923 of the
 # 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Runic
+# letter long-branch-hagall h through x U+16BC-U+16EA (47), the Runic letter
+# k through franks casket aesc U+16F1-U+16F8 (8) and the Tagalog letter a
+# through ga U+1700-U+1704 (5), from the Runic letter long-branch-hagall h
+# U+16BC through the Tagalog letter ga U+1704; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# letter its label carries and merge distinct classes; 126,863 of the
+# 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Tagalog letter nga through ha U+1705-U+1711 (13), the Tagalog letter
+# archaic ra through Hanunoo letter ha U+171F-U+1731 (19), the Buhid letter
+# a through ha U+1740-U+1751 (18) and the Tagbanwa letter a through pa
+# U+1760-U+1769 (10), from the Tagalog letter nga U+1705 through the
+# Tagbanwa letter pa U+1769; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the letter its label carries
+# and merge distinct classes; 126,803 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
