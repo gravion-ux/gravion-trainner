@@ -3454,6 +3454,30 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none are matched below, so folding one would erase the letter its label
 # carries and merge distinct classes; 128,363 of the 129,453 other letters
 # that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Lao
+# letters tho tam through lo ling U+0E97-U+0EA3 (13), the Lao letter lo loot
+# U+0EA5, the Lao letters wo through vowel sign a U+0EA7-U+0EB0 (10), the Lao
+# vowel sign aa U+0EB2, the Lao semivowel sign nyo U+0EBD, the Lao vowel signs
+# e through ai U+0EC0-U+0EC4 (5), the Lao letters khmu go through khmu nyo
+# U+0EDE-U+0EDF (2), the Tibetan syllable om U+0F00, the Tibetan letters ka
+# through ga U+0F40-U+0F42 (3), the Tibetan letters nga through ja
+# U+0F44-U+0F47 (4), the Tibetan letters nya through dda U+0F49-U+0F4C (4),
+# the Tibetan letters nna through da U+0F4E-U+0F51 (4), the Tibetan letters na
+# through ba U+0F53-U+0F56 (4), the Tibetan letters ma through dza
+# U+0F58-U+0F5B (4) and the Tibetan letters wa through za U+0F5D-U+0F5F (3),
+# from the Lao letter tho tam U+0E97 through the Tibetan letter za U+0F5F; the
+# 60 forms none expand through NFKC and none are matched below, so folding one
+# would erase the letter its label carries and merge distinct classes; 128,303
+# of the 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Tibetan
+# letters -a through a U+0F60-U+0F68 (9), the Tibetan letters fixed-form ra
+# through rra U+0F6A-U+0F6C (3), the Tibetan signs lce tsa can through
+# inverted mchu can U+0F88-U+0F8C (5) and the Myanmar letters ka through au
+# U+1000-U+102A (43), from the Tibetan letter -a U+0F60 through the Myanmar
+# letter au U+102A; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the letter its label carries and merge
+# distinct classes; 128,243 of the 129,453 other letters that stay unchanged
+# under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
