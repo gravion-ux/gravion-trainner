@@ -3061,6 +3061,26 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expand through NFKC and none are matched below, so folding one would erase
 # the digit its label carries and merge distinct classes; 10 of the 610
 # decimal numbers that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the Bhaiksuki vowel signs U+11C30-U+11C36 (7), vowel signs e, ai, o
+# and au U+11C38-U+11C3B (4), sign candrabindu and anusvara U+11C3C-U+11C3D
+# (2) and sign virama U+11C3F, the Marchen subjoined letters U+11C92-U+11CA7
+# (22), subjoined letters ra, la, sha, sa, ha and a U+11CAA-U+11CAF (6),
+# vowel sign aa U+11CB0, vowel signs u and e U+11CB2-U+11CB3 (2) and sign
+# anusvara and candrabindu U+11CB5-U+11CB6 (2), and the Masaram Gondi vowel
+# signs U+11D31-U+11D36 (6), vowel sign e U+11D3A, vowel signs ai and o
+# U+11D3C-U+11D3D (2), vowel sign au U+11D3F and sign anusvara, visarga and
+# nukta U+11D40-U+11D42 (3), from the Bhaiksuki vowel sign i U+11C30 through
+# the Masaram Gondi sign nukta U+11D42; the 60 forms none expand through
+# NFKC and none are matched below, so folding one would erase the accent or
+# mark its label carries and merge distinct classes; 585 of the 1,965
+# nonspacing combining marks that stay unchanged under NFKC remain unpinned.
+# The final decimal numbers that stay unchanged under NFKC also stay: the
+# Adlam digits U+1E950-U+1E959 (10), from the Adlam digit zero U+1E950
+# through the Adlam digit nine U+1E959; the 10 forms none expand through
+# NFKC and none are matched below, so folding one would erase the digit its
+# label carries and merge distinct classes; 0 of the 610 decimal numbers
+# that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
