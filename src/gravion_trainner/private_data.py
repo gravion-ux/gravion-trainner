@@ -3202,6 +3202,26 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # matched below, so folding one would erase the letter its label carries and
 # merge distinct classes; 129,338 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the SignWriting tongue centre sticking out and inside mouth marks
+# U+1DA5F-U+1DA60 (2), teeth marks U+1DA61-U+1DA67 (7), jaw movement marks
+# U+1DA68-U+1DA69 (2), neck, hair and excitement U+1DA6A-U+1DA6C (3), upper
+# body tilting from hip joints U+1DA75, location head neck U+1DA84, fill
+# modifiers U+1DA9B-U+1DA9F (5), rotation modifiers U+1DAA1-U+1DAAF (15) and
+# the combining Glagolitic letters azu through zhivete U+1E000-U+1E006 (7) and
+# zemlja through heru U+1E008-U+1E018 (17), from the SignWriting tongue centre
+# sticking out U+1DA5F through the combining Glagolitic letter heru U+1E018;
+# the 60 forms none expand through NFKC and none are matched below, so folding
+# one would erase the accent or mark its label carries and merge distinct
+# classes; 285 of the 1,965 nonspacing combining marks that stay unchanged
+# under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Arabic
+# letters reh with two dots above through yeh barree U+0697-U+06D2 (60), from
+# the Arabic letter reh with two dots above U+0697 through the Arabic letter
+# yeh barree U+06D2; the 60 forms none expand through NFKC and none are
+# matched below, so folding one would erase the letter its label carries and
+# merge distinct classes; 129,278 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
