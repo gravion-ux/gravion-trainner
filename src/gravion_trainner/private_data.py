@@ -3371,6 +3371,39 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # and none are matched below, so folding one would erase the letter
 # its label carries and merge distinct classes; 128,723 of the 129,453
 # other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Oriya letters sha through ha U+0B36-U+0B39 (4), the Oriya sign
+# avagraha U+0B3D, the Oriya letters yya through vocalic ll
+# U+0B5F-U+0B61 (3), the Oriya letter wa U+0B71, the Tamil sign
+# visarga U+0B83, the Tamil letters a through uu U+0B85-U+0B8A (6),
+# the Tamil letters e through ai U+0B8E-U+0B90 (3), the Tamil letters
+# o through ka U+0B92-U+0B95 (4), the Tamil letters nga through ca
+# U+0B99-U+0B9A (2), the Tamil letter ja U+0B9C, the Tamil letters nya
+# through tta U+0B9E-U+0B9F (2), the Tamil letters nna through ta
+# U+0BA3-U+0BA4 (2), the Tamil letters na through pa U+0BA8-U+0BAA
+# (3), the Tamil letters ma through ha U+0BAE-U+0BB9 (12), the Tamil
+# om U+0BD0, the Telugu letters a through vocalic l U+0C05-U+0C0C (8),
+# the Telugu letters e through ai U+0C0E-U+0C10 (3) and the Telugu
+# letters o through au U+0C12-U+0C14 (3), from the Oriya letter sha
+# U+0B36 through the Telugu letter au U+0C14; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase
+# the letter its label carries and merge distinct classes; 128,663 of
+# the 129,453 other letters that stay unchanged under NFKC remain
+# unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Telugu letters ka through na U+0C15-U+0C28 (20), the Telugu letters
+# pa through ha U+0C2A-U+0C39 (16), the Telugu sign avagraha U+0C3D,
+# the Telugu letters tsa through rrra U+0C58-U+0C5A (3), the Telugu
+# letter nakaara pollu U+0C5D, the Telugu letters vocalic rr through
+# vocalic ll U+0C60-U+0C61 (2), the Kannada sign spacing candrabindu
+# U+0C80, the Kannada letters a through vocalic l U+0C85-U+0C8C (8),
+# the Kannada letters e through ai U+0C8E-U+0C90 (3) and the Kannada
+# letters o through kha U+0C92-U+0C96 (5), from the Telugu letter ka
+# U+0C15 through the Kannada letter kha U+0C96; the 60 forms none
+# expand through NFKC and none are matched below, so folding one would
+# erase the letter its label carries and merge distinct classes;
+# 128,603 of the 129,453 other letters that stay unchanged under NFKC
+# remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
