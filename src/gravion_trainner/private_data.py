@@ -3081,6 +3081,46 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # NFKC and none are matched below, so folding one would erase the digit its
 # label carries and merge distinct classes; 0 of the 610 decimal numbers
 # that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the Masaram Gondi sign candra, halanta and virama U+11D43-U+11D45
+# (3) and ra-kara U+11D47, the Gunjala Gondi vowel signs ee and ai
+# U+11D90-U+11D91 (2), sign anusvara U+11D95 and virama U+11D97, the Makasar
+# vowel signs i and u U+11EF3-U+11EF4 (2), the Kawi sign candrabindu and
+# anusvara U+11F00-U+11F01 (2), vowel signs U+11F36-U+11F3A (5), vowel sign
+# eu U+11F40 and conjoiner U+11F42, the Egyptian hieroglyph mirror
+# horizontally U+13440 and modifier marks U+13447-U+13455 (15), the Bassa
+# Vah combining tones U+16AF0-U+16AF4 (5), the Pahawh Hmong marks
+# U+16B30-U+16B36 (7), the Miao sign consonant modifier bar U+16F4F and
+# tones U+16F8F-U+16F92 (4), the Khitan small script filler U+16FE4, the
+# Duployan thick letter selector and double mark U+1BC9D-U+1BC9E (2) and the
+# Znamenny combining marks U+1CF00-U+1CF04 (5), from the Masaram Gondi sign
+# candra U+11D43 through the Znamenny combining mark gorazdo nizko on left
+# U+1CF04; the 60 forms none expand through NFKC and none are matched below,
+# so folding one would erase the accent or mark its label carries and merge
+# distinct classes; 525 of the 1,965 nonspacing combining marks that stay
+# unchanged under NFKC remain unpinned.
+# The first modifier letters that stay unchanged under NFKC also stay: the
+# modifier letter double prime U+02BA, right and left half rings and glottal
+# stops U+02BE-U+02C1 (4), the modifier accents and tones U+02C6-U+02D1
+# (12), modifier letter voicing U+02EC and double apostrophe U+02EE, the
+# Armenian modifier letter left half ring U+0559, the Arabic tatweel U+0640
+# and small waw and yeh U+06E5-U+06E6 (2), the Nko tone apostrophes
+# U+07F4-U+07F5 (2) and lajanyalan U+07FA, the Samaritan modifier letters
+# U+081A, U+0824 and U+0828, the Arabic small farsi yeh U+08C9, the
+# Devanagari sign high spacing dot U+0971, the Thai maiyamok U+0E46, the Lao
+# ko la U+0EC6, the Khmer sign lek too U+17D7, the Mongolian todo long vowel
+# sign U+1843, the Tai Tham sign mai yamok U+1AA7, the Ol Chiki mu ttuddag
+# forms U+1C78-U+1C7D (6), the modifier letters U+1D2F, U+1D3B and U+1D4E,
+# the ideographic iteration mark U+3005, the vertical kana repeat marks
+# U+3031-U+3035 (5), the vertical ideographic iteration mark U+303B, the
+# hiragana iteration marks U+309D-U+309E (2), the katakana-hiragana
+# prolonged sound mark and katakana iteration marks U+30FC-U+30FE (3), the
+# Yi syllable wu U+A015 and the Lisu letter tones mya ti and na po
+# U+A4F8-U+A4F9 (2), from the modifier letter double prime U+02BA through
+# the Lisu letter tone na po U+A4F9; the 60 forms none expand through NFKC
+# and none are matched below, so folding one would erase the letter its
+# label carries and merge distinct classes; 65 of the 125 modifier letters
+# that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
