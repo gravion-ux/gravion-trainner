@@ -3550,6 +3550,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # and none are matched below, so folding one would erase the letter its label
 # carries and merge distinct classes; 127,763 of the 129,453 other letters
 # that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Ethiopic syllable pharyngeal i through pharyngeal o U+12D2-U+12D6 (5) and
+# the Ethiopic syllable za through go U+12D8-U+130E (55), from the Ethiopic
+# syllable pharyngeal i U+12D2 through the Ethiopic syllable go U+130E; the 60
+# forms none expand through NFKC and none are matched below, so folding one
+# would erase the letter its label carries and merge distinct classes; 127,703
+# of the 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Ethiopic syllable goa through gwa U+130F-U+1310 (2), the Ethiopic syllable
+# gwi through gwe U+1312-U+1315 (4) and the Ethiopic syllable gga through fe
+# U+1318-U+134D (54), from the Ethiopic syllable goa U+130F through the
+# Ethiopic syllable fe U+134D; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the letter its label carries
+# and merge distinct classes; 127,643 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
