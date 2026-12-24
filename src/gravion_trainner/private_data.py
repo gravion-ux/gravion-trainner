@@ -3149,6 +3149,38 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none expand through NFKC and none are matched below, so folding one would
 # erase the letter its label carries and merge distinct classes; 5 of the
 # 125 modifier letters that stay unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the Znamenny priznak modifiers level-3, direction flip, kryzh and
+# rog U+1CF43-U+1CF46 (4), the musical symbol combining tremolo-1, tremolo-2
+# and tremolo-3 U+1D167-U+1D169 (3), accent, staccato, tenuto,
+# staccatissimo, marcato, marcato-staccato, accent-staccato and loure
+# U+1D17B-U+1D182 (8), doit, rip, flip, smear, bend, double tongue and
+# triple tongue U+1D185-U+1D18B (7) and down bow, up bow, harmonic and snap
+# pizzicato U+1D1AA-U+1D1AD (4), the combining Greek musical triseme,
+# tetraseme and pentaseme U+1D242-U+1D244 (3) and the SignWriting head,
+# face, eyebrow, forehead, eye and eyelash marks U+1DA00-U+1DA1E (31), from
+# the Znamenny priznak modifier level-3 U+1CF43 through the SignWriting
+# eyelashes up U+1DA1E; the 60 forms none expand through NFKC and none are
+# matched below, so folding one would erase the accent or mark its label
+# carries and merge distinct classes; 405 of the 1,965 nonspacing combining
+# marks that stay unchanged under NFKC remain unpinned.
+# The final modifier letters and the first other letters that stay unchanged
+# under NFKC also stay: the final modifier letters that stay unchanged under
+# NFKC: the Nyiakeng Puachue Hmong sign for invertebrate U+1E13B, sign xw xw
+# U+1E13C and syllable lengthener U+1E13D, the Nag Mundari sign ojod U+1E4EB
+# and the Adlam nasalization mark U+1E94B, from the Nyiakeng Puachue Hmong
+# sign for invertebrate U+1E13B through the Adlam nasalization mark U+1E94B,
+# together with the first other letters that stay unchanged under NFKC: the
+# Latin letter two with stroke U+01BB, dental, lateral, alveolar and
+# retroflex clicks U+01C0-U+01C3 (4) and glottal stop U+0294, the Hebrew
+# letters U+05D0-U+05EA (27), yod triangle U+05EF and ligatures
+# U+05F0-U+05F2 (3) and the Arabic letters U+0620-U+0631 (18), from the
+# Latin letter two with stroke U+01BB through the Arabic letter reh U+0631;
+# the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the letter its label carries and merge distinct
+# classes; 0 of the 125 modifier letters that stay unchanged under NFKC
+# remain unpinned and 129,398 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
