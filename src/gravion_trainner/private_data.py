@@ -3404,6 +3404,34 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # erase the letter its label carries and merge distinct classes;
 # 128,603 of the 129,453 other letters that stay unchanged under NFKC
 # remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Kannada letters ga through na U+0C97-U+0CA8 (18), the Kannada letters
+# pa through lla U+0CAA-U+0CB3 (10), the Kannada letters va through ha
+# U+0CB5-U+0CB9 (5), the Kannada sign avagraha U+0CBD, the Kannada
+# letters nakaara pollu through fa U+0CDD-U+0CDE (2), the Kannada
+# letters vocalic rr through vocalic ll U+0CE0-U+0CE1 (2), the Kannada
+# signs jihvamuliya through upadhmaniya U+0CF1-U+0CF2 (2), the Malayalam
+# letter vedic anusvara U+0D04, the Malayalam letters a through vocalic
+# l U+0D05-U+0D0C (8), the Malayalam letters e through ai U+0D0E-U+0D10
+# (3) and the Malayalam letters o through nga U+0D12-U+0D19 (8), from
+# the Kannada letter ga U+0C97 through the Malayalam letter nga U+0D19;
+# the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the letter its label carries and merge
+# distinct classes; 128,543 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Malayalam letters ca through ha U+0D1A-U+0D39 (32), the Malayalam
+# letter ttta U+0D3A, the Malayalam sign avagraha U+0D3D, the Malayalam
+# letter dot reph U+0D4E, the Malayalam letters chillu m through chillu
+# lll U+0D54-U+0D56 (3), the Malayalam letter archaic ii U+0D5F, the
+# Malayalam letters vocalic rr through vocalic ll U+0D60-U+0D61 (2), the
+# Malayalam letters chillu nn through chillu k U+0D7A-U+0D7F (6) and the
+# Sinhala letters ayanna through eyanna U+0D85-U+0D91 (13), from the
+# Malayalam letter ca U+0D1A through the Sinhala letter eyanna U+0D91;
+# the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the letter its label carries and merge
+# distinct classes; 128,483 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
