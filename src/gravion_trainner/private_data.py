@@ -3222,6 +3222,35 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # matched below, so folding one would erase the letter its label carries and
 # merge distinct classes; 129,278 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next nonspacing combining marks that stay unchanged under NFKC also
+# stay: the combining Glagolitic letters shta through yati U+1E01B-U+1E021
+# (7), yu and small yus U+1E023-U+1E024 (2) and yo through fita
+# U+1E026-U+1E02A (5), the combining Cyrillic small letter
+# Byelorussian-Ukrainian i U+1E08F, the Nyiakeng Puachue Hmong tones
+# U+1E130-U+1E136 (7), the Toto sign rising tone U+1E2AE, the Wancho tone
+# marks U+1E2EC-U+1E2EF (4), the Nag Mundari signs muhor through sutuh
+# U+1E4EC-U+1E4EF (4), the Mende Kikakui combining number marks
+# U+1E8D0-U+1E8D6 (7), the Adlam lengtheners, gemination mark, hamza,
+# consonant modifiers and nukta U+1E944-U+1E94A (7) and variation selectors
+# 17 through 31 U+E0100-U+E010E (15), from the combining Glagolitic letter
+# shta U+1E01B through variation selector-31 U+E010E; the 60 forms none
+# expand through NFKC and none are matched below, so folding one would erase
+# the accent or mark its label carries and merge distinct classes; 225 of
+# the 1,965 nonspacing combining marks that stay unchanged under NFKC remain
+# unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Arabic letters yeh barree with hamza above U+06D3 and ae U+06D5, dal and
+# reh with inverted v U+06EE-U+06EF (2), sheen, dad and ghain with dot below
+# U+06FA-U+06FC (3) and heh with inverted v U+06FF, the Syriac letters alaph
+# U+0710 and beth through Persian dhalath U+0712-U+072F (30), the Syriac
+# Sogdian letters zhain, khaph and fe U+074D-U+074F (3) and the Arabic
+# letters beh with three dots horizontally below through feh with three dots
+# pointing upwards below U+0750-U+0761 (18), from the Arabic letter yeh
+# barree with hamza above U+06D3 through the Arabic letter feh with three
+# dots pointing upwards below U+0761; the 60 forms none expand through NFKC
+# and none are matched below, so folding one would erase the letter its
+# label carries and merge distinct classes; 129,218 of the 129,453 other
+# letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
