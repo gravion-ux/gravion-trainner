@@ -3499,6 +3499,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none are matched below, so folding one would erase the letter its
 # label carries and merge distinct classes; 128,123 of the 129,453 other
 # letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Hangul choseong yeorinhieuh through filler U+1159-U+115F (7) and the
+# Hangul jungseong filler through yu-i U+1160-U+1194 (53), from the
+# Hangul choseong yeorinhieuh U+1159 through the Hangul jungseong yu-i
+# U+1194; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the letter its label carries and
+# merge distinct classes; 128,063 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Hangul jungseong eu-u through yo-yae U+1195-U+11A7 (19) and the Hangul
+# jongseong kiyeok through ssangrieul U+11A8-U+11D0 (41), from the
+# Hangul jungseong eu-u U+1195 through the Hangul jongseong ssangrieul
+# U+11D0; the 60 forms none expand through NFKC and none are matched
+# below, so folding one would erase the letter its label carries and
+# merge distinct classes; 128,003 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
