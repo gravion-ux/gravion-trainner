@@ -3630,6 +3630,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # so folding one would erase the letter its label carries and merge distinct
 # classes; 127,043 of the 129,453 other letters that stay unchanged under NFKC
 # remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Canadian
+# syllabics carrier tle through carrier ttsa U+163C-U+166C (49) and the
+# Canadian syllabics qai through woods-cree thwii U+166F-U+1679 (11), from the
+# Canadian syllabics carrier tle U+163C through the Canadian syllabics
+# woods-cree thwii U+1679; the 60 forms none expand through NFKC and none are
+# matched below, so folding one would erase the letter its label carries and
+# merge distinct classes; 126,983 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Canadian
+# syllabics woods-cree thwo through blackfoot w U+167A-U+167F (6), the Ogham
+# letter beith through peith U+1681-U+169A (26) and the Runic letter fehu feoh
+# fe f through haegl h U+16A0-U+16BB (28), from the Canadian syllabics
+# woods-cree thwo U+167A through the Runic letter haegl h U+16BB; the 60 forms
+# none expand through NFKC and none are matched below, so folding one would
+# erase the letter its label carries and merge distinct classes; 126,923 of the
+# 129,453 other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"

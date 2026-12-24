@@ -34211,6 +34211,216 @@ class PrivateDataTests(unittest.TestCase):
         self.assertEqual(dict(lone.label_counts),
                          {"\u1600": 1, "account": 1})
 
+
+    def test_label_canadian_carrier_tle_through_woods_cree_thwii_other_letters_unchanged_stay(self):
+        # Classification pin (Lo NFKC-unchanged stay revisit): the next
+        # other letters that stay unchanged under NFKC stay part of the
+        # label, none folding as a separator. The 60 forms are the
+        # Canadian syllabics carrier tle through carrier ttsa
+        # U+163C-U+166C (49) and the Canadian syllabics qai through
+        # woods-cree thwii U+166F-U+1679 (11), from the Canadian
+        # syllabics carrier tle U+163C through the Canadian syllabics
+        # woods-cree thwii U+1679. None expands through NFKC and none
+        # is matched directly, so each joins its neighbours and the
+        # spaced spelling stays distinct from the joined one. There are
+        # no case-only pairs, so the 60 forms load as 60 distinct
+        # labels; folding them would erase the mark or letter each
+        # label carries and merge distinct classes. They stay like the
+        # Greek lower numeral sign U+0375, commercial minus sign
+        # U+2052, Coptic fraction one half \\u2cfd and rupee sign
+        # U+20A8, while the combining overline U+0305 and musical
+        # symbol combining stem U+1D165 still fold. This pins the next
+        # 60 of the 129,453 other letters Lo that stay unchanged under
+        # NFKC, leaving 126,983 unpinned.
+        seps = [
+                "\u163c", "\u163d", "\u163e", "\u163f",
+                "\u1640", "\u1641", "\u1642", "\u1643",
+                "\u1644", "\u1645", "\u1646", "\u1647",
+                "\u1648", "\u1649", "\u164a", "\u164b",
+                "\u164c", "\u164d", "\u164e", "\u164f",
+                "\u1650", "\u1651", "\u1652", "\u1653",
+                "\u1654", "\u1655", "\u1656", "\u1657",
+                "\u1658", "\u1659", "\u165a", "\u165b",
+                "\u165c", "\u165d", "\u165e", "\u165f",
+                "\u1660", "\u1661", "\u1662", "\u1663",
+                "\u1664", "\u1665", "\u1666", "\u1667",
+                "\u1668", "\u1669", "\u166a", "\u166b",
+                "\u166c", "\u166f", "\u1670", "\u1671",
+                "\u1672", "\u1673", "\u1674", "\u1675",
+                "\u1676", "\u1677", "\u1678", "\u1679",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u163cop"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u163dbar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u1679bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u163csupport"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u163c support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u163d support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u163cop": 1,
+                          "caf\u00e9\u163dbar": 1, "cafe\u1679bar": 1,
+                          "customer support": 2, "customer\u163csupport": 1,
+                          "customer \u163c support": 1, "customer \u163d support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone Canadian syllabics carrier tle is a meaningful label on its own,
+        # not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u163c"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u163c": 1, "account": 1})
+
+    def test_label_canadian_woods_cree_thwo_through_runic_haegl_h_other_letters_unchanged_stay(self):
+        # Classification pin (Lo NFKC-unchanged stay revisit): the next
+        # other letters that stay unchanged under NFKC stay part of the
+        # label, none folding as a separator. The 60 forms are the
+        # Canadian syllabics woods-cree thwo through blackfoot w
+        # U+167A-U+167F (6), the Ogham letter beith through peith
+        # U+1681-U+169A (26) and the Runic letter fehu feoh fe f
+        # through haegl h U+16A0-U+16BB (28), from the Canadian
+        # syllabics woods-cree thwo U+167A through the Runic letter
+        # haegl h U+16BB. None expands through NFKC and none is matched
+        # directly, so each joins its neighbours and the spaced
+        # spelling stays distinct from the joined one. There are no
+        # case-only pairs, so the 60 forms load as 60 distinct labels;
+        # folding them would erase the mark or letter each label
+        # carries and merge distinct classes. They stay like the Greek
+        # lower numeral sign U+0375, commercial minus sign U+2052,
+        # Coptic fraction one half \\u2cfd and rupee sign U+20A8, while
+        # the combining overline U+0305 and musical symbol combining
+        # stem U+1D165 still fold. This pins the next 60 of the 129,453
+        # other letters Lo that stay unchanged under NFKC, leaving
+        # 126,923 unpinned.
+        seps = [
+                "\u167a", "\u167b", "\u167c", "\u167d",
+                "\u167e", "\u167f", "\u1681", "\u1682",
+                "\u1683", "\u1684", "\u1685", "\u1686",
+                "\u1687", "\u1688", "\u1689", "\u168a",
+                "\u168b", "\u168c", "\u168d", "\u168e",
+                "\u168f", "\u1690", "\u1691", "\u1692",
+                "\u1693", "\u1694", "\u1695", "\u1696",
+                "\u1697", "\u1698", "\u1699", "\u169a",
+                "\u16a0", "\u16a1", "\u16a2", "\u16a3",
+                "\u16a4", "\u16a5", "\u16a6", "\u16a7",
+                "\u16a8", "\u16a9", "\u16aa", "\u16ab",
+                "\u16ac", "\u16ad", "\u16ae", "\u16af",
+                "\u16b0", "\u16b1", "\u16b2", "\u16b3",
+                "\u16b4", "\u16b5", "\u16b6", "\u16b7",
+                "\u16b8", "\u16b9", "\u16ba", "\u16bb",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u167aop"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u167bbar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u16bbbar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u167asupport"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u167a support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u167b support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u167aop": 1,
+                          "caf\u00e9\u167bbar": 1, "cafe\u16bbbar": 1,
+                          "customer support": 2, "customer\u167asupport": 1,
+                          "customer \u167a support": 1, "customer \u167b support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone Canadian syllabics woods-cree thwo is a meaningful label on its own,
+        # not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u167a"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u167a": 1, "account": 1})
+
     def test_empty_text_predict_raises_instead_of_prior_label(self):
         # Regression: empty/punctuation-only input silently returned
         # the class-prior label as if it were a routing decision.
