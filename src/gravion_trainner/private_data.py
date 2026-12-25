@@ -3679,6 +3679,23 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # expand through NFKC and none are matched below, so folding one would erase
 # the letter its label carries and merge distinct classes; 126,683 of the
 # 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# mongolian letter sibe i through cha with two dots U+185E-U+1878 (27), the
+# mongolian letter ali gali anusvara one through inverted ubadama
+# U+1880-U+1884 (5) and the Mongolian letter ali gali a through manchu ali
+# gali ssa U+1887-U+18A2 (28), from the Mongolian letter sibe i U+185E
+# through the Mongolian letter manchu ali gali ssa U+18A2; the 60 forms none
+# expand through NFKC and none are matched below, so folding one would erase
+# the letter its label carries and merge distinct classes; 126,623 of the
+# 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# mongolian letter manchu ali gali cya through bha U+18A3-U+18A8 (6), the
+# mongolian letter manchu ali gali lha U+18AA (1) and the Canadian syllabics
+# oy through thwa U+18B0-U+18E4 (53), from the Mongolian letter manchu ali
+# gali cya U+18A3 through the Canadian syllabics thwa U+18E4; the 60 forms
+# none expand through NFKC and none are matched below, so folding one would
+# erase the letter its label carries and merge distinct classes; 126,563 of
+# the 129,453 other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
