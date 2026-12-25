@@ -3728,6 +3728,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # through NFKC and none are matched below, so folding one would erase the
 # letter its label carries and merge distinct classes; 126,323 of the 129,453
 # other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Balinese
+# letter aikara through ha U+1B10-U+1B33 (36), the Balinese letter kaf sasak
+# through archaic jnya U+1B45-U+1B4C (8) and the Sundanese letter a through ta
+# U+1B83-U+1B92 (16), from the Balinese letter aikara U+1B10 through the
+# Sundanese letter ta U+1B92; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the letter its label carries
+# and merge distinct classes; 126,263 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Sundanese letter da through ha U+1B93-U+1BA0 (14), the Sundanese letter kha
+# through sya U+1BAE-U+1BAF (2), the Sundanese avagraha through letter final m
+# U+1BBA-U+1BBF (6) and the Batak letter a through u U+1BC0-U+1BE5 (38), from
+# the Sundanese letter da U+1B93 through the Batak letter u U+1BE5; the 60
+# forms none expand through NFKC and none are matched below, so folding one
+# would erase the letter its label carries and merge distinct classes; 126,203
+# of the 129,453 other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
