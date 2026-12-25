@@ -3811,6 +3811,21 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none are matched below, so folding one would erase the letter its label
 # carries and merge distinct classes; 125,723 of the 129,453 other letters
 # that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Katakana letter small mu through small ro U+31FA-U+31FF (6) and the CJK
+# unified ideograph-3400 through ideograph-3435 U+3400-U+3435 (54), from the
+# katakana letter small mu U+31FA through the cjk unified ideograph-3435
+# U+3435; the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the letter its label carries and merge distinct
+# classes; 125,663 of the 129,453 other letters that stay unchanged under NFKC
+# remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the CJK
+# unified ideograph-3436 through ideograph-3471 U+3436-U+3471 (60), from the
+# cjk unified ideograph-3436 U+3436 through the cjk unified ideograph-3471
+# U+3471; the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the letter its label carries and merge distinct
+# classes; 125,603 of the 129,453 other letters that stay unchanged under NFKC
+# remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
