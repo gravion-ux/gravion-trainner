@@ -38525,6 +38525,210 @@ class PrivateDataTests(unittest.TestCase):
                          {"\u386e": 1, "account": 1})
 
 
+    def test_label_cjk_ideograph_38aa_through_cjk_ideograph_38e5_other_letters_unchanged_stay(self):
+        # Classification pin (Lo NFKC-unchanged stay revisit): the next other
+        # letters that stay unchanged under NFKC stay part of the label, none
+        # folding as a separator.
+        # The 60 forms are the CJK unified ideograph-38aa through ideograph-38e5
+        # U+38AA-U+38E5 (60), from the cjk unified ideograph-38aa U+38AA through
+        # the cjk unified ideograph-38e5 U+38E5. None expands through NFKC and
+        # none is matched directly, so each joins its neighbours and the spaced
+        # spelling stays distinct from the joined one. There are no case-only
+        # pairs, so the 60 forms load as 60 distinct labels; folding them would
+        # erase the mark or letter each label carries and merge distinct classes.
+        # They stay like the Greek lower numeral sign U+0375, commercial minus
+        # sign U+2052, Coptic fraction one half \\u2cfd and rupee sign U+20A8,
+        # while the combining overline U+0305 and musical symbol combining stem
+        # U+1D165 still fold. This pins the next 60 of the 129,453 other letters
+        # Lo that stay unchanged under NFKC, leaving 124,463
+        # unpinned.
+        seps = [
+                "\u38aa", "\u38ab", "\u38ac", "\u38ad",
+                "\u38ae", "\u38af", "\u38b0", "\u38b1",
+                "\u38b2", "\u38b3", "\u38b4", "\u38b5",
+                "\u38b6", "\u38b7", "\u38b8", "\u38b9",
+                "\u38ba", "\u38bb", "\u38bc", "\u38bd",
+                "\u38be", "\u38bf", "\u38c0", "\u38c1",
+                "\u38c2", "\u38c3", "\u38c4", "\u38c5",
+                "\u38c6", "\u38c7", "\u38c8", "\u38c9",
+                "\u38ca", "\u38cb", "\u38cc", "\u38cd",
+                "\u38ce", "\u38cf", "\u38d0", "\u38d1",
+                "\u38d2", "\u38d3", "\u38d4", "\u38d5",
+                "\u38d6", "\u38d7", "\u38d8", "\u38d9",
+                "\u38da", "\u38db", "\u38dc", "\u38dd",
+                "\u38de", "\u38df", "\u38e0", "\u38e1",
+                "\u38e2", "\u38e3", "\u38e4", "\u38e5",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u38aaop"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u3527bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u3561bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u38aasupport"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u38aa support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u38ab support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u38aaop": 1,
+                          "caf\u00e9\u3527bar": 1, "cafe\u3561bar": 1,
+                          "customer support": 2, "customer\u38aasupport": 1,
+                          "customer \u38aa support": 1, "customer \u38ab support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone cjk unified ideograph-38aa is a meaningful label on its own,
+        # not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u38aa"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u38aa": 1, "account": 1})
+
+
+    def test_label_cjk_ideograph_38e6_through_cjk_ideograph_3921_other_letters_unchanged_stay(self):
+        # Classification pin (Lo NFKC-unchanged stay revisit): the next other
+        # letters that stay unchanged under NFKC stay part of the label, none
+        # folding as a separator.
+        # The 60 forms are the CJK unified ideograph-38e6 through ideograph-3921
+        # U+38E6-U+3921 (60), from the cjk unified ideograph-38e6 U+38E6 through
+        # the cjk unified ideograph-3921 U+3921. None expands through NFKC and
+        # none is matched directly, so each joins its neighbours and the spaced
+        # spelling stays distinct from the joined one. There are no case-only
+        # pairs, so the 60 forms load as 60 distinct labels; folding them would
+        # erase the mark or letter each label carries and merge distinct classes.
+        # They stay like the Greek lower numeral sign U+0375, commercial minus
+        # sign U+2052, Coptic fraction one half \\u2cfd and rupee sign U+20A8,
+        # while the combining overline U+0305 and musical symbol combining stem
+        # U+1D165 still fold. This pins the next 60 of the 129,453 other letters
+        # Lo that stay unchanged under NFKC, leaving 124,403
+        # unpinned.
+        seps = [
+                "\u38e6", "\u38e7", "\u38e8", "\u38e9",
+                "\u38ea", "\u38eb", "\u38ec", "\u38ed",
+                "\u38ee", "\u38ef", "\u38f0", "\u38f1",
+                "\u38f2", "\u38f3", "\u38f4", "\u38f5",
+                "\u38f6", "\u38f7", "\u38f8", "\u38f9",
+                "\u38fa", "\u38fb", "\u38fc", "\u38fd",
+                "\u38fe", "\u38ff", "\u3900", "\u3901",
+                "\u3902", "\u3903", "\u3904", "\u3905",
+                "\u3906", "\u3907", "\u3908", "\u3909",
+                "\u390a", "\u390b", "\u390c", "\u390d",
+                "\u390e", "\u390f", "\u3910", "\u3911",
+                "\u3912", "\u3913", "\u3914", "\u3915",
+                "\u3916", "\u3917", "\u3918", "\u3919",
+                "\u391a", "\u391b", "\u391c", "\u391d",
+                "\u391e", "\u391f", "\u3920", "\u3921",
+        ]
+        self.assertEqual(len(seps), 60)
+        docs = [
+            {"text": f"refund invoice payment {i} {j}",
+             "label": f"customer{sep}support"}
+            for i, sep in enumerate(seps) for j in range(2)
+        ] + [
+            {"text": "password login reset", "label": "account"},
+            {"text": "login password help", "label": "account"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                "\n".join(json.dumps(doc) for doc in docs),
+                encoding="utf-8",
+            )
+            loaded = load_private_documents(source)
+        expected = {f"customer{sep}support" for sep in seps}
+        self.assertEqual(len(expected), 60)
+        self.assertEqual({doc["label"] for doc in loaded},
+                         expected | {"account"})
+        self.assertNotIn("customer support", expected)
+        model = PrivateClassifier().fit(docs)
+        self.assertEqual(dict(model.label_counts),
+                         {**{label: 2 for label in expected},
+                          "account": 2})
+        mixed = PrivateClassifier().fit([
+            {"text": "cafe menu today",
+             "label": "coop"},
+            {"text": "cafe menu tomorrow",
+             "label": "co\u38e6op"},
+            {"text": "cafe menu friday",
+             "label": "caf\u00e9\u3527bar"},
+            {"text": "cafe menu saturday",
+             "label": "cafe\u3561bar"},
+            {"text": "cafe menu sunday",
+             "label": "customer\u0305support"},
+            {"text": "cafe menu monday",
+             "label": "customer\U0001d165support"},
+            {"text": "cafe menu tuesday",
+             "label": "customer\u38e6support"},
+            {"text": "cafe menu wednesday",
+             "label": "customer \u38e6 support"},
+            {"text": "cafe menu thursday",
+             "label": "customer \u38e7 support"},
+            {"text": "cafe menu extra0",
+             "label": "customer \u0375 support"},
+            {"text": "cafe menu extra1",
+             "label": "customer \u2052 support"},
+            {"text": "cafe menu extra2",
+             "label": "customer \u2cfd support"},
+            {"text": "cafe menu rupee",
+             "label": "customer \u20a8 support"},
+        ])
+        self.assertEqual(dict(mixed.label_counts),
+                         {"coop": 1, "co\u38e6op": 1,
+                          "caf\u00e9\u3527bar": 1, "cafe\u3561bar": 1,
+                          "customer support": 2, "customer\u38e6support": 1,
+                          "customer \u38e6 support": 1, "customer \u38e7 support": 1, "customer \u0375 support": 1, "customer \u2052 support": 1, "customer \u2cfd support": 1, "customer rs support": 1})
+        # A lone cjk unified ideograph-38e6 is a meaningful label on its own,
+        # not a separator-only one.
+        lone = PrivateClassifier().fit([
+            {"text": "refund invoice", "label": "\u38e6"},
+            {"text": "login help", "label": "account"},
+        ])
+        self.assertEqual(dict(lone.label_counts),
+                         {"\u38e6": 1, "account": 1})
+
+
     def test_empty_text_predict_raises_instead_of_prior_label(self):
         # Regression: empty/punctuation-only input silently returned
         # the class-prior label as if it were a routing decision.
