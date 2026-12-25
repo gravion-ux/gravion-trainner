@@ -3854,6 +3854,20 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # folding one would erase the letter its label carries and merge distinct
 # classes; 125,363 of the 129,453 other letters that stay unchanged under NFKC
 # remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the CJK
+# unified ideograph-3562 through ideograph-359D U+3562-U+359D (60), from the
+# cjk unified ideograph-3562 U+3562 through the cjk unified ideograph-359d
+# U+359D; the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the letter its label carries and merge distinct
+# classes; 125,303 of the 129,453 other letters that stay unchanged under NFKC
+# remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the CJK
+# unified ideograph-359E through ideograph-35D9 U+359E-U+35D9 (60), from the
+# cjk unified ideograph-359e U+359E through the cjk unified ideograph-35d9
+# U+35D9; the 60 forms none expand through NFKC and none are matched below, so
+# folding one would erase the letter its label carries and merge distinct
+# classes; 125,243 of the 129,453 other letters that stay unchanged under NFKC
+# remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
