@@ -3762,6 +3762,27 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # are matched below, so folding one would erase the letter its label carries
 # and merge distinct classes; 126,083 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Tifinagh
+# letter yagh through yo U+2D56-U+2D67 (18), the Ethiopic syllable loa through
+# ggwe U+2D80-U+2D96 (23), the Ethiopic syllable ssa through sso U+2DA0-U+2DA6
+# (7), the Ethiopic syllable cca through cco U+2DA8-U+2DAE (7) and the Ethiopic
+# syllable zza through zzee U+2DB0-U+2DB4 (5), from the tifinagh letter yagh
+# U+2D56 through the ethiopic syllable zzee U+2DB4; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# letter its label carries and merge distinct classes; 126,023 of the 129,453
+# other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Ethiopic
+# syllable zze through zzo U+2DB5-U+2DB6 (2), the Ethiopic syllable ccha
+# through ccho U+2DB8-U+2DBE (7), the Ethiopic syllable qya through qyo
+# U+2DC0-U+2DC6 (7), the Ethiopic syllable kya through kyo U+2DC8-U+2DCE (7),
+# the Ethiopic syllable xya through xyo U+2DD0-U+2DD6 (7), the Ethiopic
+# syllable gya through gyo U+2DD8-U+2DDE (7), the Ideographic closing mark
+# U+3006 (1), the Masu mark U+303C (1) and the Hiragana letter small a through
+# sa U+3041-U+3055 (21), from the ethiopic syllable zze U+2DB5 through the
+# hiragana letter sa U+3055; the 60 forms none expand through NFKC and none are
+# matched below, so folding one would erase the letter its label carries and
+# merge distinct classes; 125,963 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
