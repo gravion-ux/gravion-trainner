@@ -3744,6 +3744,24 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # forms none expand through NFKC and none are matched below, so folding one
 # would erase the letter its label carries and merge distinct classes; 126,203
 # of the 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Lepcha
+# letter ka through a U+1C00-U+1C23 (36), the Lepcha letter tta through dda
+# U+1C4D-U+1C4F (3) and the Ol chiki letter la through le U+1C5A-U+1C6E (21),
+# from the Lepcha letter ka U+1C00 through the Ol chiki letter le U+1C6E; the
+# 60 forms none expand through NFKC and none are matched below, so folding one
+# would erase the letter its label carries and merge distinct classes; 126,143
+# of the 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Ol chiki
+# letter ep through oh U+1C6F-U+1C77 (9), the Vedic sign anusvara antargomukha
+# through anusvara vamgomukha with tail U+1CE9-U+1CEC (4), the Vedic sign
+# hexiform long anusvara through rotated ardhavisarga U+1CEE-U+1CF3 (6), the
+# Vedic sign jihvamuliya through upadhmaniya U+1CF5-U+1CF6 (2), the Vedic sign
+# double anusvara antargomukha U+1CFA (1) and the Tifinagh letter ya through
+# yarr U+2D30-U+2D55 (38), from the Ol chiki letter ep U+1C6F through the
+# Tifinagh letter yarr U+2D55; the 60 forms none expand through NFKC and none
+# are matched below, so folding one would erase the letter its label carries
+# and merge distinct classes; 126,083 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
