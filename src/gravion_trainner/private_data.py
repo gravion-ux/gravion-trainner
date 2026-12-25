@@ -3696,6 +3696,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # none expand through NFKC and none are matched below, so folding one would
 # erase the letter its label carries and merge distinct classes; 126,563 of
 # the 129,453 other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the
+# Canadian syllabics tthwe through carrier dental s U+18E5-U+18F5 (17), the
+# Limbu vowel-carrier letter through letter tra U+1900-U+191E (31) and the Tai
+# le letter ka through ma U+1950-U+195B (12), from the Canadian syllabics
+# tthwe U+18E5 through the Tai le letter ma U+195B; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# letter its label carries and merge distinct classes; 126,503 of the 129,453
+# other letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Tai le
+# letter fa through ai U+195C-U+196D (18), the Tai le letter tone-2 through
+# tone-6 U+1970-U+1974 (5) and the New tai lue letter high qa through low da
+# U+1980-U+19A4 (37), from the Tai le letter fa U+195C through the New tai lue
+# letter low da U+19A4; the 60 forms none expand through NFKC and none are
+# matched below, so folding one would erase the letter its label carries and
+# merge distinct classes; 126,443 of the 129,453 other letters that stay
+# unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
