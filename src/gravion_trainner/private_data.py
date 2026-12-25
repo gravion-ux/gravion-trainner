@@ -3712,6 +3712,22 @@ _MODIFIER_APOSTROPHES = str.maketrans(
 # matched below, so folding one would erase the letter its label carries and
 # merge distinct classes; 126,443 of the 129,453 other letters that stay
 # unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the New tai
+# lue letter low ba through low sua U+19A5-U+19AB (7), the New tai lue vowel
+# sign vowel shortener through tone mark-2 U+19B0-U+19C9 (26), the Buginese
+# letter ka through ha U+1A00-U+1A16 (23) and the Tai tham letter high ka
+# through low ka U+1A20-U+1A23 (4), from the New tai lue letter low ba U+19A5
+# through the Tai tham letter low ka U+1A23; the 60 forms none expand through
+# NFKC and none are matched below, so folding one would erase the letter its
+# label carries and merge distinct classes; 126,383 of the 129,453 other
+# letters that stay unchanged under NFKC remain unpinned.
+# The next other letters that stay unchanged under NFKC also stay: the Tai tham
+# letter low kxa through great sa U+1A24-U+1A54 (49) and the Balinese letter
+# akara through ekara U+1B05-U+1B0F (11), from the Tai tham letter low kxa
+# U+1A24 through the Balinese letter ekara U+1B0F; the 60 forms none expand
+# through NFKC and none are matched below, so folding one would erase the
+# letter its label carries and merge distinct classes; 126,323 of the 129,453
+# other letters that stay unchanged under NFKC remain unpinned.
 _LABEL_SEPARATORS = re.compile(
     r"[\s_.\-/:|\\;,+&@#~*=%$!?^'\"\`()\[\]{}<>\u2018\u2019"
     r"\u201a\u201b\u201c\u201d\u201e\u201f\u2039\u203a"
