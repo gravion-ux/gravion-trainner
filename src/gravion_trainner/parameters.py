@@ -4,6 +4,7 @@ import ast
 import json
 import math
 import os
+import stat
 import struct
 import unicodedata
 import zipfile
@@ -2297,6 +2298,15 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     """
     catalog_path = Path(path)
     try:
+        # A FIFO read blocks forever waiting for a
+        # writer: only a regular file can be a
+        # catalog, as with the weights loader. A
+        # missing path still fails at stat with the
+        # cannot-read verdict below.
+        if not stat.S_ISREG(catalog_path.stat().st_mode):
+            raise ValueError(
+                f"Catalog is not a regular file: {catalog_path}"
+            )
         decoded = json.loads(
             catalog_path.read_text(encoding="utf-8-sig"),
             object_pairs_hook=_reject_duplicate_keys,

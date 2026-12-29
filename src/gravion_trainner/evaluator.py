@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import stat
 import unicodedata
 import urllib.error
 import urllib.request
@@ -1007,7 +1008,15 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def load_dataset(path: str | Path) -> list[EvalCase]:
     dataset_path = Path(path)
     try:
-        if dataset_path.stat().st_size > MAX_DATASET_BYTES:
+        # A FIFO stats as size zero, passes the limit
+        # and then blocks the read forever: only a
+        # regular file can be a dataset, as with the
+        # weights loader. A missing path still fails
+        # at stat with the cannot-read verdict below.
+        info = dataset_path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"Dataset is not a regular file: {dataset_path}")
+        if info.st_size > MAX_DATASET_BYTES:
             raise ValueError(f"Dataset exceeds the {MAX_DATASET_BYTES}-byte limit")
         lines = dataset_path.read_text(encoding="utf-8-sig").splitlines()
     except OSError as exc:

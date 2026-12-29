@@ -538,6 +538,85 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
                 train_output.read_text(encoding="utf-8"), "old train\n"
             )
 
+    def test_split_overwrite_keeps_extended_attributes(self):
+        # The atomic rename replaces the whole file, so
+        # extended attributes kept on a previous split
+        # side vanished on every rerun even though its
+        # permissions survive: user attributes must
+        # carry onto the fresh side too.
+        if not hasattr(os, "setxattr"):
+            self.skipTest("extended attributes are unavailable")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            train_output = root / "train.jsonl"
+            holdout_output = root / "holdout.jsonl"
+            train_output.write_text("old train\n", encoding="utf-8")
+            holdout_output.write_text("old holdout\n", encoding="utf-8")
+            try:
+                os.setxattr(train_output, "user.owner-note", b"keep-train")
+                os.setxattr(
+                    holdout_output, "user.owner-note", b"keep-holdout"
+                )
+            except OSError:
+                self.skipTest("extended attributes are unavailable")
+            status = main(
+                [
+                    "split",
+                    "--dataset", str(dataset),
+                    "--train-output", str(train_output),
+                    "--holdout-output", str(holdout_output),
+                ]
+            )
+            self.assertEqual(status, 0)
+            self.assertEqual(
+                os.getxattr(train_output, "user.owner-note"),
+                b"keep-train",
+            )
+            self.assertEqual(
+                os.getxattr(holdout_output, "user.owner-note"),
+                b"keep-holdout",
+            )
+            self.assertNotEqual(
+                train_output.read_text(encoding="utf-8"), "old train\n"
+            )
+
+    def test_fifo_inputs_refuse_instead_of_blocking_forever(self):
+        # A FIFO stats as size zero, so it passed every
+        # size limit and the read blocked forever
+        # waiting for a writer: dataset, mistake log,
+        # catalog, records, baseline and history inputs
+        # must refuse a non-regular file at once, as
+        # the weights loader already refuses a FIFO.
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFO creation is unavailable")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fifo = root / "input.fifo"
+            os.mkfifo(fifo)
+            records = root / "records.jsonl"
+            records.write_text(
+                json.dumps({"intent": "billing", "correct": True}) + "\n",
+                encoding="utf-8",
+            )
+            for argv in (
+                ["split", "--dataset", str(fifo),
+                 "--train-output", str(root / "train.jsonl"),
+                 "--holdout-output", str(root / "holdout.jsonl")],
+                ["improve", "--mistakes", str(fifo),
+                 "--output", str(root / "improve.json")],
+                ["params", "--catalog", str(fifo)],
+                ["accuracy", "--records", str(fifo),
+                 "--output", str(root / "accuracy.json")],
+                ["accuracy", "--records", str(records),
+                 "--baseline", str(fifo),
+                 "--output", str(root / "accuracy.json")],
+                ["checkpoint", "--history", str(fifo)],
+            ):
+                self.assertEqual(main(argv), 2, argv)
+            self.assertFalse((root / "train.jsonl").exists())
+            self.assertFalse((root / "accuracy.json").exists())
+
     def test_failed_rename_rolls_back_the_landed_side(self):
         # Staging both sides first cannot stop a rename
         # itself failing after the first side landed,

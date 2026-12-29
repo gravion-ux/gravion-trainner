@@ -90,6 +90,19 @@ def _reject_output_over_input(
             )
 
 
+def _regular_file_size(path: Path, label: str) -> int:
+    # A FIFO, device or socket stats as size zero, so
+    # it passes the size limit and the read then
+    # blocks forever waiting for a writer: refuse
+    # anything that is not a regular file, as the
+    # weights loader already refuses a FIFO. A missing
+    # path still fails at stat with its own error.
+    info = path.stat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"{label} is not a regular file: {path}")
+    return info.st_size
+
+
 def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
     # Stage every file beside its target first, then
     # rename them all over: a failed encode, mkdir or
@@ -197,6 +210,36 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
                     mode = None
                 if mode is not None:
                     os.chmod(temp_name, mode)
+            # The rename replaces the whole file, so any
+            # extended attributes the owner kept on the
+            # previous report or split side (ownership
+            # notes, tracking tags) vanished on every
+            # rerun even though its permissions now
+            # survive. Carry the user attributes onto
+            # the staged file too. A symlink target keeps
+            # its own attributes -- the link is what is
+            # replaced -- and a filesystem without
+            # attribute support simply skips the copy.
+            if (
+                output.is_file()
+                and not output.is_symlink()
+                and hasattr(os, "listxattr")
+            ):
+                try:
+                    attribute_names = os.listxattr(output)
+                except OSError:
+                    attribute_names = []
+                for attribute in attribute_names:
+                    if not attribute.startswith("user."):
+                        continue
+                    try:
+                        os.setxattr(
+                            temp_name,
+                            attribute,
+                            os.getxattr(output, attribute),
+                        )
+                    except OSError:
+                        pass
         for temp_name, output in staged:
             if output.is_symlink():
                 backups.append((None, os.readlink(output)))
@@ -261,6 +304,8 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
             except OSError:
                 pass
     return [output for _temp_name, output in staged]
+
+
 
 
 def _write_json(path: str, payload: dict) -> Path:
@@ -453,7 +498,7 @@ def main(argv: list[str] | None = None) -> int:
                 + ([("--baseline", args.baseline)] if args.baseline else []),
             )
             records_path = Path(args.records)
-            if records_path.stat().st_size > MAX_DATASET_BYTES:
+            if _regular_file_size(records_path, "--records") > MAX_DATASET_BYTES:
                 raise ValueError(
                     f"Records file exceeds the {MAX_DATASET_BYTES}-byte limit"
                 )
@@ -488,7 +533,7 @@ def main(argv: list[str] | None = None) -> int:
             baseline = None
             if args.baseline:
                 baseline_path = Path(args.baseline)
-                if baseline_path.stat().st_size > MAX_DATASET_BYTES:
+                if _regular_file_size(baseline_path, "--baseline") > MAX_DATASET_BYTES:
                     raise ValueError(
                         f"Baseline file exceeds the {MAX_DATASET_BYTES}-byte limit"
                     )
@@ -711,7 +756,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.output, [("--history", args.history)]
                 )
             history_path = Path(args.history)
-            if history_path.stat().st_size > MAX_DATASET_BYTES:
+            if _regular_file_size(history_path, "--history") > MAX_DATASET_BYTES:
                 raise ValueError(
                     f"History file exceeds the {MAX_DATASET_BYTES}-byte limit"
                 )

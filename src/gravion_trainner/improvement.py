@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import re
+import stat
 import unicodedata
 from collections import Counter
 from decimal import Decimal
@@ -1008,7 +1009,17 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
     """
     mistakes_path = Path(path)
     try:
-        if mistakes_path.stat().st_size > MAX_MISTAKE_BYTES:
+        # A FIFO stats as size zero, passes the limit
+        # and then blocks the read forever: only a
+        # regular file can be a mistake log, as with
+        # the weights loader. A missing path still
+        # fails at stat with the cannot-read verdict.
+        info = mistakes_path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(
+                f"Mistake log is not a regular file: {mistakes_path}"
+            )
+        if info.st_size > MAX_MISTAKE_BYTES:
             raise ValueError(f"Mistake log exceeds the {MAX_MISTAKE_BYTES}-byte limit")
         lines = mistakes_path.read_text(encoding="utf-8-sig").splitlines()
     except OSError as exc:
