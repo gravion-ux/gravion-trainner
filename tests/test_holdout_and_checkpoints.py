@@ -386,6 +386,34 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
                     dataset.read_text(encoding="utf-8"), before, argv
                 )
 
+    def test_private_demo_refuses_output_inside_source_directory(self):
+        # The source is a label-folder directory: an
+        # output on a training document destroys it, and
+        # a fresh report inside the tree would train as a
+        # document of its folder's label on the next run.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "data"
+            for label in ("cat", "dog"):
+                (source / label).mkdir(parents=True)
+                for index in range(4):
+                    (source / label / f"{index}.txt").write_text(
+                        f"{label} document {index} about {label}s\n",
+                        encoding="utf-8",
+                    )
+            victim = source / "cat" / "0.txt"
+            before = victim.read_text(encoding="utf-8")
+            for output in (victim, source / "cat" / "report.json",
+                           source / "report.json"):
+                status = main(
+                    ["private-demo", "--source", str(source),
+                     "--output", str(output)]
+                )
+                self.assertEqual(status, 2, output)
+            self.assertEqual(victim.read_text(encoding="utf-8"), before)
+            self.assertFalse((source / "cat" / "report.json").exists())
+            self.assertFalse((source / "report.json").exists())
+
     def test_checkpoint_command_reports_rollback(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

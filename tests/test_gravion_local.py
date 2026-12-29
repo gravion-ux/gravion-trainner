@@ -65,6 +65,18 @@ class GravionLocalTests(unittest.TestCase):
         with self.assertRaises(GravionLocalError):
             gravion_responder(FakeModel(), fallback=None)
 
+    def test_bom_weights_decode_like_other_loaders(self):
+        # A BOM-saved weights file must decode, as the
+        # dataset, mistake and parameter loaders accept:
+        # the non-object verdict proves decoding passed
+        # the BOM instead of refusing the artifact.
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.json"
+            path.write_bytes(b"\xef\xbb\xbf[1, 2]")
+            with self.assertRaises(GravionLocalError) as caught:
+                load_gravion_responder(path)
+            self.assertIn("object artifact", str(caught.exception))
+
     def test_duplicate_weights_keys_are_rejected(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "w.json"

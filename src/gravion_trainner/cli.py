@@ -448,6 +448,27 @@ def main(argv: list[str] | None = None) -> int:
             _reject_output_over_input(
                 args.output, [("--source", args.source)]
             )
+            source_path = Path(args.source)
+            if source_path.is_dir():
+                # A label-folder source is a directory, so
+                # the exact-path guard above cannot see an
+                # output landing on a training document
+                # inside it (destroying that document) or
+                # beside them (the report then trains as a
+                # document of its folder's label next run):
+                # refuse any output inside the source tree.
+                try:
+                    inside_source = (
+                        source_path.resolve()
+                        in Path(args.output).resolve().parents
+                    )
+                except (OSError, RuntimeError):
+                    inside_source = False
+                if inside_source:
+                    raise ValueError(
+                        "--output must not be inside the --source "
+                        f"directory: {args.source}"
+                    )
             report = train_private_demo(
                 args.source,
                 holdout_fraction=args.holdout_fraction,

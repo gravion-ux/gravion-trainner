@@ -93,8 +93,12 @@ def load_gravion_responder(weights_path: str | Path, *,
     if not path.is_file():
         raise GravionLocalError(f"weights file not found: {path}")
     try:
+        # utf-8-sig, as every other loader here reads:
+        # weights saved by a Windows editor carry a BOM,
+        # and plain utf-8 left the decoder to refuse a
+        # valid artifact the parameter counter accepts.
         artifact = json.loads(
-            path.read_text(encoding="utf-8"),
+            path.read_text(encoding="utf-8-sig"),
             object_pairs_hook=_reject_duplicate_keys,
         )
     except (OSError, ValueError) as exc:
