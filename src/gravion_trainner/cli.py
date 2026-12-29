@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import stat
 import sys
 import tempfile
 from typing import Any
@@ -111,6 +112,20 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
             raise IsADirectoryError(
                 f"output path is a directory: {output}"
             )
+        # A FIFO, socket or device target would be
+        # silently replaced by a regular file at rename
+        # time, and no backup below could restore it if
+        # a later pair then failed: refuse anything that
+        # already exists and is neither a regular file
+        # nor a symlink before staging anything.
+        if (
+            os.path.lexists(output)
+            and not output.is_symlink()
+            and not output.is_file()
+        ):
+            raise ValueError(
+                f"output path is not a regular file: {output}"
+            )
     # One target nested inside another (the holdout
     # under the train file's own path) only failed
     # while staging: creating the nested parent made
@@ -136,6 +151,15 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
                     f"output paths must not overlap: {spot} and {other}"
                 )
     staged: list[tuple[str, Path]] = []
+    # One backup per staged target, taken before any
+    # rename: (backup file, symlink target). A rename
+    # can still fail after an earlier pair has landed
+    # (the target changed under the run, permissions
+    # moved), and without a backup that left the pair
+    # half-updated -- fresh train beside the stale
+    # holdout the staging order was meant to prevent.
+    backups: list[tuple[str | None, str | None]] = []
+    landed = 0
     try:
         for path, text in pairs:
             output = Path(path)
@@ -157,15 +181,85 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
             staged.append((temp_name, output))
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
                 stream.write(text)
+            # mkstemp stages owner-only (0600), so
+            # overwriting a report or split side the
+            # owner had shared (0644, 0640) silently
+            # locked every other reader out on each
+            # rerun. Carry the replaced file's own
+            # permission bits onto the staged file;
+            # a brand-new target keeps the private
+            # staging default. Special bits are not
+            # carried: a report never needs setuid.
+            if output.is_file():
+                try:
+                    mode = stat.S_IMODE(output.stat().st_mode) & 0o777
+                except OSError:
+                    mode = None
+                if mode is not None:
+                    os.chmod(temp_name, mode)
+        for temp_name, output in staged:
+            if output.is_symlink():
+                backups.append((None, os.readlink(output)))
+            elif output.exists():
+                prefix = (output.name + ".").encode("utf-8")[:100].decode(
+                    "utf-8", "ignore"
+                )
+                handle, backup_name = tempfile.mkstemp(
+                    dir=output.parent, prefix=prefix, suffix=".tmp"
+                )
+                os.close(handle)
+                os.unlink(backup_name)
+                try:
+                    # A hard link keeps the previous file
+                    # itself, so restoring it brings back
+                    # its exact content and mode.
+                    os.link(output, backup_name)
+                except OSError:
+                    with open(output, "rb") as source, open(
+                        backup_name, "wb"
+                    ) as sink:
+                        sink.write(source.read())
+                backups.append((backup_name, None))
+            else:
+                backups.append((None, None))
         for temp_name, output in staged:
             os.replace(temp_name, output)
+            landed += 1
     except BaseException:
+        # Roll back whatever already landed, newest
+        # first, so a failed pair leaves every previous
+        # file (or absence, or symlink) as it was.
+        for index in range(landed - 1, -1, -1):
+            _temp_name, output = staged[index]
+            backup_name, link_target = backups[index]
+            try:
+                if backup_name is not None:
+                    os.replace(backup_name, output)
+                elif link_target is not None:
+                    os.unlink(output)
+                    os.symlink(link_target, output)
+                else:
+                    os.unlink(output)
+            except OSError:
+                pass
         for temp_name, _output in staged:
             try:
                 os.unlink(temp_name)
             except OSError:
                 pass
+        for backup_name, _link_target in backups[landed:]:
+            if backup_name is not None:
+                try:
+                    os.unlink(backup_name)
+                except OSError:
+                    pass
         raise
+    for backup_name, _link_target in backups:
+        if backup_name is not None:
+            try:
+                os.unlink(backup_name)
+            except OSError:
+                pass
     return [output for _temp_name, output in staged]
 
 

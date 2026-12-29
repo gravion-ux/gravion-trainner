@@ -1,8 +1,10 @@
 import json
 import os
+import stat
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 import gravion_trainner
 from gravion_trainner import (
@@ -12,7 +14,7 @@ from gravion_trainner import (
     select_checkpoint,
     stratified_holdout_split,
 )
-from gravion_trainner.cli import main
+from gravion_trainner.cli import _write_texts_atomically, main
 
 
 def make_cases(intent, count, start=0):
@@ -502,6 +504,90 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
             self.assertEqual(
                 [path.name for path in root.glob("*.tmp")], []
             )
+
+    def test_split_overwrite_keeps_previous_file_permissions(self):
+        # Staging files are owner-only, so overwriting a
+        # shared split side silently locked other readers
+        # out on every rerun: the replaced file's own
+        # permission bits must carry onto the fresh side.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            train_output = root / "train.jsonl"
+            holdout_output = root / "holdout.jsonl"
+            train_output.write_text("old train\n", encoding="utf-8")
+            holdout_output.write_text("old holdout\n", encoding="utf-8")
+            os.chmod(train_output, 0o644)
+            os.chmod(holdout_output, 0o640)
+            status = main(
+                [
+                    "split",
+                    "--dataset", str(dataset),
+                    "--train-output", str(train_output),
+                    "--holdout-output", str(holdout_output),
+                ]
+            )
+            self.assertEqual(status, 0)
+            self.assertEqual(
+                stat.S_IMODE(train_output.stat().st_mode), 0o644
+            )
+            self.assertEqual(
+                stat.S_IMODE(holdout_output.stat().st_mode), 0o640
+            )
+            self.assertNotEqual(
+                train_output.read_text(encoding="utf-8"), "old train\n"
+            )
+
+    def test_failed_rename_rolls_back_the_landed_side(self):
+        # Staging both sides first cannot stop a rename
+        # itself failing after the first side landed,
+        # which left the pair half-updated: a backup of
+        # each previous target must restore it (or remove
+        # a side that did not exist before).
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            train_output = root / "train.jsonl"
+            holdout_output = root / "holdout.jsonl"
+            holdout_output.write_text("old holdout\n", encoding="utf-8")
+            real_replace = os.replace
+            failed = []
+
+            def flaky_replace(source, destination):
+                if Path(destination) == holdout_output and not failed:
+                    failed.append(destination)
+                    raise OSError("simulated rename failure")
+                return real_replace(source, destination)
+
+            for first_text in ("old train\n", None):
+                failed.clear()
+                if first_text is None:
+                    train_output.unlink()
+                else:
+                    train_output.write_text(first_text, encoding="utf-8")
+                with mock.patch(
+                    "gravion_trainner.cli.os.replace", flaky_replace
+                ):
+                    with self.assertRaises(OSError):
+                        _write_texts_atomically(
+                            [
+                                (train_output, "new train\n"),
+                                (holdout_output, "new holdout\n"),
+                            ]
+                        )
+                if first_text is None:
+                    self.assertFalse(train_output.exists())
+                else:
+                    self.assertEqual(
+                        train_output.read_text(encoding="utf-8"),
+                        first_text,
+                    )
+                self.assertEqual(
+                    holdout_output.read_text(encoding="utf-8"),
+                    "old holdout\n",
+                )
+                self.assertEqual(
+                    [path.name for path in root.glob("*.tmp")], []
+                )
 
     def test_report_commands_refuse_to_overwrite_their_input(self):
         with TemporaryDirectory() as tmp:
