@@ -5312,18 +5312,67 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return decoded
 
 
+def _jsonl_lines(path: Path):
+    # Stream line by line: reading the whole file and
+    # splitting it held two full copies before the
+    # document cap could refuse an oversized source.
+    try:
+        with path.open(encoding="utf-8-sig") as handle:
+            yield from handle
+    except UnicodeError as exc:
+        # As with a non-UTF-8 csv or folder document:
+        # the loader verdict, not a raw decode error.
+        raise PrivateDataError("jsonl must be valid UTF-8") from exc
+    except OSError as exc:
+        raise PrivateDataError(f"jsonl could not be read: {exc}") from exc
+
+
+def _append_document(
+    documents: list[dict[str, str]], document: dict[str, str]
+) -> None:
+    # The count cap is enforced as each document lands, not
+    # after the whole source is loaded: checking only at the
+    # end read an unbounded jsonl/csv/folder fully into
+    # memory before refusing it, and a malformed tail past
+    # the cap reported its own error instead of the cap the
+    # source had already crossed.
+    documents.append(document)
+    if len(documents) > MAX_DOCUMENTS:
+        raise PrivateDataError(
+            f"too many documents (max {MAX_DOCUMENTS})"
+        )
+
+
 def load_private_documents(source: str | Path) -> list[dict[str, str]]:
     """Load labelled documents from a local folder, .jsonl or .csv."""
     path = Path(source)
     documents: list[dict[str, str]] = []
     if path.is_dir():
+        # The named source tree is the boundary of what
+        # trains: a symlinked label folder or document
+        # resolving outside it silently trained on files
+        # the source never named (an extracted archive can
+        # carry such a link), so refuse escapes instead of
+        # following them. Links resolving inside the tree
+        # stay usable, and the source itself may be a link.
+        source_root = path.resolve()
         for label_dir in sorted(p for p in path.iterdir() if p.is_dir()):
+            if source_root not in label_dir.resolve().parents:
+                raise PrivateDataError(
+                    "label folder resolves outside the source "
+                    f"directory: {label_dir}"
+                )
             label = _normalise_label(label_dir.name)
             if not label:
                 continue
             for doc in sorted(label_dir.iterdir()):
                 if doc.suffix.casefold() not in {".txt", ".md"} or not doc.is_file():
                     continue
+                if source_root not in doc.resolve().parents:
+                    raise PrivateDataError(
+                        "document resolves outside the source "
+                        f"directory: {doc}"
+                    )
                 if doc.stat().st_size > MAX_DOC_BYTES:
                     raise PrivateDataError(f"document too large: {doc}")
                 try:
@@ -5342,17 +5391,11 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                     ) from exc
                 if text:
                     _require_usable_words(text, f"document {doc}")
-                    documents.append({"text": text, "label": label})
+                    _append_document(
+                        documents, {"text": text, "label": label}
+                    )
     elif path.is_file() and path.suffix.casefold() == ".jsonl":
-        try:
-            lines = path.read_text(encoding="utf-8-sig").splitlines()
-        except UnicodeError as exc:
-            # As with a non-UTF-8 csv or folder document:
-            # the loader verdict, not a raw decode error.
-            raise PrivateDataError(
-                "jsonl must be valid UTF-8"
-            ) from exc
-        for number, line in enumerate(lines, 1):
+        for number, line in enumerate(_jsonl_lines(path), 1):
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             try:
@@ -5380,8 +5423,9 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                 raise PrivateDataError(f"line {number}: label must be non-empty")
             _require_usable_words(text, f"line {number}")
             _require_doc_size(text.strip(), f"line {number}")
-            documents.append(
-                {"text": text.strip(), "label": _normalise_label(label)}
+            _append_document(
+                documents,
+                {"text": text.strip(), "label": _normalise_label(label)},
             )
     elif path.is_file() and path.suffix.casefold() == ".csv":
         # The csv module refuses any field over its own
@@ -5432,7 +5476,9 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                         )
                     _require_usable_words(text, f"line {number}")
                     _require_doc_size(text, f"line {number}")
-                    documents.append({"text": text, "label": label})
+                    _append_document(
+                        documents, {"text": text, "label": label}
+                    )
         except csv.Error as exc:
             if "field larger than field limit" in str(exc):
                 raise PrivateDataError(

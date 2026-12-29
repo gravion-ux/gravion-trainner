@@ -1,5 +1,6 @@
 """Private-data demo tests. By Priyanshu Kumar Thakur."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -45657,6 +45658,85 @@ class PrivateDataTests(unittest.TestCase):
                 {"text": f"document {index} words", "label": "billing"}
                 for index in range(50_001)
             ])
+
+    def test_loader_refuses_at_document_cap_without_reading_past_it(self):
+        # Regression: the count cap was checked only after
+        # the whole source loaded, so an oversized jsonl/csv
+        # was read fully into memory and a malformed tail
+        # past the cap reported its own error instead of
+        # the cap verdict.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "many.jsonl"
+            with source.open("w", encoding="utf-8") as handle:
+                for index in range(50_005):
+                    handle.write(json.dumps({
+                        "text": f"apple fruit word{index}",
+                        "label": "a" if index % 2 else "b",
+                    }) + "\n")
+                handle.write("NOT JSON\n")
+            with self.assertRaisesRegex(
+                PrivateDataError, "too many documents"
+            ):
+                load_private_documents(source)
+            source = Path(tmp) / "many.csv"
+            with source.open("w", encoding="utf-8") as handle:
+                handle.write("text,label\n")
+                for index in range(50_005):
+                    handle.write(
+                        f"apple fruit word{index},"
+                        f"{'a' if index % 2 else 'b'}\n"
+                    )
+                handle.write("onlyonefield\n")
+            with self.assertRaisesRegex(
+                PrivateDataError, "too many documents"
+            ):
+                load_private_documents(source)
+
+    def test_folder_refuses_symlinks_escaping_the_source(self):
+        # Regression: a symlinked label folder or document
+        # resolving outside the named source tree silently
+        # trained on files the source never named.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "src"
+            for label, words in (("a", "apple fruit"), ("b", "car road")):
+                folder = source / label
+                folder.mkdir(parents=True)
+                for index in range(2):
+                    (folder / f"{label}{index}.txt").write_text(
+                        f"{words} sample {index}", encoding="utf-8"
+                    )
+            outside = root / "secret.txt"
+            outside.write_text("secret outside words", encoding="utf-8")
+            try:
+                os.symlink(outside, source / "a" / "link.txt")
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks unavailable")
+            with self.assertRaisesRegex(
+                PrivateDataError, "outside the source"
+            ):
+                load_private_documents(source)
+            (source / "a" / "link.txt").unlink()
+            # A link resolving inside the tree stays usable,
+            # and the source itself may be a link.
+            os.symlink(source / "b" / "b0.txt", source / "a" / "inner.txt")
+            self.assertEqual(len(load_private_documents(source)), 5)
+            (source / "a" / "inner.txt").unlink()
+            outside_dir = root / "outside"
+            outside_dir.mkdir()
+            for index in range(2):
+                (outside_dir / f"o{index}.txt").write_text(
+                    f"outside secret words {index}", encoding="utf-8"
+                )
+            os.symlink(outside_dir, source / "linked")
+            with self.assertRaisesRegex(
+                PrivateDataError, "outside the source"
+            ):
+                load_private_documents(source)
+            (source / "linked").unlink()
+            source_link = root / "srclink"
+            os.symlink(source, source_link)
+            self.assertEqual(len(load_private_documents(source_link)), 4)
 
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
