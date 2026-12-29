@@ -5289,6 +5289,17 @@ def _require_usable_words(text: str, where: str) -> None:
         )
 
 
+def _require_doc_size(text: str, where: str) -> None:
+    # The folder loader refuses a document file over
+    # MAX_DOC_BYTES, but a .jsonl or .csv record carried
+    # no cap at all: one multi-megabyte text trained
+    # happily through those formats while the same
+    # document in a folder was refused as too large.
+    # The cap is on the document, not the container.
+    if len(text.encode("utf-8")) > MAX_DOC_BYTES:
+        raise PrivateDataError(f"{where}: document too large")
+
+
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     # A record repeating a key keeps only the last value under a
     # plain decode, so part of the supplied document would vanish
@@ -5341,46 +5352,71 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
             if not isinstance(label, str) or not _normalise_label(label):
                 raise PrivateDataError(f"line {number}: label must be non-empty")
             _require_usable_words(text, f"line {number}")
+            _require_doc_size(text.strip(), f"line {number}")
             documents.append(
                 {"text": text.strip(), "label": _normalise_label(label)}
             )
     elif path.is_file() and path.suffix.casefold() == ".csv":
-        with path.open(encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            if reader.fieldnames is None or not {"text", "label"} <= set(
-                name.strip().casefold() for name in reader.fieldnames
-            ):
-                raise PrivateDataError("csv must have text,label columns")
-            # Normalise header spelling (" Text ", "LABEL") so row
-            # lookups below find the columns the check just accepted.
-            reader.fieldnames = [
-                name.strip().casefold() for name in reader.fieldnames
-            ]
-            # A repeated column ("text,Text,label") makes DictReader
-            # keep only the last one, silently training on whichever
-            # column happened to come second.
-            repeated = sorted(
-                name
-                for name, count in Counter(reader.fieldnames).items()
-                if count > 1
-            )
-            if repeated:
-                raise PrivateDataError(
-                    "csv repeats column(s): " + ", ".join(repeated)
+        # The csv module refuses any field over its own
+        # 128 KiB default with a raw _csv.Error, so a
+        # document well inside MAX_DOC_BYTES crashed the
+        # command with a traceback instead of training,
+        # and an oversized one crashed instead of taking
+        # the loader verdict. Raise the field limit to
+        # the document cap for this read (restoring the
+        # caller's limit after) and report any remaining
+        # csv or decode failure as a loader error.
+        previous_limit = csv.field_size_limit()
+        csv.field_size_limit(max(previous_limit, MAX_DOC_BYTES))
+        try:
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle)
+                if reader.fieldnames is None or not {"text", "label"} <= set(
+                    name.strip().casefold() for name in reader.fieldnames
+                ):
+                    raise PrivateDataError("csv must have text,label columns")
+                # Normalise header spelling (" Text ", "LABEL") so row
+                # lookups below find the columns the check just accepted.
+                reader.fieldnames = [
+                    name.strip().casefold() for name in reader.fieldnames
+                ]
+                # A repeated column ("text,Text,label") makes DictReader
+                # keep only the last one, silently training on whichever
+                # column happened to come second.
+                repeated = sorted(
+                    name
+                    for name, count in Counter(reader.fieldnames).items()
+                    if count > 1
                 )
-            for number, row in enumerate(reader, 2):
-                if row.get(None):
+                if repeated:
                     raise PrivateDataError(
-                        f"line {number}: more fields than the header row"
+                        "csv repeats column(s): " + ", ".join(repeated)
                     )
-                text = (row.get("text") or "").strip()
-                label = _normalise_label(row.get("label") or "")
-                if not text or not label:
-                    raise PrivateDataError(
-                        f"line {number}: text and label must be non-empty"
-                    )
-                _require_usable_words(text, f"line {number}")
-                documents.append({"text": text, "label": label})
+                for number, row in enumerate(reader, 2):
+                    if row.get(None):
+                        raise PrivateDataError(
+                            f"line {number}: more fields than the header row"
+                        )
+                    text = (row.get("text") or "").strip()
+                    label = _normalise_label(row.get("label") or "")
+                    if not text or not label:
+                        raise PrivateDataError(
+                            f"line {number}: text and label must be non-empty"
+                        )
+                    _require_usable_words(text, f"line {number}")
+                    _require_doc_size(text, f"line {number}")
+                    documents.append({"text": text, "label": label})
+        except csv.Error as exc:
+            if "field larger than field limit" in str(exc):
+                raise PrivateDataError(
+                    "csv document too large: a field exceeds "
+                    f"the {MAX_DOC_BYTES}-byte document cap"
+                ) from exc
+            raise PrivateDataError(f"csv could not be read: {exc}") from exc
+        except UnicodeError as exc:
+            raise PrivateDataError("csv must be valid UTF-8") from exc
+        finally:
+            csv.field_size_limit(previous_limit)
     else:
         raise PrivateDataError(
             "source must be a label-folder directory, .jsonl or .csv file"

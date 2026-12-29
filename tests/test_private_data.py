@@ -45539,6 +45539,62 @@ class PrivateDataTests(unittest.TestCase):
             with self.assertRaisesRegex(PrivateDataError, "repeats key"):
                 load_private_documents(source)
 
+    def test_csv_document_over_csv_field_default_loads(self):
+        # Regression: the csv module's 128 KiB field default
+        # crashed the loader with a raw _csv.Error on a
+        # document well inside the per-document cap, so the
+        # command died with a traceback instead of training.
+        import csv as csv_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.csv"
+            long_text = "refund invoice " * 20000  # ~300 KiB
+            source.write_text(
+                "text,label\n"
+                f"{long_text.strip()},billing\n"
+                "invoice charge,billing\n"
+                "password login,account\n"
+                "reset password,account\n",
+                encoding="utf-8",
+            )
+            before = csv_module.field_size_limit()
+            documents = load_private_documents(source)
+            self.assertEqual(len(documents), 4)
+            self.assertEqual(csv_module.field_size_limit(), before)
+            source.write_bytes(
+                b"text,label\ncaf\xff world,billing\n"
+                b"invoice charge,billing\n"
+                b"password login,account\n"
+                b"reset password,account\n"
+            )
+            with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+                load_private_documents(source)
+
+    def test_oversized_document_refused_in_jsonl_and_csv(self):
+        # Regression: the folder loader refused a document
+        # over the per-document cap, but the same oversized
+        # text in a .jsonl or .csv record trained happily.
+        oversized = "refund invoice " * 80000  # over 1 MiB
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            _write_jsonl(source, {
+                "billing": [oversized, "invoice charge"],
+                "account": ["password login", "reset password"],
+            })
+            with self.assertRaisesRegex(PrivateDataError, "too large"):
+                load_private_documents(source)
+            source = Path(tmp) / "data.csv"
+            source.write_text(
+                "text,label\n"
+                f"{oversized.strip()},billing\n"
+                "invoice charge,billing\n"
+                "password login,account\n"
+                "reset password,account\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PrivateDataError, "too large"):
+                load_private_documents(source)
+
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "data.jsonl"
