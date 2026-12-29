@@ -5326,20 +5326,47 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                     continue
                 if doc.stat().st_size > MAX_DOC_BYTES:
                     raise PrivateDataError(f"document too large: {doc}")
-                text = doc.read_text(encoding="utf-8", errors="strict").strip()
+                try:
+                    # utf-8-sig, as the .jsonl and .csv
+                    # loaders read: a BOM-saved document
+                    # kept its BOM glued to the first word,
+                    # and a non-UTF-8 document leaked a raw
+                    # decode error instead of the loader
+                    # verdict the csv path already gives.
+                    text = doc.read_text(
+                        encoding="utf-8-sig", errors="strict"
+                    ).strip()
+                except UnicodeError as exc:
+                    raise PrivateDataError(
+                        f"document must be valid UTF-8: {doc}"
+                    ) from exc
                 if text:
                     _require_usable_words(text, f"document {doc}")
                     documents.append({"text": text, "label": label})
     elif path.is_file() and path.suffix.casefold() == ".jsonl":
-        for number, line in enumerate(
-            path.read_text(encoding="utf-8-sig").splitlines(), 1
-        ):
+        try:
+            lines = path.read_text(encoding="utf-8-sig").splitlines()
+        except UnicodeError as exc:
+            # As with a non-UTF-8 csv or folder document:
+            # the loader verdict, not a raw decode error.
+            raise PrivateDataError(
+                "jsonl must be valid UTF-8"
+            ) from exc
+        for number, line in enumerate(lines, 1):
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             try:
                 record = json.loads(
                     line, object_pairs_hook=_reject_duplicate_keys
                 )
+            except RecursionError as exc:
+                # A line nested past the decoder limit
+                # must fail with the line verdict, not
+                # leak a RecursionError, as in the
+                # dataset and mistake loaders.
+                raise PrivateDataError(
+                    f"line {number}: invalid JSON"
+                ) from exc
             except ValueError as exc:
                 raise PrivateDataError(
                     f"line {number}: invalid JSON ({exc})"
@@ -5506,6 +5533,14 @@ class PrivateClassifier:
             raise PrivateDataError(
                 "documents must be a list of {'text', 'label'} records"
             ) from exc
+        if len(records) > MAX_DOCUMENTS:
+            # The loader refuses more than MAX_DOCUMENTS
+            # documents, but records handed straight to
+            # fit() carried no count cap at all: the cap
+            # follows the training set, not its container.
+            raise PrivateDataError(
+                f"too many documents (max {MAX_DOCUMENTS})"
+            )
         # Validate every record before training on any of them, so
         # a malformed record cannot leave a half-trained model that
         # still answers predict() as if fit() had succeeded.
@@ -5525,6 +5560,10 @@ class PrivateClassifier:
                     f"document {number}: label must be non-empty"
                 )
             _require_usable_words(text, f"document {number}")
+            # The per-document cap likewise: an oversized
+            # text refused by every loader trained happily
+            # when handed straight to fit().
+            _require_doc_size(text.strip(), f"document {number}")
             cleaned.append((_normalise_label(label), _tokens(text)))
         for label, tokens in cleaned:
             self.label_counts[label] += 1

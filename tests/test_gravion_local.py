@@ -84,6 +84,16 @@ class GravionLocalTests(unittest.TestCase):
             with self.assertRaises(GravionLocalError):
                 load_gravion_responder(path)
 
+    def test_deeply_nested_weights_fail_as_local_error(self):
+        # Regression: weights nested past the decoder
+        # limit leaked a RecursionError instead of the
+        # weights verdict every other loader gives.
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.json"
+            path.write_text("[" * 20000 + "]" * 20000, encoding="utf-8")
+            with self.assertRaises(GravionLocalError):
+                load_gravion_responder(path)
+
 
 if __name__ == "__main__":
     unittest.main()

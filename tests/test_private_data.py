@@ -45595,6 +45595,69 @@ class PrivateDataTests(unittest.TestCase):
             with self.assertRaisesRegex(PrivateDataError, "too large"):
                 load_private_documents(source)
 
+    def test_non_utf8_and_deeply_nested_inputs_take_loader_verdict(self):
+        # Regression: a non-UTF-8 csv already failed as a
+        # loader error, but the same bytes in a .jsonl file
+        # or a label-folder document leaked a raw decode
+        # error, a .jsonl line nested past the decoder
+        # limit leaked a RecursionError, and a BOM-saved
+        # folder document kept its BOM on the first word
+        # while .jsonl and .csv documents shed theirs.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_bytes(
+                b'{"text": "caf\xff world", "label": "billing"}\n'
+            )
+            with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+                load_private_documents(source)
+            source.write_text(
+                '{"text": ' + "[" * 20000 + "]" * 20000
+                + ', "label": "billing"}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PrivateDataError, "invalid JSON"):
+                load_private_documents(source)
+            for label in ("billing", "account"):
+                folder = Path(tmp) / label
+                folder.mkdir()
+                for index in range(2):
+                    (folder / f"{index}.txt").write_text(
+                        f"{label} document {index} words",
+                        encoding="utf-8",
+                    )
+            (Path(tmp) / "billing" / "0.txt").write_bytes(
+                b"\xef\xbb\xbfinvoice charge words"
+            )
+            documents = load_private_documents(tmp)
+            self.assertTrue(
+                any(
+                    doc["text"].startswith("invoice charge")
+                    for doc in documents
+                )
+            )
+            (Path(tmp) / "billing" / "0.txt").write_bytes(
+                b"caf\xff world words"
+            )
+            with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+                load_private_documents(tmp)
+
+    def test_fit_refuses_oversized_and_too_many_documents(self):
+        # Regression: every loader refuses a document over
+        # the per-document cap and a set over the document
+        # count cap, but records handed straight to fit()
+        # carried neither cap and trained happily.
+        oversized = "refund invoice " * 80000  # over 1 MiB
+        with self.assertRaisesRegex(PrivateDataError, "too large"):
+            PrivateClassifier().fit([
+                {"text": oversized, "label": "billing"},
+                {"text": "hello there friend", "label": "greeting"},
+            ])
+        with self.assertRaisesRegex(PrivateDataError, "too many"):
+            PrivateClassifier().fit([
+                {"text": f"document {index} words", "label": "billing"}
+                for index in range(50_001)
+            ])
+
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "data.jsonl"

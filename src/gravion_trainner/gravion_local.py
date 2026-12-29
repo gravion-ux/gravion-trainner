@@ -101,6 +101,13 @@ def load_gravion_responder(weights_path: str | Path, *,
             path.read_text(encoding="utf-8-sig"),
             object_pairs_hook=_reject_duplicate_keys,
         )
+    except RecursionError as exc:
+        # Weights nested past the decoder limit must
+        # fail with the weights verdict, not leak a
+        # RecursionError, as in the parameter counter.
+        raise GravionLocalError(
+            "cannot read weights JSON: nested too deeply"
+        ) from exc
     except (OSError, ValueError) as exc:
         raise GravionLocalError(f"cannot read weights JSON: {exc}") from exc
     if not isinstance(artifact, dict):
