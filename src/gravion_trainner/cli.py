@@ -97,6 +97,20 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
     # would read as corrupt, and a multi-file output
     # (the split pair) must not land half-updated when
     # staging the second file fails.
+    # A target that is already a directory only fails
+    # at rename time, after an earlier pair has landed:
+    # staging beside it succeeds, so the split pair
+    # landed half-updated (fresh train, directory where
+    # the holdout belongs). Refuse directory targets
+    # before staging anything. A symlink to a directory
+    # is not refused: the rename replaces the link
+    # itself, which is a writable file target.
+    for path, _text in pairs:
+        output = Path(path)
+        if output.is_dir() and not output.is_symlink():
+            raise IsADirectoryError(
+                f"output path is a directory: {output}"
+            )
     staged: list[tuple[str, Path]] = []
     try:
         for path, text in pairs:
@@ -458,9 +472,32 @@ def main(argv: list[str] | None = None) -> int:
                 # document of its folder's label next run):
                 # refuse any output inside the source tree.
                 try:
-                    inside_source = (
-                        source_path.resolve()
-                        in Path(args.output).resolve().parents
+                    output_path = Path(args.output)
+                    # Resolving the whole output follows a
+                    # final symlink out of the tree, but the
+                    # atomic rename replaces that link itself:
+                    # a link inside the source pointing
+                    # outside still landed the report inside
+                    # the tree as a regular file. Judge the
+                    # landing spot too -- the resolved parent
+                    # directory plus the final name -- beside
+                    # the resolved and spelled-out paths, so
+                    # symlinked parents into the tree and
+                    # symlinked final names out of it are
+                    # both seen.
+                    candidates = {
+                        output_path.resolve(),
+                        Path(os.path.abspath(output_path)),
+                        output_path.parent.resolve() / output_path.name,
+                    }
+                    roots = {
+                        source_path.resolve(),
+                        Path(os.path.abspath(source_path)),
+                    }
+                    inside_source = any(
+                        root == candidate or root in candidate.parents
+                        for candidate in candidates
+                        for root in roots
                     )
                 except (OSError, RuntimeError):
                     inside_source = False

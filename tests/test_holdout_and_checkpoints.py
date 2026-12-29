@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -394,6 +395,55 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
                 [path.name for path in root.glob("*.tmp")], []
             )
 
+    def test_split_directory_target_leaves_both_sides_intact(self):
+        # A directory target stages fine beside itself
+        # and only fails at rename time: without a
+        # preflight the first side landed fresh beside
+        # the directory, half-updating the split pair.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            for directory_side in ("train", "holdout"):
+                train_output = root / "train.jsonl"
+                holdout_output = root / "holdout.jsonl"
+                for path in (train_output, holdout_output):
+                    if path.is_dir():
+                        path.rmdir()
+                    elif path.exists():
+                        path.unlink()
+                train_output.write_text("old train\n", encoding="utf-8")
+                holdout_output.write_text("old holdout\n", encoding="utf-8")
+                if directory_side == "train":
+                    train_output.unlink()
+                    train_output.mkdir()
+                else:
+                    holdout_output.unlink()
+                    holdout_output.mkdir()
+                status = main(
+                    [
+                        "split",
+                        "--dataset", str(dataset),
+                        "--train-output", str(train_output),
+                        "--holdout-output", str(holdout_output),
+                    ]
+                )
+                self.assertEqual(status, 2, directory_side)
+                if directory_side == "train":
+                    self.assertTrue(train_output.is_dir())
+                    self.assertEqual(
+                        holdout_output.read_text(encoding="utf-8"),
+                        "old holdout\n",
+                    )
+                else:
+                    self.assertTrue(holdout_output.is_dir())
+                    self.assertEqual(
+                        train_output.read_text(encoding="utf-8"),
+                        "old train\n",
+                    )
+                self.assertEqual(
+                    [path.name for path in root.glob("*.tmp")], []
+                )
+
     def test_report_commands_refuse_to_overwrite_their_input(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -450,6 +500,39 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
             self.assertEqual(victim.read_text(encoding="utf-8"), before)
             self.assertFalse((source / "cat" / "report.json").exists())
             self.assertFalse((source / "report.json").exists())
+
+    def test_private_demo_refuses_symlink_output_inside_source(self):
+        # A final symlink inside the source pointing
+        # outside resolved outside the tree, so the
+        # guard passed -- then the atomic rename
+        # replaced the link itself and the report landed
+        # inside the tree as a training document.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "data"
+            for label in ("cat", "dog"):
+                (source / label).mkdir(parents=True)
+                for index in range(4):
+                    (source / label / f"{index}.txt").write_text(
+                        f"{label} document {index} about {label}s\n",
+                        encoding="utf-8",
+                    )
+            outside = root / "outside.json"
+            outside.write_text("outside\n", encoding="utf-8")
+            output = source / "cat" / "report.json"
+            try:
+                os.symlink(outside, output)
+            except OSError:
+                self.skipTest("symlink creation is unavailable")
+            status = main(
+                ["private-demo", "--source", str(source),
+                 "--output", str(output)]
+            )
+            self.assertEqual(status, 2)
+            self.assertTrue(output.is_symlink())
+            self.assertEqual(
+                outside.read_text(encoding="utf-8"), "outside\n"
+            )
 
     def test_checkpoint_command_reports_rollback(self):
         with TemporaryDirectory() as tmp:
