@@ -143,6 +143,20 @@ class CheckSplitLeakageTests(unittest.TestCase):
         cases = make_cases("billing", 6)
         self.assertEqual(check_split_leakage(cases[:3], cases[3:]), [])
 
+    def test_same_case_id_on_both_sides_is_rejected(self):
+        # Different content under one id used to report
+        # no leakage, while every id-keyed join then
+        # confused the holdout row with its training
+        # namesake.
+        train = [EvalCase("shared", "billing invoice question",
+                          ["invoice"], "billing")]
+        holdout = [EvalCase("shared", "zebra quantum topic",
+                            ["zebra"], "other")]
+        with self.assertRaisesRegex(
+            ValueError, "case id appears in both train and holdout: shared"
+        ):
+            check_split_leakage(train, holdout)
+
 
 class SelectCheckpointTests(unittest.TestCase):
     history = [
@@ -255,6 +269,122 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
             holdout = load_dataset(root / "holdout.jsonl")
             self.assertEqual(len(train) + len(holdout), 20)
             self.assertEqual(check_split_leakage(train, holdout), [])
+
+    def _write_dataset(self, root):
+        dataset = root / "data.jsonl"
+        rows = [
+            {
+                "id": case.case_id,
+                "prompt": case.prompt,
+                "expected_contains": case.expected_contains,
+                "intent": case.intent,
+            }
+            for case in make_cases("billing", 10)
+        ]
+        dataset.write_text(
+            "".join(json.dumps(row) + "\n" for row in rows),
+            encoding="utf-8",
+        )
+        return dataset
+
+    def test_split_refuses_one_path_for_both_sides(self):
+        # The holdout was written second over the train
+        # file and the command still reported success.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            before = dataset.read_text(encoding="utf-8")
+            same = root / "same.jsonl"
+            same.write_text("previous\n", encoding="utf-8")
+            status = main(
+                [
+                    "split",
+                    "--dataset", str(dataset),
+                    "--train-output", str(same),
+                    "--holdout-output", str(root / "." / "same.jsonl"),
+                ]
+            )
+            self.assertEqual(status, 2)
+            self.assertEqual(same.read_text(encoding="utf-8"), "previous\n")
+            self.assertEqual(dataset.read_text(encoding="utf-8"), before)
+
+    def test_split_refuses_to_overwrite_its_dataset(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            before = dataset.read_text(encoding="utf-8")
+            for train_output, holdout_output in (
+                (dataset, root / "holdout.jsonl"),
+                (root / "train.jsonl", dataset),
+            ):
+                status = main(
+                    [
+                        "split",
+                        "--dataset", str(dataset),
+                        "--train-output", str(train_output),
+                        "--holdout-output", str(holdout_output),
+                    ]
+                )
+                self.assertEqual(status, 2)
+                self.assertEqual(
+                    dataset.read_text(encoding="utf-8"), before
+                )
+
+    def test_split_failure_leaves_both_previous_files_intact(self):
+        # Staging the holdout fails (its parent is a
+        # file), so the fresh train side must not land
+        # beside the stale holdout.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            train_output = root / "train.jsonl"
+            train_output.write_text("old train\n", encoding="utf-8")
+            blocker = root / "blocker"
+            blocker.write_text("not a directory\n", encoding="utf-8")
+            status = main(
+                [
+                    "split",
+                    "--dataset", str(dataset),
+                    "--train-output", str(train_output),
+                    "--holdout-output", str(blocker / "holdout.jsonl"),
+                ]
+            )
+            self.assertEqual(status, 2)
+            self.assertEqual(
+                train_output.read_text(encoding="utf-8"), "old train\n"
+            )
+            self.assertEqual(
+                [path.name for path in root.glob("*.tmp")], []
+            )
+
+    def test_report_commands_refuse_to_overwrite_their_input(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            before = dataset.read_text(encoding="utf-8")
+            # evaluate/dialogue guard before any client
+            # work, so no network is touched here.
+            for argv in (
+                ["evaluate", "--dataset", str(dataset),
+                 "--output", str(dataset)],
+                ["dialogue", "--dataset", str(dataset),
+                 "--output", str(dataset),
+                 "--model-a", "a", "--model-b", "b"],
+                ["improve", "--mistakes", str(dataset),
+                 "--output", str(dataset)],
+                ["accuracy", "--records", str(dataset),
+                 "--output", str(dataset)],
+                ["checkpoint", "--history", str(dataset),
+                 "--output", str(dataset)],
+                ["params", "--weights", str(dataset),
+                 "--output", str(dataset)],
+                ["private-demo", "--source", str(dataset),
+                 "--output", str(dataset)],
+            ):
+                self.assertEqual(main(argv), 2, argv)
+                self.assertEqual(
+                    dataset.read_text(encoding="utf-8"), before, argv
+                )
 
     def test_checkpoint_command_reports_rollback(self):
         with TemporaryDirectory() as tmp:

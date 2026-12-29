@@ -79,6 +79,23 @@ def check_split_leakage(
         raise ValueError("near_threshold must be between 0 and 1")
     train_cases = _validated_cases(train, "train")
     holdout_cases = _validated_cases(holdout, "holdout")
+    # A case id on both sides is an identity clash, not a
+    # clean split, even when the two records differ: every
+    # downstream join, report and regression check keys on
+    # the id, so the holdout row would silently stand in
+    # for (or be overwritten by) its training namesake.
+    # Within one side a repeated id already fails in
+    # _validated_cases; across sides it fails here instead
+    # of reporting no leakage for different content.
+    shared_ids = sorted(
+        {case.case_id for case in train_cases}
+        & {case.case_id for case in holdout_cases}
+    )
+    if shared_ids:
+        raise ValueError(
+            "case id appears in both train and holdout: "
+            + ", ".join(shared_ids)
+        )
     train_fingerprints = [case_fingerprint(case) for case in train_cases]
     train_tokens = [_case_tokens(case) for case in train_cases]
     leaks: list[dict[str, Any]] = []

@@ -54,30 +54,77 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return decoded
 
 
+def _same_path(first: str | Path, second: str | Path) -> bool:
+    # Two spellings of one file (``./x`` beside ``x``, a
+    # symlink, a hard link) must count as the same path:
+    # comparing the raw strings would let an alias slip
+    # past the overwrite guard below and destroy the
+    # input the run just read.
+    first_path, second_path = Path(first), Path(second)
+    try:
+        if first_path.resolve() == second_path.resolve():
+            return True
+    except (OSError, RuntimeError):
+        pass
+    try:
+        return os.path.samefile(first_path, second_path)
+    except OSError:
+        return False
+
+
+def _reject_output_over_input(
+    output: str | Path,
+    inputs: list[tuple[str, str | Path]],
+    output_label: str = "--output",
+) -> None:
+    # Writing a report over its own input succeeds once
+    # and destroys the source for every later run: the
+    # dataset, mistake log or weights file is replaced
+    # by the report derived from it. Fail before any
+    # work, with both files untouched, instead.
+    for label, source in inputs:
+        if _same_path(output, source):
+            raise ValueError(
+                f"{output_label} must not overwrite {label}: {source}"
+            )
+
+
+def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
+    # Stage every file beside its target first, then
+    # rename them all over: a failed encode, mkdir or
+    # interrupted write must not truncate a previous
+    # verified file into a partial one later steps
+    # would read as corrupt, and a multi-file output
+    # (the split pair) must not land half-updated when
+    # staging the second file fails.
+    staged: list[tuple[str, Path]] = []
+    try:
+        for path, text in pairs:
+            output = Path(path)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            handle, temp_name = tempfile.mkstemp(
+                dir=output.parent, prefix=output.name + ".", suffix=".tmp"
+            )
+            staged.append((temp_name, output))
+            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+                stream.write(text)
+        for temp_name, output in staged:
+            os.replace(temp_name, output)
+    except BaseException:
+        for temp_name, _output in staged:
+            try:
+                os.unlink(temp_name)
+            except OSError:
+                pass
+        raise
+    return [output for _temp_name, output in staged]
+
+
 def _write_json(path: str, payload: dict) -> Path:
-    output = Path(path)
-    output.parent.mkdir(parents=True, exist_ok=True)
     # Reports are consumed as JSON by later tracking steps, so reject
     # NaN and infinities instead of emitting Python-only JSON tokens.
     text = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    # Write beside the target and rename over it: a
-    # failed encode or an interrupted write must not
-    # truncate the previous verified report into a
-    # partial file later steps would read as corrupt.
-    handle, temp_name = tempfile.mkstemp(
-        dir=output.parent, prefix=output.name + ".", suffix=".tmp"
-    )
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(text)
-        os.replace(temp_name, output)
-    except BaseException:
-        try:
-            os.unlink(temp_name)
-        except OSError:
-            pass
-        raise
-    return output
+    return _write_texts_atomically([(path, text)])[0]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -140,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "evaluate":
+            _reject_output_over_input(
+                args.output, [("--dataset", args.dataset)]
+            )
             cases = load_dataset(args.dataset)
             client = OpenAICompatibleClient(base_url=args.base_url, model=args.model)
             report = evaluate(cases, client)
@@ -185,6 +235,12 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError(
                     "params accepts --weights or --catalog, not both"
                 )
+            if args.output:
+                _reject_output_over_input(
+                    args.output,
+                    [("--weights", weights) for weights in args.weights]
+                    + ([("--catalog", args.catalog)] if args.catalog else []),
+                )
             payload = {}
             current = 0
             if args.weights:
@@ -214,6 +270,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "improve":
+            _reject_output_over_input(
+                args.output, [("--mistakes", args.mistakes)]
+            )
             mistakes = load_mistakes(args.mistakes)
             # One dedupe feeds the summary, the pairs
             # and the regression cases: deduping the
@@ -245,6 +304,11 @@ def main(argv: list[str] | None = None) -> int:
             # read would load an oversized file whole
             # instead of failing with the limit verdict
             # the loaders give.
+            _reject_output_over_input(
+                args.output,
+                [("--records", args.records)]
+                + ([("--baseline", args.baseline)] if args.baseline else []),
+            )
             records_path = Path(args.records)
             if records_path.stat().st_size > MAX_DATASET_BYTES:
                 raise ValueError(
@@ -309,6 +373,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "dialogue":
+            _reject_output_over_input(
+                args.output, [("--dataset", args.dataset)]
+            )
             cases = load_dataset(args.dataset)
             client_a = OpenAICompatibleClient(base_url=args.base_url, model=args.model_a)
             client_b = OpenAICompatibleClient(base_url=args.base_url, model=args.model_b)
@@ -378,6 +445,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "private-demo":
+            _reject_output_over_input(
+                args.output, [("--source", args.source)]
+            )
             report = train_private_demo(
                 args.source,
                 holdout_fraction=args.holdout_fraction,
@@ -395,17 +465,33 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "split":
+            # One path for both sides silently kept only
+            # the holdout (written second) and reported
+            # success with the training side destroyed,
+            # and either side naming the dataset replaced
+            # the source cases with one half of them.
+            _reject_output_over_input(
+                args.train_output,
+                [
+                    ("--holdout-output", args.holdout_output),
+                    ("--dataset", args.dataset),
+                ],
+                output_label="--train-output",
+            )
+            _reject_output_over_input(
+                args.holdout_output,
+                [("--dataset", args.dataset)],
+                output_label="--holdout-output",
+            )
             cases = load_dataset(args.dataset)
             train, holdout, report = stratified_holdout_split(
                 cases,
                 holdout_fraction=args.holdout_fraction,
                 seed=args.seed,
             )
-            for output_path, split_cases in (
-                (args.train_output, train),
-                (args.holdout_output, holdout),
-            ):
-                lines = "".join(
+
+            def _split_lines(split_cases: list) -> str:
+                return "".join(
                     json.dumps(
                         {
                             "id": case.case_id,
@@ -418,13 +504,25 @@ def main(argv: list[str] | None = None) -> int:
                     + "\n"
                     for case in split_cases
                 )
-                destination = Path(output_path)
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_text(lines, encoding="utf-8")
+
+            # Both sides land together or neither does:
+            # staging both before either rename keeps a
+            # failed holdout write from leaving a fresh
+            # train file beside a stale holdout.
+            _write_texts_atomically(
+                [
+                    (args.train_output, _split_lines(train)),
+                    (args.holdout_output, _split_lines(holdout)),
+                ]
+            )
             print(json.dumps(report, sort_keys=True))
             return 0
 
         if args.command == "checkpoint":
+            if args.output:
+                _reject_output_over_input(
+                    args.output, [("--history", args.history)]
+                )
             history_path = Path(args.history)
             if history_path.stat().st_size > MAX_DATASET_BYTES:
                 raise ValueError(
