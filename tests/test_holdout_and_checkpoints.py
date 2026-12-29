@@ -444,6 +444,65 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
                     [path.name for path in root.glob("*.tmp")], []
                 )
 
+    def test_split_nested_output_paths_refuse_before_staging(self):
+        # A holdout nested under the train target's own
+        # path made staging create a directory where
+        # the train file belongs; the rename failed and
+        # the stray directory blocked every retry.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = self._write_dataset(root)
+            for nested_side in ("holdout", "train"):
+                train_output = root / "train.jsonl"
+                holdout_output = root / "holdout.jsonl"
+                if nested_side == "holdout":
+                    holdout_output = train_output / "holdout.jsonl"
+                else:
+                    train_output = holdout_output / "train.jsonl"
+                status = main(
+                    [
+                        "split",
+                        "--dataset", str(dataset),
+                        "--train-output", str(train_output),
+                        "--holdout-output", str(holdout_output),
+                    ]
+                )
+                self.assertEqual(status, 2, nested_side)
+                # Neither side landed and no directory was
+                # created at either target path.
+                self.assertFalse((root / "train.jsonl").exists())
+                self.assertFalse((root / "holdout.jsonl").exists())
+                self.assertEqual(
+                    [path.name for path in root.glob("*.tmp")], []
+                )
+
+    def test_report_output_with_long_name_still_writes(self):
+        # A valid report name near the 255-byte filename
+        # limit pushed the staging name past the limit,
+        # so the write failed on a name the filesystem
+        # itself accepts.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            history = root / "history.json"
+            history.write_text(
+                json.dumps({"checkpoints": SelectCheckpointTests.history}),
+                encoding="utf-8",
+            )
+            output = root / ("x" * 250 + ".json")
+            status = main(
+                [
+                    "checkpoint",
+                    "--history", str(history),
+                    "--output", str(output),
+                ]
+            )
+            self.assertEqual(status, 0)
+            decision = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(decision["decision"], "promote")
+            self.assertEqual(
+                [path.name for path in root.glob("*.tmp")], []
+            )
+
     def test_report_commands_refuse_to_overwrite_their_input(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

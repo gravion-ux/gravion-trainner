@@ -111,13 +111,48 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
             raise IsADirectoryError(
                 f"output path is a directory: {output}"
             )
+    # One target nested inside another (the holdout
+    # under the train file's own path) only failed
+    # while staging: creating the nested parent made
+    # a directory where the first target belongs, the
+    # rename onto it failed, and the stray directory
+    # stayed behind blocking every retry. Refuse
+    # overlapping targets -- equal, or one inside the
+    # other -- before staging or creating anything.
+    # The landing spot (resolved parent plus final
+    # name) is judged, as the rename replaces a final
+    # symlink itself rather than following it.
+    landing_spots: list[Path] = []
+    for path, _text in pairs:
+        output = Path(path)
+        try:
+            landing_spots.append(output.parent.resolve() / output.name)
+        except (OSError, RuntimeError):
+            landing_spots.append(Path(os.path.abspath(output)))
+    for index, spot in enumerate(landing_spots):
+        for other in landing_spots[index + 1:]:
+            if spot == other or spot in other.parents or other in spot.parents:
+                raise ValueError(
+                    f"output paths must not overlap: {spot} and {other}"
+                )
     staged: list[tuple[str, Path]] = []
     try:
         for path, text in pairs:
             output = Path(path)
             output.parent.mkdir(parents=True, exist_ok=True)
+            # The staging name carries the target name
+            # plus a random tail: a valid target name
+            # near the 255-byte filename limit pushed
+            # the staging name past it and the write
+            # failed with a name-too-long error on a
+            # file the filesystem accepts. Cap the
+            # prefix well under the limit; the random
+            # tail still keeps staging names unique.
+            prefix = (output.name + ".").encode("utf-8")[:100].decode(
+                "utf-8", "ignore"
+            )
             handle, temp_name = tempfile.mkstemp(
-                dir=output.parent, prefix=output.name + ".", suffix=".tmp"
+                dir=output.parent, prefix=prefix, suffix=".tmp"
             )
             staged.append((temp_name, output))
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
