@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import unicodedata
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any
@@ -41,6 +42,15 @@ def _exact_number(value: Any, name: str) -> Fraction:
     return Fraction(value)
 
 
+def _folded_identity(value: str) -> str:
+    # Identities fold the way the dataset loader folds
+    # case ids and intents (NFC, whitespace runs
+    # collapsed, case-folded): a direct caller spelling
+    # one identity two ways names one case or intent,
+    # not two, exactly as a loaded dataset would.
+    return " ".join(unicodedata.normalize("NFC", value).split()).casefold()
+
+
 def _validated_cases(cases: Any, label: str) -> list[EvalCase]:
     if not isinstance(cases, (list, tuple)):
         raise ValueError(f"{label} must be a list of eval cases")
@@ -51,9 +61,14 @@ def _validated_cases(cases: Any, label: str) -> list[EvalCase]:
             raise ValueError(f"{label} must be eval case records")
         if not isinstance(case.case_id, str) or not case.case_id.strip():
             raise ValueError("case id must be a non-empty string")
-        if case.case_id in seen_ids:
+        # Ids compare folded, as the loader compares
+        # them: "Case 1" beside "case  1" is one case
+        # listed twice, and keeping both would write a
+        # split the loader then refuses to read back.
+        folded_id = _folded_identity(case.case_id)
+        if folded_id in seen_ids:
             raise ValueError(f"duplicate case id: {case.case_id}")
-        seen_ids.add(case.case_id)
+        seen_ids.add(folded_id)
         # Fingerprinting applies the loader's own field
         # verdicts (prompt, intent, expected phrases) to
         # direct callers bypassing the loader.
@@ -87,9 +102,13 @@ def check_split_leakage(
     # Within one side a repeated id already fails in
     # _validated_cases; across sides it fails here instead
     # of reporting no leakage for different content.
+    # The clash check folds ids the same way, so a
+    # training "Case-1" beside a holdout "case-1" is
+    # the same identity clash as one exact spelling
+    # on both sides, not a clean split.
     shared_ids = sorted(
-        {case.case_id for case in train_cases}
-        & {case.case_id for case in holdout_cases}
+        {_folded_identity(case.case_id) for case in train_cases}
+        & {_folded_identity(case.case_id) for case in holdout_cases}
     )
     if shared_ids:
         raise ValueError(
@@ -162,7 +181,12 @@ def stratified_holdout_split(
 
     by_intent: dict[str, list[EvalCase]] = {}
     for case in validated:
-        by_intent.setdefault(case.intent, []).append(case)
+        # Strata fold intent the way the loader and the
+        # fingerprint fold it: "Support" beside
+        # "support" is one intent with two cases, not
+        # two singleton intents a split then refuses
+        # to hold out at all.
+        by_intent.setdefault(_folded_identity(case.intent), []).append(case)
 
     holdout_ids: set[str] = set()
     singleton_intents: list[str] = []

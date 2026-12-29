@@ -74,6 +74,21 @@ class StratifiedHoldoutSplitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stratified_holdout_split(cases)
 
+    def test_intent_spellings_fold_into_one_stratum(self):
+        # The loader and the fingerprint fold intent, so
+        # direct cases spelling one intent two ways are
+        # one stratum of two, not two singletons the
+        # split refuses to hold out.
+        cases = [
+            EvalCase("c1", "alpha one prompt", ["x"], "Support"),
+            EvalCase("c2", "beta two prompt", ["y"], " support "),
+        ]
+        train, holdout, report = stratified_holdout_split(cases, seed=1)
+        self.assertEqual(report["per_intent"]["support"]["total"], 2)
+        self.assertEqual(report["singleton_intents"], [])
+        self.assertEqual(len(train), 1)
+        self.assertEqual(len(holdout), 1)
+
     def test_leaked_holdout_cases_move_back_to_train(self):
         cases = make_cases("billing", 10)
         # An exact content duplicate under a different id: whichever
@@ -156,6 +171,28 @@ class CheckSplitLeakageTests(unittest.TestCase):
             ValueError, "case id appears in both train and holdout: shared"
         ):
             check_split_leakage(train, holdout)
+
+    def test_case_id_spellings_fold_across_and_within_sides(self):
+        # The loader compares ids folded, so a training
+        # "Case-1" beside a holdout "case-1" is the same
+        # identity clash, and folded duplicates within
+        # one side fail instead of writing a split the
+        # loader refuses to read back.
+        train = [EvalCase("Case-1", "billing invoice question",
+                          ["invoice"], "billing")]
+        holdout = [EvalCase("case-1", "zebra quantum topic",
+                            ["zebra"], "other")]
+        with self.assertRaisesRegex(
+            ValueError, "case id appears in both train and holdout: case-1"
+        ):
+            check_split_leakage(train, holdout)
+        cases = [
+            EvalCase("Case 1", "alpha one prompt", ["x"], "support"),
+            EvalCase("case  1", "beta two prompt", ["y"], "support"),
+            EvalCase("c3", "gamma three prompt", ["z"], "support"),
+        ]
+        with self.assertRaisesRegex(ValueError, "duplicate case id"):
+            stratified_holdout_split(cases)
 
 
 class SelectCheckpointTests(unittest.TestCase):
