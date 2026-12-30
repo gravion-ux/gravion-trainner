@@ -103,6 +103,21 @@ def _regular_file_size(path: Path, label: str) -> int:
     return info.st_size
 
 
+def _staging_prefix(name: str) -> str:
+    # The staging name carries the target name plus a
+    # random tail, capped well under the 255-byte
+    # filename limit. A target name that is not valid
+    # UTF-8 arrives surrogate-escaped from the OS, and
+    # encoding it as plain UTF-8 refused a report path
+    # the filesystem accepts with a raw codec error:
+    # round-trip through the filesystem encoding so
+    # such names stage, back up and land like any
+    # other, while the byte cap still holds.
+    return os.fsencode(name + ".")[:100].decode(
+        "utf-8", "surrogateescape"
+    )
+
+
 def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
     # Stage every file beside its target first, then
     # rename them all over: a failed encode, mkdir or
@@ -219,9 +234,7 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
             # file the filesystem accepts. Cap the
             # prefix well under the limit; the random
             # tail still keeps staging names unique.
-            prefix = (output.name + ".").encode("utf-8")[:100].decode(
-                "utf-8", "ignore"
-            )
+            prefix = _staging_prefix(output.name)
             handle, temp_name = tempfile.mkstemp(
                 dir=output.parent, prefix=prefix, suffix=".tmp"
             )
@@ -278,9 +291,7 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
             if output.is_symlink():
                 backups.append((None, os.readlink(output)))
             elif output.exists():
-                prefix = (output.name + ".").encode("utf-8")[:100].decode(
-                    "utf-8", "ignore"
-                )
+                prefix = _staging_prefix(output.name)
                 handle, backup_name = tempfile.mkstemp(
                     dir=output.parent, prefix=prefix, suffix=".tmp"
                 )

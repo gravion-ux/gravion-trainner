@@ -112,6 +112,36 @@ class GravionLocalTests(unittest.TestCase):
                     load_gravion_responder(path)
             self.assertIn("cannot load weights artifact", str(caught.exception))
 
+    def test_predict_access_and_surrogate_answers_take_local_verdict(self):
+        # Regression: a predict attribute that fails to
+        # load leaked its raw error past the local
+        # verdict, and a lone-surrogate prediction or
+        # fallback was returned as an answer no report
+        # write can encode. All three name the local
+        # failure instead; a clean model still answers.
+        class LazyBrokenModel:
+            @property
+            def predict(self):
+                raise RuntimeError("weights corrupted")
+
+        with self.assertRaises(GravionLocalError):
+            gravion_responder(LazyBrokenModel())
+
+        class SurrogateModel:
+            def predict(self, prompt, threshold=0.3):
+                return "bad\ud800answer"
+
+        with self.assertRaises(GravionLocalError):
+            gravion_responder(SurrogateModel())("anything")
+        with self.assertRaises(GravionLocalError):
+            gravion_responder(FakeModel(), fallback="fb\ud800")
+        with self.assertRaises(GravionLocalError):
+            load_gravion_responder(
+                "/nonexistent/weights.json", fallback="fb\ud800"
+            )
+        respond = gravion_responder(FakeModel(), fallback="no-match")
+        self.assertEqual(respond("say hello"), "answer-class")
+
     def test_deeply_nested_weights_fail_as_local_error(self):
         # Regression: weights nested past the decoder
         # limit leaked a RecursionError instead of the

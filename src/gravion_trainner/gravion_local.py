@@ -41,6 +41,20 @@ def _validated_threshold(threshold: float) -> float:
     return float(threshold)
 
 
+def _validated_fallback(fallback: str) -> str:
+    if not isinstance(fallback, str):
+        raise GravionLocalError("fallback must be a string")
+    if any(0xD800 <= ord(character) <= 0xDFFF for character in fallback):
+        # A lone surrogate cannot be encoded into a
+        # report, as in the private-data loader: refuse
+        # it here instead of returning an answer every
+        # later write then crashes on.
+        raise GravionLocalError(
+            "fallback must not contain lone surrogates"
+        )
+    return fallback
+
+
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     # A weights object carrying the same key twice keeps
     # only the last value under a plain decode, so part
@@ -58,9 +72,19 @@ def gravion_responder(model: Any, *, threshold: float = 0.3,
                       fallback: str = "") -> Callable[[str], str]:
     """Wrap a Gravion model object as a responder callable."""
     checked_threshold = _validated_threshold(threshold)
-    if not isinstance(fallback, str):
-        raise GravionLocalError("fallback must be a string")
-    predict = getattr(model, "predict", None)
+    fallback = _validated_fallback(fallback)
+    try:
+        predict = getattr(model, "predict", None)
+    except GravionLocalError:
+        raise
+    except Exception as exc:
+        # A predict attribute that itself fails to load
+        # (a lazy weights property) leaked its raw error
+        # past the local verdict callers wrap, as a
+        # failing prediction already takes that verdict.
+        raise GravionLocalError(
+            f"local model prediction failed: {exc}"
+        ) from exc
     if not callable(predict):
         raise GravionLocalError("model has no callable predict(prompt, threshold)")
 
@@ -76,6 +100,18 @@ def gravion_responder(model: Any, *, threshold: float = 0.3,
         # A whitespace-only prediction is no answer, the
         # same as None: returning it would score as a
         # real response instead of the caller's fallback.
+        if isinstance(result, str) and any(
+            0xD800 <= ord(character) <= 0xDFFF for character in result
+        ):
+            # A lone-surrogate prediction cannot be
+            # encoded into a report, as in the
+            # private-data loader: name it as the local
+            # failure it is instead of returning an
+            # answer that crashes the first write.
+            raise GravionLocalError(
+                "local model prediction must not contain "
+                "lone surrogates"
+            )
         if isinstance(result, str) and result.strip():
             return result
         return fallback
@@ -88,8 +124,7 @@ def load_gravion_responder(weights_path: str | Path, *,
                            fallback: str = "") -> Callable[[str], str]:
     """Load Gravion JSON weights via the gravion_ai package, if installed."""
     checked_threshold = _validated_threshold(threshold)
-    if not isinstance(fallback, str):
-        raise GravionLocalError("fallback must be a string")
+    fallback = _validated_fallback(fallback)
     if not isinstance(weights_path, (str, os.PathLike)) or not isinstance(
         os.fspath(weights_path), str
     ):

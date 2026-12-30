@@ -746,6 +746,48 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
                 output.read_text(encoding="utf-8"), "old\n"
             )
 
+    def test_atomic_write_accepts_non_utf8_output_name(self):
+        # Regression: a report path whose name is not
+        # valid UTF-8 arrives surrogate-escaped from the
+        # OS, and the staging prefix encoded it as plain
+        # UTF-8, refusing a path the filesystem accepts
+        # with a raw codec error. The write, an overwrite
+        # (which stages a backup too) and the CLI report
+        # must all land under the exact byte name.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            name = os.fsdecode(b"report-\xff.json")
+            output = root / name
+            _write_texts_atomically([(output, "first\n")])
+            _write_texts_atomically([(output, "second\n")])
+            self.assertEqual(
+                output.read_text(encoding="utf-8"), "second\n"
+            )
+            self.assertEqual(
+                sorted(os.listdir(os.fsencode(root))),
+                [b"report-\xff.json"],
+            )
+            mistakes = root / "mistakes.jsonl"
+            mistakes.write_text(
+                '{"prompt": "p", "rejected": "r",'
+                ' "corrected": "c", "route": "unknown"}\n',
+                encoding="utf-8",
+            )
+            cli_output = root / os.fsdecode(b"cli-\xfe.json")
+            self.assertEqual(
+                main(
+                    [
+                        "improve",
+                        "--mistakes",
+                        str(mistakes),
+                        "--output",
+                        str(cli_output),
+                    ]
+                ),
+                0,
+            )
+            self.assertTrue(cli_output.is_file())
+
     def test_report_commands_refuse_to_overwrite_their_input(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
