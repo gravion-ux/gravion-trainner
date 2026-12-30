@@ -6270,6 +6270,47 @@ class CliTests(unittest.TestCase):
             self.assertIn("Baseline file must contain valid JSON", stderr.getvalue())
             self.assertFalse(output.exists())
 
+    def test_cli_non_utf8_records_baseline_and_history_name_their_file(self):
+        # Non-UTF-8 bytes in the records, baseline or
+        # history file leaked the raw codec message with
+        # no file context, unlike invalid JSON in the
+        # same files: each must fail with its own file
+        # verdict and write no output.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bad_records = root / "bad-records.jsonl"
+            bad_records.write_bytes(b"\xff\xfe\n")
+            records = root / "records.jsonl"
+            records.write_text(
+                json.dumps(
+                    {"expected_intent": "chat", "correct": True, "score": 1}
+                ) + "\n",
+                encoding="utf-8",
+            )
+            baseline = root / "baseline.json"
+            baseline.write_bytes(b"\xff\xfe")
+            history = root / "history.json"
+            history.write_bytes(b"\xff\xfe")
+            output = root / "accuracy.json"
+            cases = [
+                (["accuracy", "--records", str(bad_records),
+                  "--output", str(output)],
+                 "Records file must contain valid UTF-8"),
+                (["accuracy", "--records", str(records),
+                  "--baseline", str(baseline), "--output", str(output)],
+                 "Baseline file must contain valid JSON"),
+                (["checkpoint", "--history", str(history)],
+                 "History file must contain valid JSON"),
+            ]
+            for argv, verdict in cases:
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    code = cli.main(argv)
+                self.assertEqual(code, 2)
+                self.assertIn(verdict, stderr.getvalue())
+                self.assertNotIn("codec can't decode", stderr.getvalue())
+            self.assertFalse(output.exists())
+
     def test_cli_accuracy_rejects_duplicate_json_keys(self):
         # A repeated key keeps only its last value
         # under a plain decode: the record would score

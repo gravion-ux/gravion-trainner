@@ -564,8 +564,18 @@ def main(argv: list[str] | None = None) -> int:
                     f"Records file exceeds the {MAX_DATASET_BYTES}-byte limit"
                 )
             records = []
+            try:
+                records_text = records_path.read_text(encoding="utf-8-sig")
+            except UnicodeDecodeError as exc:
+                # Non-UTF-8 records leaked the raw codec
+                # message with no file context, unlike an
+                # invalid JSONL line naming its line: fail
+                # with the records file verdict instead.
+                raise ValueError(
+                    "Records file must contain valid UTF-8"
+                ) from exc
             for line_number, line in enumerate(
-                records_path.read_text(encoding="utf-8-sig").splitlines(), start=1
+                records_text.splitlines(), start=1
             ):
                 if line.strip() and not line.lstrip().startswith("#"):
                     if len(line.encode("utf-8")) > MAX_DATASET_LINE_BYTES:
@@ -603,7 +613,7 @@ def main(argv: list[str] | None = None) -> int:
                         baseline_path.read_text(encoding="utf-8-sig"),
                         object_pairs_hook=_reject_duplicate_keys,
                     )
-                except json.JSONDecodeError as exc:
+                except (json.JSONDecodeError, UnicodeDecodeError) as exc:
                     # A baseline that is not valid JSON
                     # must fail with the file verdict, not
                     # leak the raw decoder message with no
@@ -826,7 +836,14 @@ def main(argv: list[str] | None = None) -> int:
                     history_path.read_text(encoding="utf-8-sig"),
                     object_pairs_hook=_reject_duplicate_keys,
                 )
-            except (json.JSONDecodeError, RecursionError) as exc:
+            except (
+                json.JSONDecodeError,
+                UnicodeDecodeError,
+                RecursionError,
+            ) as exc:
+                # Non-UTF-8 history bytes are not valid
+                # JSON either: name the history file
+                # instead of leaking the raw codec error.
                 raise ValueError("History file must contain valid JSON") from exc
             if isinstance(history, dict):
                 history = history.get("checkpoints")

@@ -128,5 +128,17 @@ def load_gravion_responder(weights_path: str | Path, *,
             "gravion_ai package is not installed; install Gravion AI or "
             "pass a model object to gravion_responder() directly"
         ) from exc
-    model = GravionCoreLocalModel(artifact, source=str(path))
+    try:
+        model = GravionCoreLocalModel(artifact, source=str(path))
+    except GravionLocalError:
+        raise
+    except Exception as exc:
+        # A JSON object with the wrong shape passes the
+        # decode checks above and only fails inside the
+        # model constructor: name that with the local
+        # verdict callers wrap, instead of leaking the
+        # constructor's raw KeyError or TypeError.
+        raise GravionLocalError(
+            f"cannot load weights artifact: {exc}"
+        ) from exc
     return gravion_responder(model, threshold=checked_threshold, fallback=fallback)

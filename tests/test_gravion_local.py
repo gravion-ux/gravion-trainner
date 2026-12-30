@@ -1,5 +1,8 @@
 import json
+import sys
+import types
 import unittest
+from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -83,6 +86,31 @@ class GravionLocalTests(unittest.TestCase):
             path.write_text('{"a": 1, "a": 2}', encoding="utf-8")
             with self.assertRaises(GravionLocalError):
                 load_gravion_responder(path)
+
+    def test_wrong_shape_weights_fail_as_local_error(self):
+        # A JSON object with the wrong shape passes the
+        # decode checks and only fails inside the model
+        # constructor: that failure must take the local
+        # verdict, not leak the raw KeyError.
+        package = types.ModuleType("gravion_ai")
+        core = types.ModuleType("gravion_ai.core_model")
+
+        class WrongShapeModel:
+            def __init__(self, artifact, source=None):
+                raise KeyError("weights")
+
+        core.GravionCoreLocalModel = WrongShapeModel
+        package.core_model = core
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.json"
+            path.write_text('{"unexpected": 1}', encoding="utf-8")
+            with mock.patch.dict(
+                sys.modules,
+                {"gravion_ai": package, "gravion_ai.core_model": core},
+            ):
+                with self.assertRaises(GravionLocalError) as caught:
+                    load_gravion_responder(path)
+            self.assertIn("cannot load weights artifact", str(caught.exception))
 
     def test_deeply_nested_weights_fail_as_local_error(self):
         # Regression: weights nested past the decoder
