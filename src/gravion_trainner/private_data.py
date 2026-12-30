@@ -5642,11 +5642,25 @@ class PrivateClassifier:
             _require_doc_size(text.strip(), f"document {number}")
             _require_encodable_label(label, f"document {number}")
             cleaned.append((_normalise_label(label), _tokens(text)))
+        # Fit replaces, it does not accumulate: a second
+        # fit on the same documents doubled every count,
+        # and a fit on new documents kept the old labels
+        # and vocabulary answering beside the new ones,
+        # so the weights described a training set nobody
+        # supplied. Build fresh counters and swap them in
+        # only after validation, so a failed refit leaves
+        # the previous model intact.
+        label_counts: Counter[str] = Counter()
+        token_counts: dict[str, Counter[str]] = defaultdict(Counter)
+        vocabulary: set[str] = set()
         for label, tokens in cleaned:
-            self.label_counts[label] += 1
+            label_counts[label] += 1
             for token in tokens:
-                self.token_counts[label][token] += 1
-                self.vocabulary.add(token)
+                token_counts[label][token] += 1
+                vocabulary.add(token)
+        self.label_counts = label_counts
+        self.token_counts = token_counts
+        self.vocabulary = vocabulary
         return self
 
     def predict(self, text: str) -> str:

@@ -708,6 +708,44 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
                 "new train\n",
             )
 
+    def test_atomic_write_refuses_hardlinked_output(self):
+        # Regression: overwriting a report that had a
+        # second hard link replaced only this name, so
+        # the other path silently kept the stale report
+        # while this one updated and the pair diverged.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "report.json"
+            output.write_text("old\n", encoding="utf-8")
+            alias = root / "alias.json"
+            try:
+                os.link(output, alias)
+            except OSError:
+                self.skipTest("hard links unavailable")
+            with self.assertRaisesRegex(ValueError, "hard links"):
+                _write_texts_atomically([(output, "new\n")])
+            self.assertEqual(
+                output.read_text(encoding="utf-8"), "old\n"
+            )
+            self.assertTrue(os.path.samefile(output, alias))
+            self.assertEqual(
+                [path.name for path in root.glob("*.tmp")], []
+            )
+            # A symlink to the hardlinked file is fine:
+            # the rename replaces the link itself and the
+            # linked file keeps its content.
+            link = root / "link.json"
+            try:
+                os.symlink(output, link)
+            except OSError:
+                self.skipTest("symlinks unavailable")
+            _write_texts_atomically([(link, "new\n")])
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(link.read_text(encoding="utf-8"), "new\n")
+            self.assertEqual(
+                output.read_text(encoding="utf-8"), "old\n"
+            )
+
     def test_report_commands_refuse_to_overwrite_their_input(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -45787,6 +45787,30 @@ class PrivateDataTests(unittest.TestCase):
                 {"text": "billing invoice payment", "label": "b"},
             ])
 
+    def test_refit_replaces_instead_of_accumulating(self):
+        # Regression: a second fit accumulated onto the
+        # first -- the same documents doubled every count,
+        # and new documents kept the old labels and
+        # vocabulary answering beside them, so the weights
+        # described a training set nobody supplied.
+        docs = [
+            {"text": "apple banana fruit", "label": "food"},
+            {"text": "dog cat animal", "label": "pet"},
+        ]
+        model = PrivateClassifier().fit(docs)
+        first = model.to_weights()
+        model.fit(docs)
+        self.assertEqual(model.to_weights(), first)
+        model.fit([{"text": "rocket moon space", "label": "space"}])
+        self.assertEqual(model.to_weights()["labels"], ["space"])
+        self.assertEqual(model.predict("rocket"), "space")
+        with self.assertRaisesRegex(PrivateDataError, "no words"):
+            model.predict("apple")
+        # A failed refit leaves the previous model intact.
+        with self.assertRaisesRegex(PrivateDataError, "non-empty"):
+            model.fit([{"text": "", "label": "broken"}])
+        self.assertEqual(model.predict("rocket"), "space")
+
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "data.jsonl"

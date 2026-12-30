@@ -139,6 +139,23 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
             raise ValueError(
                 f"output path is not a regular file: {output}"
             )
+        # A target with another hard link names the same
+        # file under a second path: the rename replaces
+        # only this name, so the other path silently kept
+        # the stale report while this one updated, and
+        # the pair diverged with no sign either changed.
+        # Refuse before staging, as with a FIFO target;
+        # a symlink to such a file is fine, since the
+        # rename replaces the link itself.
+        if output.is_file() and not output.is_symlink():
+            try:
+                links = output.stat().st_nlink
+            except OSError:
+                links = 1
+            if links > 1:
+                raise ValueError(
+                    f"output path has multiple hard links: {output}"
+                )
     # One target nested inside another (the holdout
     # under the train file's own path) only failed
     # while staging: creating the nested parent made
