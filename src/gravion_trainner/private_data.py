@@ -5296,8 +5296,36 @@ def _require_doc_size(text: str, where: str) -> None:
     # happily through those formats while the same
     # document in a folder was refused as too large.
     # The cap is on the document, not the container.
-    if len(text.encode("utf-8")) > MAX_DOC_BYTES:
+    try:
+        size = len(text.encode("utf-8"))
+    except UnicodeEncodeError as exc:
+        # A lone surrogate (a "\ud800" escape in a jsonl
+        # record, or a record handed straight to fit)
+        # is not encodable text: it leaked a raw encode
+        # error here instead of the loader verdict a
+        # non-UTF-8 document already takes.
+        raise PrivateDataError(
+            f"{where}: text must be valid UTF-8"
+        ) from exc
+    if size > MAX_DOC_BYTES:
         raise PrivateDataError(f"{where}: document too large")
+
+
+def _require_encodable_label(label: str, where: str) -> None:
+    # A label carrying a lone surrogate -- a "\ud800"
+    # escape in a jsonl record, a label folder whose
+    # name is not valid UTF-8 on disk, a record handed
+    # straight to fit -- loaded and trained happily,
+    # then poisoned every later step that encodes it:
+    # the holdout hash, the weights and the report
+    # write all died on it after training. Refuse it
+    # where it enters, with the loader verdict.
+    try:
+        label.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise PrivateDataError(
+            f"{where}: label must be valid UTF-8"
+        ) from exc
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -5365,6 +5393,7 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
             label = _normalise_label(label_dir.name)
             if not label:
                 continue
+            _require_encodable_label(label, f"label folder {label_dir}")
             for doc in sorted(label_dir.iterdir()):
                 if doc.suffix.casefold() not in {".txt", ".md"} or not doc.is_file():
                     continue
@@ -5423,6 +5452,7 @@ def load_private_documents(source: str | Path) -> list[dict[str, str]]:
                 raise PrivateDataError(f"line {number}: label must be non-empty")
             _require_usable_words(text, f"line {number}")
             _require_doc_size(text.strip(), f"line {number}")
+            _require_encodable_label(label, f"line {number}")
             _append_document(
                 documents,
                 {"text": text.strip(), "label": _normalise_label(label)},
@@ -5610,6 +5640,7 @@ class PrivateClassifier:
             # text refused by every loader trained happily
             # when handed straight to fit().
             _require_doc_size(text.strip(), f"document {number}")
+            _require_encodable_label(label, f"document {number}")
             cleaned.append((_normalise_label(label), _tokens(text)))
         for label, tokens in cleaned:
             self.label_counts[label] += 1

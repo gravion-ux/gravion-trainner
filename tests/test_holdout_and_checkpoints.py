@@ -668,6 +668,46 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
                     [path.name for path in root.glob("*.tmp")], []
                 )
 
+    def test_failed_atomic_write_removes_directories_it_created(self):
+        # Regression: staging created the first target's
+        # new parent directories, then staging the second
+        # target failed (its parent is a file), and the
+        # empty directory tree stayed behind looking like
+        # output that had landed. Rollback must remove
+        # the directories it created, while a pre-existing
+        # directory and its contents stay untouched.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blocker = root / "blocker"
+            blocker.write_text("x", encoding="utf-8")
+            keep = root / "keep"
+            keep.mkdir()
+            (keep / "note.txt").write_text("keep\n", encoding="utf-8")
+            with self.assertRaises(OSError):
+                _write_texts_atomically(
+                    [
+                        (root / "fresh" / "nested" / "train.jsonl",
+                         "new train\n"),
+                        (blocker / "holdout.jsonl", "new holdout\n"),
+                    ]
+                )
+            self.assertFalse((root / "fresh").exists())
+            self.assertEqual(
+                (keep / "note.txt").read_text(encoding="utf-8"),
+                "keep\n",
+            )
+            self.assertEqual(blocker.read_text(encoding="utf-8"), "x")
+            # A successful write still creates its parents.
+            _write_texts_atomically(
+                [(root / "fresh" / "train.jsonl", "new train\n")]
+            )
+            self.assertEqual(
+                (root / "fresh" / "train.jsonl").read_text(
+                    encoding="utf-8"
+                ),
+                "new train\n",
+            )
+
     def test_report_commands_refuse_to_overwrite_their_input(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

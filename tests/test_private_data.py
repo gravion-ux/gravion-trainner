@@ -45738,6 +45738,55 @@ class PrivateDataTests(unittest.TestCase):
             os.symlink(source, source_link)
             self.assertEqual(len(load_private_documents(source_link)), 4)
 
+    def test_lone_surrogates_take_loader_and_fit_verdict(self):
+        # Regression: a lone surrogate in jsonl text
+        # leaked a raw encode error, and one in a label
+        # (jsonl escape, a label folder name that is not
+        # valid UTF-8 on disk, or a record handed to
+        # fit) trained happily and then poisoned the
+        # holdout hash, weights and report write.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            source.write_text(
+                '{"text": "hello \\ud800 world", "label": "a"}\n'
+                '{"text": "hello there friend", "label": "a"}\n'
+                '{"text": "billing invoice payment", "label": "b"}\n'
+                '{"text": "billing charge refund", "label": "b"}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+                load_private_documents(source)
+            source.write_text(
+                '{"text": "hello world friend", "label": "a\\ud800"}\n'
+                '{"text": "hello there friend", "label": "a\\ud800"}\n'
+                '{"text": "billing invoice payment", "label": "b"}\n'
+                '{"text": "billing charge refund", "label": "b"}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+                load_private_documents(source)
+            bad_label = os.fsdecode(b"bad\xfflabel")
+            for label, words in ((bad_label, "apple fruit"),
+                                 ("b", "car road")):
+                folder = Path(tmp) / label
+                folder.mkdir()
+                for index in range(2):
+                    (folder / f"{index}.txt").write_text(
+                        f"{words} sample {index}", encoding="utf-8"
+                    )
+            with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+                load_private_documents(tmp)
+        with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+            PrivateClassifier().fit([
+                {"text": "hello \ud800 world", "label": "a"},
+                {"text": "billing invoice payment", "label": "b"},
+            ])
+        with self.assertRaisesRegex(PrivateDataError, "UTF-8"):
+            PrivateClassifier().fit([
+                {"text": "hello world friend", "label": "a\ud800"},
+                {"text": "billing invoice payment", "label": "b"},
+            ])
+
     def test_deterministic_same_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "data.jsonl"

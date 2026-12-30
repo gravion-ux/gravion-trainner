@@ -164,6 +164,15 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
                     f"output paths must not overlap: {spot} and {other}"
                 )
     staged: list[tuple[str, Path]] = []
+    # Parent directories this call creates while
+    # staging: a staging failure after the first
+    # target's new parent was made (the second
+    # target's parent is a file) left the empty
+    # directory tree behind, looking like output
+    # that landed. Rollback removes the directories
+    # it created, deepest first, while they are
+    # still empty.
+    created_dirs: list[Path] = []
     # One backup per staged target, taken before any
     # rename: (backup file, symlink target). A rename
     # can still fail after an earlier pair has landed
@@ -176,7 +185,15 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
     try:
         for path, text in pairs:
             output = Path(path)
+            missing_parents: list[Path] = []
+            ancestor = output.parent
+            while not ancestor.exists() and ancestor != ancestor.parent:
+                missing_parents.append(ancestor)
+                ancestor = ancestor.parent
             output.parent.mkdir(parents=True, exist_ok=True)
+            for directory in reversed(missing_parents):
+                if directory.is_dir() and directory not in created_dirs:
+                    created_dirs.append(directory)
             # The staging name carries the target name
             # plus a random tail: a valid target name
             # near the 255-byte filename limit pushed
@@ -296,6 +313,17 @@ def _write_texts_atomically(pairs: list[tuple[str | Path, str]]) -> list[Path]:
                     os.unlink(backup_name)
                 except OSError:
                     pass
+        for directory in sorted(
+            created_dirs, key=lambda item: len(item.parts), reverse=True
+        ):
+            try:
+                # Only ever removes a directory this call
+                # created and that is still empty: a
+                # directory someone else filled meanwhile
+                # refuses rmdir and stays.
+                os.rmdir(directory)
+            except OSError:
+                pass
         raise
     for backup_name, _link_target in backups:
         if backup_name is not None:
