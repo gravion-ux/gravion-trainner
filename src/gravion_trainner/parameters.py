@@ -1006,6 +1006,14 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def count_parameters_in_json_file(path: str | Path) -> int:
     """Count parameters stored as numeric leaves in one JSON weights file."""
+    if not isinstance(path, (str, os.PathLike)) or not isinstance(
+        os.fspath(path), str
+    ):
+        # A non-path argument is a caller error: name it
+        # with the weights verdict instead of leaking a
+        # raw TypeError from Path(), as the weights-path
+        # counter names its non-path items.
+        raise ValueError("Weights path must be a string or path")
     weights_path = Path(path)
     try:
         decoded = json.loads(
@@ -1748,6 +1756,14 @@ def _count_npy_stream(stream: Any, name: str) -> int:
 
 def count_parameters_in_npz_file(path: str | Path) -> int:
     """Count parameters stored as numeric arrays in one .npz weights file."""
+    if not isinstance(path, (str, os.PathLike)) or not isinstance(
+        os.fspath(path), str
+    ):
+        # A non-path argument is a caller error: name it
+        # with the weights verdict instead of leaking a
+        # raw TypeError from Path(), as the JSON weights
+        # counter names its non-path argument.
+        raise ValueError("Weights path must be a string or path")
     weights_path = Path(path)
     try:
         with zipfile.ZipFile(weights_path) as archive:
@@ -2209,7 +2225,9 @@ def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) 
     seen: set[tuple[int, int]] = set()
     seen_missing: set[str] = set()
     for raw_path in paths:
-        if not isinstance(raw_path, (str, os.PathLike)):
+        if not isinstance(raw_path, (str, os.PathLike)) or not isinstance(
+            os.fspath(raw_path), str
+        ):
             # A non-path item is a caller error: name it
             # as a ValueError instead of leaking a raw
             # TypeError from Path().
@@ -2296,6 +2314,14 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
     parameter count as computed from its stored weights, which can differ
     from a raw numeric-leaf count of sparse weight files.
     """
+    if not isinstance(path, (str, os.PathLike)) or not isinstance(
+        os.fspath(path), str
+    ):
+        # A non-path argument is a caller error: name it
+        # with the catalog verdict instead of leaking a
+        # raw TypeError from Path(), as the weights
+        # counters name their non-path arguments.
+        raise ValueError("Catalog path must be a string or path")
     catalog_path = Path(path)
     try:
         # A FIFO read blocks forever waiting for a

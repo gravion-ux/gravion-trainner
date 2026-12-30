@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -89,6 +90,14 @@ def load_gravion_responder(weights_path: str | Path, *,
     checked_threshold = _validated_threshold(threshold)
     if not isinstance(fallback, str):
         raise GravionLocalError("fallback must be a string")
+    if not isinstance(weights_path, (str, os.PathLike)) or not isinstance(
+        os.fspath(weights_path), str
+    ):
+        # A non-path argument is a caller error: name it
+        # with the weights verdict instead of leaking a
+        # raw TypeError from Path(), as the weights
+        # counters name their non-path arguments.
+        raise GravionLocalError("weights path must be a string or path")
     path = Path(weights_path)
     if not path.is_file():
         raise GravionLocalError(f"weights file not found: {path}")

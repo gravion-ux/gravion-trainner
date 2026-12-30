@@ -1006,6 +1006,14 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def load_dataset(path: str | Path) -> list[EvalCase]:
+    if not isinstance(path, (str, os.PathLike)) or not isinstance(
+        os.fspath(path), str
+    ):
+        # A non-path argument is a caller error: name it
+        # with the dataset verdict instead of leaking a
+        # raw TypeError from Path(), as the weights-path
+        # counter already names its non-path items.
+        raise ValueError("Dataset path must be a string or path")
     dataset_path = Path(path)
     try:
         # A FIFO stats as size zero, passes the limit

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import math
 import re
 import stat
@@ -1007,6 +1008,14 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
     ``route`` (string), ``score_before`` and ``score_after`` (numbers
     between 0 and 1).
     """
+    if not isinstance(path, (str, os.PathLike)) or not isinstance(
+        os.fspath(path), str
+    ):
+        # A non-path argument is a caller error: name it
+        # with the mistake-log verdict instead of leaking
+        # a raw TypeError from Path(), as the dataset
+        # loader names its non-path argument.
+        raise ValueError("Mistake log path must be a string or path")
     mistakes_path = Path(path)
     try:
         # A FIFO stats as size zero, passes the limit

@@ -361,6 +361,22 @@ def _write_json(path: str, payload: dict) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is not None and (
+        not isinstance(argv, (list, tuple))
+        or any(not isinstance(argument, str) for argument in argv)
+    ):
+        # A bare string would be parsed character by
+        # character as one-letter commands, and a
+        # non-string argument crashes the parser with a
+        # raw TypeError: both are caller errors, so name
+        # them with the command's own error verdict and
+        # exit code instead of a traceback or a misleading
+        # invalid-choice message about its first letter.
+        print(
+            "gravion-trainner: argv must be a list of strings",
+            file=sys.stderr,
+        )
+        return 2
     parser = argparse.ArgumentParser(
         prog="gravion-trainner",
         description="Evaluate models and run experiment-gated self-improvement for the Gravion projects",

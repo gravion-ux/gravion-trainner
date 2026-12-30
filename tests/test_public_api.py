@@ -2372,3 +2372,94 @@ class GravionTrainnerProjectImpostorRegressionTests(unittest.TestCase):
             capabilities=("chat support",),
         )
         self.assertEqual(clean.name, "gravion ai")
+
+
+class GravionTrainnerNonPathArgumentRegressionTests(unittest.TestCase):
+    def test_loaders_name_non_path_arguments_with_their_own_verdict(self):
+        # A non-path argument (an int, None, bytes, or a
+        # path-like resolving to bytes) leaked a raw
+        # TypeError from Path() in every loader and
+        # counter, past the ValueError handlers callers
+        # already wrap them in; each now fails with its
+        # own documented verdict, while a real string or
+        # Path argument still loads.
+        import json
+        import os
+        import tempfile
+
+        from gravion_trainner.parameters import count_parameters_in_json_file
+
+        class BytesPath(os.PathLike):
+            def __fspath__(self):
+                return b"weights.json"
+
+        verdicts = (
+            (gravion_trainner.load_dataset, ValueError, "Dataset path"),
+            (gravion_trainner.load_mistakes, ValueError, "Mistake log path"),
+            (
+                gravion_trainner.count_catalog_parameters,
+                ValueError,
+                "Catalog path",
+            ),
+            (
+                gravion_trainner.count_parameters_in_npz_file,
+                ValueError,
+                "Weights path",
+            ),
+            (count_parameters_in_json_file, ValueError, "Weights path"),
+            (
+                gravion_trainner.load_private_documents,
+                gravion_trainner.PrivateDataError,
+                "Private data source",
+            ),
+            (
+                gravion_trainner.load_gravion_responder,
+                gravion_trainner.GravionLocalError,
+                "weights path",
+            ),
+        )
+        for loader, error, pattern in verdicts:
+            for bad in (123, None, b"weights.json", BytesPath()):
+                with self.assertRaisesRegex(error, pattern):
+                    loader(bad)
+        with self.assertRaisesRegex(ValueError, "Weights path"):
+            gravion_trainner.count_parameters_in_paths([BytesPath()])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / "cases.jsonl"
+            dataset.write_text(
+                json.dumps(
+                    {
+                        "id": "c1",
+                        "prompt": "hi there",
+                        "expected_contains": ["hi"],
+                        "intent": "support",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(len(gravion_trainner.load_dataset(str(dataset))), 1)
+            self.assertEqual(len(gravion_trainner.load_dataset(dataset)), 1)
+
+    def test_cli_names_non_string_argv_instead_of_crashing(self):
+        # A bare string argv was parsed character by
+        # character (an invalid-choice error about its
+        # first letter) and a non-string argument crashed
+        # the parser with a raw TypeError; both are caller
+        # errors the command now names itself with exit
+        # code 2, while a list or tuple of strings runs.
+        import contextlib
+        import io
+
+        from gravion_trainner.cli import main
+
+        for bad in ("projects", [123], 123, b"projects"):
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                self.assertEqual(main(bad), 2, bad)
+            self.assertIn("argv must be a list of strings", stderr.getvalue())
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.assertEqual(main(("projects",)), 0)
+        self.assertIn("gravion-ai", stdout.getvalue())

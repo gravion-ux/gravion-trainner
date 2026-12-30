@@ -28,6 +28,7 @@ import csv
 import hashlib
 import json
 import math
+import os
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -5373,6 +5374,14 @@ def _append_document(
 
 def load_private_documents(source: str | Path) -> list[dict[str, str]]:
     """Load labelled documents from a local folder, .jsonl or .csv."""
+    if not isinstance(source, (str, os.PathLike)) or not isinstance(
+        os.fspath(source), str
+    ):
+        # A non-path source is a caller error: name it
+        # with the private-data verdict instead of
+        # leaking a raw TypeError from Path(), as the
+        # dataset loader names its non-path argument.
+        raise PrivateDataError("Private data source must be a string or path")
     path = Path(source)
     documents: list[dict[str, str]] = []
     if path.is_dir():
