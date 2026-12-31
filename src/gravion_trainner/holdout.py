@@ -34,9 +34,18 @@ def _exact_number(value: Any, name: str) -> Fraction:
         # accuracy gates: its exact value is the decimal
         # it spells, not its binary expansion.
         return Fraction(Decimal(str(value)))
+    if isinstance(value, Decimal) and not value.is_finite():
+        raise ValueError(f"{name} must be a finite number")
+    # Judge the range on the stored value before any
+    # exact conversion, as the dedupe threshold does:
+    # Fraction(Decimal("1E+10000000")) materializes a
+    # ten-million-digit integer for a fraction that is
+    # plainly outside 0..1, so a tiny stated value
+    # could hang the split instead of taking the range
+    # verdict both callers already give.
+    if not 0 <= value <= 1:
+        raise ValueError(f"{name} must be between 0 and 1")
     if isinstance(value, Decimal):
-        if not value.is_finite():
-            raise ValueError(f"{name} must be a finite number")
         if value.as_tuple().exponent < -10_000:
             return Fraction(float(value))
     return Fraction(value)

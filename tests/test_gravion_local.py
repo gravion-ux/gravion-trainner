@@ -161,6 +161,32 @@ class GravionLocalTests(unittest.TestCase):
         self.assertEqual(respond("say hello"), "answer-class")
         self.assertEqual(respond("unrelated"), "no-match")
 
+    def test_invisible_only_prediction_uses_fallback(self):
+        # Regression: a prediction spelled only with
+        # zero-width spaces, a byte-order mark, control
+        # characters or a blank-rendering filler shows
+        # as nothing yet strip() left it standing, so
+        # it scored as a real answer instead of the
+        # abstention a whitespace prediction takes.
+        # Invisible characters beside visible text stay.
+        for answer in ("\u200b\u200b", "\ufeff", "\x00\x01",
+                       "\u2800", " \u200b "):
+            class InvisibleModel:
+                def predict(self, prompt, threshold=0.3):
+                    return answer
+
+            respond = gravion_responder(
+                InvisibleModel(), fallback="no-match"
+            )
+            self.assertEqual(respond("anything"), "no-match")
+
+        class JoinedModel:
+            def predict(self, prompt, threshold=0.3):
+                return "answer\u200bclass"
+
+        respond = gravion_responder(JoinedModel(), fallback="no-match")
+        self.assertEqual(respond("anything"), "answer\u200bclass")
+
     def test_deeply_nested_weights_fail_as_local_error(self):
         # Regression: weights nested past the decoder
         # limit leaked a RecursionError instead of the

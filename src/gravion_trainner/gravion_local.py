@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import unicodedata
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -53,6 +54,33 @@ def _validated_fallback(fallback: str) -> str:
             "fallback must not contain lone surrogates"
         )
     return fallback
+
+
+def _is_blank_answer(value: str) -> bool:
+    # Whitespace is not the only blank spelling: a
+    # prediction of zero-width spaces, a byte-order
+    # mark, control characters or blank-rendering
+    # fillers shows as nothing yet strip() leaves it
+    # standing, so it scored as a real answer instead
+    # of the abstention a whitespace prediction takes.
+    # Invisible characters beside visible text stay:
+    # joiners carry real spelling in many scripts.
+    for character in value.strip():
+        code = ord(character)
+        if unicodedata.category(character) in (
+            "Cc", "Cf", "Cs", "Zl", "Zp",
+        ):
+            continue
+        if (
+            character in "\u034f\u115f\u1160\u2800\u3164\uffa0"
+            or 0x180B <= code <= 0x180D
+            or code == 0x180F
+            or 0xFE00 <= code <= 0xFE0F
+            or 0xE0100 <= code <= 0xE01EF
+        ):
+            continue
+        return False
+    return True
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -121,7 +149,7 @@ def gravion_responder(model: Any, *, threshold: float = 0.3,
                 "local model prediction must not contain "
                 "lone surrogates"
             )
-        if isinstance(result, str) and result.strip():
+        if isinstance(result, str) and not _is_blank_answer(result):
             return result
         return fallback
 

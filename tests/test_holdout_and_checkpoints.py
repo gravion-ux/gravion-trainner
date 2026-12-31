@@ -147,6 +147,35 @@ class StratifiedHoldoutSplitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stratified_holdout_split(cases + cases[:1])
 
+    def test_huge_decimal_fraction_takes_range_verdict(self):
+        # Regression: the exact conversion ran before the
+        # range check, so Decimal("1E+10000000") spent
+        # tens of seconds materializing a ten-million-
+        # digit integer for a fraction plainly outside
+        # 0..1 instead of taking the range verdict, as
+        # the dedupe threshold already judges the stored
+        # value first. A clean Decimal fraction splits.
+        from decimal import Decimal
+
+        cases = make_cases("billing", 4)
+        for fraction in (Decimal("1E+10000000"), Decimal("-1E+10000000")):
+            with self.assertRaises(ValueError) as caught:
+                stratified_holdout_split(
+                    cases, holdout_fraction=fraction
+                )
+            self.assertIn("between 0 and 1", str(caught.exception))
+        with self.assertRaises(ValueError) as caught:
+            check_split_leakage(
+                cases[:2], cases[2:],
+                near_threshold=Decimal("1E+10000000"),
+            )
+        self.assertIn("between 0 and 1", str(caught.exception))
+        train, holdout, report = stratified_holdout_split(
+            cases, holdout_fraction=Decimal("0.5"), seed=7
+        )
+        self.assertEqual(report["train_count"], 2)
+        self.assertEqual(report["holdout_count"], 2)
+
 
 class CheckSplitLeakageTests(unittest.TestCase):
     def test_exact_and_near_duplicates_are_reported(self):
