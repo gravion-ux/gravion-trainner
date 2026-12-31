@@ -198,6 +198,15 @@ def stratified_holdout_split(
         raise ValueError("holdout_fraction must be between 0 and 1")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer")
+    try:
+        str(seed)
+    except ValueError as exc:
+        # A seed past the int-to-string digit limit
+        # leaked that raw limit error from the seed
+        # hash below (and no report write could encode
+        # it either), as the private-demo split already
+        # names its oversized seed before reading data.
+        raise ValueError("seed is too large") from exc
     validated = _validated_cases(cases, "cases")
     if not validated:
         raise ValueError("At least one evaluation case is required")

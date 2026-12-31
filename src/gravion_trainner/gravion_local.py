@@ -127,6 +127,31 @@ def gravion_responder(model: Any, *, threshold: float = 0.3,
         raise GravionLocalError("model has no callable predict(prompt, threshold)")
 
     def respond(prompt: str) -> str:
+        if not isinstance(prompt, str):
+            # A non-string prompt is a caller error, not
+            # a question the model answered or abstained
+            # on: name it here instead of handing it to
+            # predict(), whose raw error (or silent
+            # answer, for a lenient model) would measure
+            # the caller typo, not the model.
+            raise GravionLocalError("prompt must be a string")
+        if any(0xD800 <= ord(character) <= 0xDFFF for character in prompt):
+            # A lone surrogate cannot be encoded into a
+            # report, as a lone-surrogate prediction
+            # already fails below: refuse it before the
+            # model instead of measuring a prompt no
+            # write can record.
+            raise GravionLocalError(
+                "prompt must not contain lone surrogates"
+            )
+        if _is_blank_answer(prompt):
+            # A blank, invisible-only or blank-rendering-
+            # only prompt asks nothing, as the endpoint
+            # client already refuses: returning a
+            # prediction or the fallback for it would
+            # score a measurement of nothing. Invisible
+            # characters beside visible text stay.
+            raise GravionLocalError("prompt must contain visible text")
         try:
             result = predict(prompt, threshold=checked_threshold)
         except GravionLocalError:

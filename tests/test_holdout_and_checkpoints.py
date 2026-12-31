@@ -177,6 +177,23 @@ class StratifiedHoldoutSplitTests(unittest.TestCase):
         self.assertEqual(report["train_count"], 2)
         self.assertEqual(report["holdout_count"], 2)
 
+    def test_oversized_seed_takes_seed_verdict(self):
+        # Regression: a seed past the int-to-string
+        # digit limit leaked that raw limit error from
+        # the seed hash (and no report write could
+        # encode it), instead of the seed verdict the
+        # private-demo split already gives its own
+        # oversized seed. A large clean seed splits.
+        cases = make_cases("billing", 4)
+        for seed in (10**5000, -(10**5000)):
+            with self.assertRaisesRegex(ValueError, "seed is too large"):
+                stratified_holdout_split(cases, seed=seed)
+        train, holdout, report = stratified_holdout_split(
+            cases, seed=10**100
+        )
+        self.assertEqual(report["seed"], 10**100)
+        self.assertEqual(report["train_count"] + report["holdout_count"], 4)
+
 
 class CheckSplitLeakageTests(unittest.TestCase):
     def test_exact_and_near_duplicates_are_reported(self):

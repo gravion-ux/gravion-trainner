@@ -213,6 +213,38 @@ class GravionLocalTests(unittest.TestCase):
         )
         self.assertEqual(respond("unrelated"), "no\u200bmatch")
 
+    def test_blank_or_non_string_prompt_is_refused_before_predict(self):
+        # Regression: a non-string, blank, invisible-only
+        # or lone-surrogate prompt was handed straight to
+        # predict(), so a lenient model silently answered
+        # (or fell back on) a question that asks nothing,
+        # as the endpoint client already refuses. The
+        # model must not be called at all; invisible
+        # characters beside visible text stay.
+        calls = []
+
+        class CountingModel:
+            def predict(self, prompt, threshold=0.3):
+                calls.append(prompt)
+                return "answer-class"
+
+        respond = gravion_responder(CountingModel(), fallback="no-match")
+        for prompt in (None, 123, b"hello"):
+            with self.assertRaisesRegex(
+                GravionLocalError, "prompt must be a string"
+            ):
+                respond(prompt)
+        for prompt in ("", "   ", "\u200b", "\ufeff", "\u2800", " \u200b "):
+            with self.assertRaisesRegex(
+                GravionLocalError, "visible text"
+            ):
+                respond(prompt)
+        with self.assertRaisesRegex(GravionLocalError, "lone surrogates"):
+            respond("hello\ud800")
+        self.assertEqual(calls, [])
+        self.assertEqual(respond("say\u200bhello"), "answer-class")
+        self.assertEqual(calls, ["say\u200bhello"])
+
     def test_deeply_nested_weights_fail_as_local_error(self):
         # Regression: weights nested past the decoder
         # limit leaked a RecursionError instead of the
