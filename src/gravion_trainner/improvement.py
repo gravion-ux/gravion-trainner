@@ -3235,13 +3235,23 @@ def select_checkpoint(
             value, (int, float, Decimal, Fraction)
         ):
             raise ValueError(f"{name} must be a finite number")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite number")
+        if isinstance(value, Decimal) and not value.is_finite():
+            raise ValueError(f"{name} must be a finite number")
+        # Judge the range on the stored value before
+        # any exact conversion, as the holdout split
+        # does: Fraction(Decimal("1E+10000000"))
+        # materializes a ten-million-digit integer for
+        # a tolerance or score plainly outside 0..1,
+        # so a tiny stated value could hang the
+        # checkpoint decision instead of taking the
+        # range verdict both callers already give.
+        if not 0 <= value <= 1:
+            raise ValueError(f"{name} must be between 0 and 1")
         if isinstance(value, float):
-            if not math.isfinite(value):
-                raise ValueError(f"{name} must be a finite number")
             return Fraction(Decimal(str(value)))
         if isinstance(value, Decimal):
-            if not value.is_finite():
-                raise ValueError(f"{name} must be a finite number")
             if value.as_tuple().exponent < -10_000:
                 return Fraction(float(value))
         return Fraction(value)
@@ -3255,6 +3265,20 @@ def select_checkpoint(
         not isinstance(current, str) or not current.strip()
     ):
         raise ValueError("current must be a non-empty checkpoint name")
+    if current is not None and any(
+        unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+        for char in current
+    ):
+        # A checkpoint name is an identity a report
+        # writes back, as a holdout case id is: an
+        # invisible character (a lone surrogate
+        # included) names a checkpoint no report can
+        # show or encode, so it takes its own verdict
+        # here instead of a misleading not-in-history
+        # error or an unencodable selection.
+        raise ValueError(
+            "current must not contain invisible characters"
+        )
 
     records: list[dict[str, Any]] = []
     seen_names: set[str] = set()
@@ -3264,6 +3288,20 @@ def select_checkpoint(
         name = record.get("name")
         if not isinstance(name, str) or not name.strip():
             raise ValueError(f"checkpoint {index} name must be a non-empty string")
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+            for char in name
+        ):
+            # As with the current name above: an
+            # invisible-only name passed the strip
+            # check and was promoted as a blank
+            # selection, and a lone-surrogate name
+            # returned a decision no report write can
+            # encode.
+            raise ValueError(
+                f"checkpoint {index} name must not contain "
+                "invisible characters"
+            )
         if name in seen_names:
             raise ValueError(f"duplicate checkpoint name: {name}")
         seen_names.add(name)

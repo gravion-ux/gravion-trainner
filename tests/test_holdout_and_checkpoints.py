@@ -1,5 +1,6 @@
 import json
 import os
+from decimal import Decimal
 import stat
 import unittest
 from pathlib import Path
@@ -325,6 +326,68 @@ class SelectCheckpointTests(unittest.TestCase):
             select_checkpoint(self.history + self.history[:1])
         with self.assertRaises(ValueError):
             select_checkpoint(self.history, tolerance=-0.1)
+
+    def test_huge_exponent_decimal_takes_range_verdict_at_once(self):
+        # The exact conversion ran before the range
+        # check, so a huge-exponent Decimal tolerance
+        # or score spent seconds materializing a huge
+        # integer for a value plainly outside 0..1.
+        with self.assertRaisesRegex(
+            ValueError, "tolerance must be between 0 and 1"
+        ):
+            select_checkpoint(
+                self.history, tolerance=Decimal("1E+10000000")
+            )
+        with self.assertRaisesRegex(
+            ValueError, "holdout_score must be between 0 and 1"
+        ):
+            select_checkpoint(
+                [
+                    {
+                        "name": "x",
+                        "holdout_score": Decimal("1E+10000000"),
+                        "tests_passed": True,
+                    }
+                ]
+            )
+        # A clean Decimal score and tolerance still decide.
+        decision = select_checkpoint(
+            [
+                {
+                    "name": "x",
+                    "holdout_score": Decimal("0.9"),
+                    "tests_passed": True,
+                }
+            ],
+            tolerance=Decimal("0.1"),
+        )
+        self.assertEqual(decision["selected"], "x")
+
+    def test_invisible_checkpoint_names_take_their_own_verdict(self):
+        # An invisible-only name was promoted as a
+        # blank selection and a lone-surrogate name
+        # returned a decision no report can encode.
+        for name in ("\u200b", "\udcff", "ckpt\u200b1"):
+            with self.assertRaisesRegex(
+                ValueError, "must not contain invisible characters"
+            ):
+                select_checkpoint(
+                    [
+                        {
+                            "name": name,
+                            "holdout_score": 0.9,
+                            "tests_passed": True,
+                        }
+                    ]
+                )
+        with self.assertRaisesRegex(
+            ValueError, "current must not contain invisible"
+        ):
+            select_checkpoint(self.history, current="\u200b")
+        # A clean history still promotes its best.
+        self.assertEqual(
+            select_checkpoint(self.history)["selected"], "ckpt-2"
+        )
 
 
 class CliSplitAndCheckpointTests(unittest.TestCase):
