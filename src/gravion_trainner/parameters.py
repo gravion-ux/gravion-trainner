@@ -2865,6 +2865,17 @@ def capacity_plan(
         raise ValueError("target_parameters must be a positive integer")
     if isinstance(current_parameters, bool) or not isinstance(current_parameters, int) or current_parameters < 0:
         raise ValueError("current_parameters must be a non-negative integer")
+    try:
+        str(current_parameters)
+    except ValueError as exc:
+        # A current count past the int-to-string digit
+        # limit is quoted verbatim in the plan, so no
+        # log or report write can encode it: name the
+        # oversized count here, as the compact report
+        # names an oversized count, instead of handing
+        # back a plan that only fails when written. A
+        # large clean count still plans.
+        raise ValueError("current_parameters is too large") from exc
 
     milestones = []
     for milestone in _MILESTONES:

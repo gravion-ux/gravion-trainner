@@ -56,6 +56,23 @@ def _is_blank_rendering(char: str) -> bool:
     )
 
 
+def _has_visible_text(value: str) -> bool:
+    # Whitespace is not the only blank spelling: an
+    # invisible-only or blank-rendering-only mistake
+    # field passed strip() and trained toward (or
+    # asked) nothing, as an invisible-only expected
+    # phrase already fails in scoring. Invisible
+    # characters beside visible text stay: joiners
+    # carry real spelling in many scripts.
+    return any(
+        not char.isspace()
+        and unicodedata.category(char)
+        not in ("Cc", "Cf", "Cs", "Zl", "Zp")
+        and not _is_blank_rendering(char)
+        for char in value
+    )
+
+
 # Cyrillic letters that read as the Latin
 # letter or digit they resemble in listings
 # yet compare as a different route, so a
@@ -1072,6 +1089,21 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
         for field, value in aliased.items():
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Line {line_number} requires a non-empty string field {field}")
+            if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+                # A lone surrogate in a mistake field can
+                # never be written back to a log or report,
+                # as with an expected phrase: name it at
+                # load instead of training on text no
+                # later write can encode.
+                raise ValueError(
+                    f"Line {line_number}: {field} must not "
+                    "contain lone surrogates"
+                )
+            if not _has_visible_text(value):
+                raise ValueError(
+                    f"Line {line_number}: {field} must "
+                    "contain visible text"
+                )
             record[field] = value.strip()
         if route is None:
             route = "unknown"
@@ -1843,6 +1875,18 @@ def mistake_fingerprint(mistake: dict[str, Any]) -> str:
         value = mistake.get(field)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"mistake {field} must be a non-empty string")
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+            # A direct caller bypassing the loader gets
+            # the loader's verdict here, as with the
+            # route: a lone surrogate trains toward text
+            # no log or report write can encode.
+            raise ValueError(
+                f"mistake {field} must not contain lone surrogates"
+            )
+        if not _has_visible_text(value):
+            raise ValueError(
+                f"mistake {field} must contain visible text"
+            )
     route = mistake.get("route")
     if route is not None and not isinstance(route, str):
         raise ValueError("mistake route must be a string")

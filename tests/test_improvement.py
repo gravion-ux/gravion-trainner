@@ -6628,6 +6628,66 @@ class RejectedOutputRespacingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "callable"):
                 check_mistake_regressions(mistakes, responder)
 
+    def test_capacity_plan_names_oversized_current_count(self):
+        # Regression: a current count past the
+        # int-to-string digit limit was quoted verbatim
+        # in the plan, so the plan only failed when a
+        # log or report write tried to encode it,
+        # instead of naming the oversized count as the
+        # compact report names an oversized count.
+        with self.assertRaisesRegex(
+            ValueError, "current_parameters is too large"
+        ):
+            capacity_plan(100, current_parameters=10 ** 5000)
+        # A large clean count still plans.
+        plan = capacity_plan(10 ** 20, current_parameters=10 ** 400)
+        self.assertTrue(plan["target_reached"])
+        self.assertEqual(plan["gap_parameters"], 0)
+
+    def test_invisible_only_mistake_fields_are_refused(self):
+        # Regression: an invisible-only, blank-rendering-
+        # only or lone-surrogate prompt, rejected or
+        # corrected field loaded, fingerprinted and
+        # built a preference pair training toward (or
+        # asking) nothing, instead of failing as an
+        # invisible-only expected phrase does.
+        clean = {
+            "prompt": "Explain TLS",
+            "rejected": "TLS is a file format",
+            "corrected": "TLS provides encryption",
+            "route": "chat",
+        }
+        for field in ("prompt", "rejected", "corrected"):
+            for value in ("\u200b", "\ufe0f", "\ud800"):
+                record = dict(clean, **{field: value})
+                with self.assertRaisesRegex(
+                    ValueError, f"mistake {field} must"
+                ):
+                    mistake_fingerprint(record)
+                with self.assertRaisesRegex(
+                    ValueError, f"mistake {field} must"
+                ):
+                    build_preference_pairs([record])
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "mistakes.jsonl"
+                    path.write_text(
+                        json.dumps(record) + "\n", encoding="utf-8"
+                    )
+                    with self.assertRaisesRegex(
+                        ValueError, f"Line 1: {field} must"
+                    ):
+                        load_mistakes(path)
+        # Invisible characters beside visible text and
+        # punctuation-only text still train.
+        joined = dict(clean, corrected="TLS\u200d provides encryption")
+        self.assertEqual(len(mistake_fingerprint(joined)), 64)
+        self.assertEqual(
+            build_preference_pairs([dict(clean, prompt="???")])[0][
+                "prompt"
+            ],
+            "???",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
