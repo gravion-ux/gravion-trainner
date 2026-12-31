@@ -18263,6 +18263,31 @@ class IncorrectIntentNameTests(unittest.TestCase):
         )
 
 
+class InvisibleExpectedPhraseTests(unittest.TestCase):
+    def test_invisible_only_expected_phrase_is_refused(self):
+        # Regression: an invisible-only or
+        # blank-rendering-only expected phrase passed
+        # strip() and scored a perfect 1.0 against an
+        # equally blank output, measuring nothing, and
+        # a lone-surrogate phrase landed in the
+        # missing list no report write can encode.
+        for phrase in ("\u200b", "\ufeff", "\u2800",
+                       "\ufe0f", " \u200b "):
+            with self.assertRaisesRegex(
+                ValueError, "visible text"
+            ):
+                score_output(phrase, [phrase])
+            with self.assertRaisesRegex(
+                ValueError, "visible text"
+            ):
+                score_output("a real answer", ["answer", phrase])
+        with self.assertRaisesRegex(ValueError, "lone surrogates"):
+            score_output("a real answer", ["\ud800"])
+        # Invisible characters beside visible text stay.
+        result = score_output("the ip\u200baddress", ["ip\u200baddress"])
+        self.assertEqual(result["score"], 1.0)
+
+
 class NumericLeafCycleTests(unittest.TestCase):
     def test_cyclic_container_fails_loudly(self):
         cyclic: list = [1.0]

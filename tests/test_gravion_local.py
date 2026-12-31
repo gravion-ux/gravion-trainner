@@ -187,6 +187,32 @@ class GravionLocalTests(unittest.TestCase):
         respond = gravion_responder(JoinedModel(), fallback="no-match")
         self.assertEqual(respond("anything"), "answer\u200bclass")
 
+    def test_blank_only_fallback_is_rejected(self):
+        # Regression: a whitespace-only, invisible-only
+        # or blank-rendering-only fallback passed
+        # validation and was returned on abstention as a
+        # blank answer scoring as a real response, the
+        # same blank spelling a prediction already
+        # refuses. Empty and visible fallbacks stay.
+        for fallback in ("   ", "\u200b\u200b", "\ufeff",
+                         "\u2800", " \u200b "):
+            with self.assertRaisesRegex(
+                GravionLocalError, "visible text"
+            ):
+                gravion_responder(FakeModel(), fallback=fallback)
+            with self.assertRaisesRegex(
+                GravionLocalError, "visible text"
+            ):
+                load_gravion_responder(
+                    "/nonexistent/weights.json", fallback=fallback
+                )
+        respond = gravion_responder(FakeModel())
+        self.assertEqual(respond("unrelated"), "")
+        respond = gravion_responder(
+            FakeModel(), fallback="no\u200bmatch"
+        )
+        self.assertEqual(respond("unrelated"), "no\u200bmatch")
+
     def test_deeply_nested_weights_fail_as_local_error(self):
         # Regression: weights nested past the decoder
         # limit leaked a RecursionError instead of the

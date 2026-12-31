@@ -2849,6 +2849,31 @@ def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
         raise ValueError("Model output must be a string")
     if not isinstance(expected_contains, list) or not expected_contains or any(not isinstance(item, str) or not item.strip() for item in expected_contains):
         raise ValueError("Expected phrases must be a non-empty list of non-empty strings")
+    for item in expected_contains:
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in item):
+            # A lone-surrogate phrase can never match a
+            # real output and lands in the matched/missing
+            # lists no report write can encode, so it
+            # fails here as the endpoint prompt does.
+            raise ValueError(
+                "Expected phrases must not contain lone surrogates"
+            )
+        if not any(
+            not char.isspace()
+            and unicodedata.category(char)
+            not in ("Cc", "Cf", "Cs", "Zl", "Zp")
+            and not _is_blank_rendering(char)
+            for char in item
+        ):
+            # Whitespace is not the only blank spelling:
+            # an invisible-only or blank-rendering-only
+            # phrase passed strip() and scored a perfect
+            # 1.0 against an equally blank output,
+            # measuring nothing, as an invisible-only
+            # prompt already fails at the endpoint.
+            # Invisible characters beside visible text
+            # stay: joiners carry real spelling.
+            raise ValueError("Expected phrases must contain visible text")
     # Fold case and every whitespace run: the loader and
     # the fingerprint already treat "new  york" and
     # "new york" as one expectation, so scoring must too,

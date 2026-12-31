@@ -53,6 +53,16 @@ def _validated_fallback(fallback: str) -> str:
         raise GravionLocalError(
             "fallback must not contain lone surrogates"
         )
+    if fallback and _is_blank_answer(fallback):
+        # A whitespace-only, invisible-only or
+        # blank-rendering-only fallback is the blank
+        # answer the prediction check already refuses:
+        # returning it on abstention would score as a
+        # real response instead of the empty fallback.
+        # Invisible characters beside visible text stay.
+        raise GravionLocalError(
+            "fallback must contain visible text"
+        )
     return fallback
 
 
