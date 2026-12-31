@@ -61,6 +61,20 @@ def _validated_cases(cases: Any, label: str) -> list[EvalCase]:
             raise ValueError(f"{label} must be eval case records")
         if not isinstance(case.case_id, str) or not case.case_id.strip():
             raise ValueError("case id must be a non-empty string")
+        if any(
+            unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+            for char in case.case_id
+        ):
+            # The loader and dedupe reject an id carrying
+            # an invisible character (a lone surrogate
+            # included): a direct caller gets the same
+            # verdict here instead of a raw codec error
+            # from the split's seed hash, or a leakage
+            # check that silently names a case no report
+            # write can encode.
+            raise ValueError(
+                "case id must not contain invisible characters"
+            )
         # Ids compare folded, as the loader compares
         # them: "Case 1" beside "case  1" is one case
         # listed twice, and keeping both would write a

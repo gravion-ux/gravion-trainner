@@ -97,6 +97,15 @@ def gravion_responder(model: Any, *, threshold: float = 0.3,
             raise GravionLocalError(
                 f"local model prediction failed: {exc}"
             ) from exc
+        if result is not None and not isinstance(result, str):
+            # predict() answers with a string or None: a
+            # number or bytes object is a broken model,
+            # not a no-match, and silently scoring it as
+            # the fallback would measure a model that
+            # never answered as one that merely abstained.
+            raise GravionLocalError(
+                "local model prediction must be a string or None"
+            )
         # A whitespace-only prediction is no answer, the
         # same as None: returning it would score as a
         # real response instead of the caller's fallback.

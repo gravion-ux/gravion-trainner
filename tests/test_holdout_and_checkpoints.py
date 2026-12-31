@@ -77,6 +77,27 @@ class StratifiedHoldoutSplitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stratified_holdout_split(cases)
 
+    def test_invisible_case_id_takes_the_loader_verdict(self):
+        # Regression: a lone-surrogate case id from a
+        # direct caller leaked a raw UnicodeEncodeError
+        # out of the split's seed hash, and the leakage
+        # check silently accepted an id no report write
+        # can encode. Both take the loader/dedupe
+        # verdict, while a clean split still forms.
+        bad = EvalCase(
+            case_id="bad\ud800id",
+            prompt="unique billing question about invoices",
+            expected_contains=["invoice"],
+            intent="billing",
+        )
+        clean = make_cases("billing", 2)
+        with self.assertRaisesRegex(ValueError, "invisible"):
+            stratified_holdout_split([bad, *clean])
+        with self.assertRaisesRegex(ValueError, "invisible"):
+            check_split_leakage([bad], clean)
+        train, holdout, _ = stratified_holdout_split(clean)
+        self.assertEqual(len(train) + len(holdout), 2)
+
     def test_intent_spellings_fold_into_one_stratum(self):
         # The loader and the fingerprint fold intent, so
         # direct cases spelling one intent two ways are

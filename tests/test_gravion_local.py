@@ -142,6 +142,25 @@ class GravionLocalTests(unittest.TestCase):
         respond = gravion_responder(FakeModel(), fallback="no-match")
         self.assertEqual(respond("say hello"), "answer-class")
 
+    def test_non_string_prediction_is_a_named_local_error(self):
+        # Regression: a predict() answering with a number
+        # or bytes was silently scored as the fallback,
+        # measuring a broken model as one that merely
+        # abstained. Only a string or None is an answer;
+        # None and whitespace still take the fallback.
+        for answer in (42, b"answer-class", ["answer-class"]):
+            class WrongTypeModel:
+                def predict(self, prompt, threshold=0.3):
+                    return answer
+
+            with self.assertRaises(GravionLocalError):
+                gravion_responder(
+                    WrongTypeModel(), fallback="no-match"
+                )("anything")
+        respond = gravion_responder(FakeModel(), fallback="no-match")
+        self.assertEqual(respond("say hello"), "answer-class")
+        self.assertEqual(respond("unrelated"), "no-match")
+
     def test_deeply_nested_weights_fail_as_local_error(self):
         # Regression: weights nested past the decoder
         # limit leaked a RecursionError instead of the
