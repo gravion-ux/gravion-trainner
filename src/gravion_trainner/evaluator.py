@@ -4504,6 +4504,29 @@ class OpenAICompatibleClient:
     def complete(self, prompt: str) -> str:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("Prompt must be a non-empty string")
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in prompt):
+            # A lone surrogate has no UTF-8 encoding:
+            # json.dumps escapes it and the endpoint
+            # receives a prompt no report write can
+            # reproduce, so it fails here as the local
+            # fallback refuses the same character.
+            raise ValueError("Prompt must not contain lone surrogates")
+        if not any(
+            not char.isspace()
+            and unicodedata.category(char)
+            not in ("Cc", "Cf", "Cs", "Zl", "Zp")
+            and not _is_blank_rendering(char)
+            for char in prompt
+        ):
+            # Whitespace is not the only blank spelling:
+            # an invisible-only or blank-rendering-only
+            # prompt passed strip() and was sent to the
+            # endpoint as a real request measuring
+            # nothing, as a whitespace prompt already
+            # fails here. Invisible characters beside
+            # visible text stay: joiners carry real
+            # spelling in many scripts.
+            raise ValueError("Prompt must contain visible text")
         payload = json.dumps({
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],

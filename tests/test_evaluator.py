@@ -151,6 +151,23 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
     def test_real_local_http_chat_completions_round_trip(self):
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")
         self.assertEqual(client.complete("hello"), "local endpoint response")
+    def test_invisible_or_surrogate_prompt_never_reaches_endpoint(self):
+        # Regression: an invisible-only or blank-rendering
+        # prompt passed strip() and was sent as a real
+        # request, and a lone surrogate was escaped into
+        # the payload, instead of taking the prompt
+        # verdict a whitespace prompt already takes.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for prompt in ("\u200b\ufeff", "\u2800", "\ufe0f"):
+            with self.assertRaisesRegex(ValueError, "visible text"):
+                client.complete(prompt)
+        with self.assertRaisesRegex(ValueError, "lone surrogates"):
+            client.complete("hi\ud800")
+        # Invisible characters beside visible text and a
+        # clean prompt still complete.
+        self.assertEqual(
+            client.complete("hel\u200dlo"), "local endpoint response"
+        )
     def test_openai_multimodal_text_parts_are_joined(self):
         self.handler.response_body = {"choices": [{"message": {"content": [{"type": "text", "text": "one"}, {"type": "image", "image": "x"}, {"type": "text", "text": "two"}]}}]}
         client = OpenAICompatibleClient(base_url=self.base, model="test-model")

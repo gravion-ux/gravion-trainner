@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 from gravion_trainner.private_data import (
@@ -45821,6 +45822,35 @@ class PrivateDataTests(unittest.TestCase):
             self.assertEqual(first["after"], second["after"])
             self.assertEqual(first["holdout_documents"],
                              second["holdout_documents"])
+
+    def test_split_arguments_take_the_private_verdict(self):
+        # Regression: a string/None fraction leaked a raw
+        # TypeError, a Decimal NaN an InvalidOperation, a
+        # string/None/boolean seed silently hashed as a
+        # different split identity, and a huge seed leaked
+        # the int-to-string digit limit, instead of the
+        # private verdict the holdout split already gives.
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.jsonl"
+            _write_jsonl(source, {"support": SUPPORT, "billing": BILLING,
+                                  "shipping": SHIPPING})
+            for kwargs in (
+                {"holdout_fraction": "0.25"},
+                {"holdout_fraction": None},
+                {"holdout_fraction": True},
+                {"holdout_fraction": Decimal("NaN")},
+                {"seed": "7"},
+                {"seed": None},
+                {"seed": True},
+            ):
+                with self.assertRaises(PrivateDataError):
+                    train_private_demo(source, **kwargs)
+            with self.assertRaisesRegex(PrivateDataError, "seed is too large"):
+                train_private_demo(source, seed=10 ** 5000)
+            # A clean integer seed still trains.
+            self.assertGreater(
+                train_private_demo(source, seed=7)["holdout_documents"], 0
+            )
 
 
 if __name__ == "__main__":

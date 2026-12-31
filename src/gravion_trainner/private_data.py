@@ -32,6 +32,8 @@ import os
 import re
 import unicodedata
 from collections import Counter, defaultdict
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -5734,6 +5736,34 @@ def train_private_demo(
     from local files, training is in-process, and the report is a
     plain dict the caller may save locally.
     """
+    # The split arguments take the same verdicts the
+    # holdout split gives its own: a string or None
+    # fraction leaked a raw TypeError from the range
+    # comparison (and a Decimal NaN an InvalidOperation),
+    # while a string, None or boolean seed silently
+    # hashed as a different split identity and a huge
+    # integer seed leaked the int-to-string digit limit,
+    # instead of naming the caller error before any
+    # document is read. Decimal and Fraction fractions
+    # stay accepted, as the other gates accept them.
+    if isinstance(holdout_fraction, bool) or not isinstance(
+        holdout_fraction, (int, float, Decimal, Fraction)
+    ):
+        raise PrivateDataError("holdout_fraction must be between 0 and 1")
+    if isinstance(holdout_fraction, float) and not math.isfinite(
+        holdout_fraction
+    ):
+        raise PrivateDataError("holdout_fraction must be between 0 and 1")
+    if isinstance(holdout_fraction, Decimal) and not holdout_fraction.is_finite():
+        raise PrivateDataError("holdout_fraction must be between 0 and 1")
+    if not 0 < holdout_fraction < 1:
+        raise PrivateDataError("holdout_fraction must be between 0 and 1")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise PrivateDataError("seed must be an integer")
+    try:
+        str(seed)
+    except ValueError as exc:
+        raise PrivateDataError("seed is too large") from exc
     documents = load_private_documents(source)
     train, holdout, moved = _split(documents, holdout_fraction, seed)
     majority = Counter(d["label"] for d in train).most_common(1)[0][0]
