@@ -45852,6 +45852,28 @@ class PrivateDataTests(unittest.TestCase):
                 train_private_demo(source, seed=7)["holdout_documents"], 0
             )
 
+    def test_empty_fit_is_refused_and_keeps_trained_model(self):
+        # Regression: fit([]) reported success while
+        # training nothing, and an empty refit wiped a
+        # trained classifier back to untrained instead
+        # of failing like every other malformed record.
+        with self.assertRaisesRegex(
+            PrivateDataError, "at least one document"
+        ):
+            PrivateClassifier().fit([])
+        classifier = PrivateClassifier().fit(
+            [
+                {"label": "support", "text": "password reset login help"},
+                {"label": "billing", "text": "invoice payment charge refund"},
+            ]
+        )
+        with self.assertRaisesRegex(
+            PrivateDataError, "at least one document"
+        ):
+            classifier.fit([])
+        # The failed refit leaves the trained model intact.
+        self.assertEqual(classifier.predict("reset password"), "support")
+
 
 if __name__ == "__main__":
     unittest.main()

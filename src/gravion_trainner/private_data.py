@@ -5628,6 +5628,17 @@ class PrivateClassifier:
             raise PrivateDataError(
                 f"too many documents (max {MAX_DOCUMENTS})"
             )
+        if not records:
+            # An empty training set trained nothing yet
+            # reported success, and an empty refit wiped
+            # a trained model back to untrained: refuse
+            # it before the swap below, so a failed
+            # refit leaves the previous model intact,
+            # as every other malformed record does.
+            raise PrivateDataError(
+                "at least one document is required to train "
+                "a classifier"
+            )
         # Validate every record before training on any of them, so
         # a malformed record cannot leave a half-trained model that
         # still answers predict() as if fit() had succeeded.

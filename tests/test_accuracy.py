@@ -3372,5 +3372,20 @@ class AccuracyCliTests(unittest.TestCase):
             ["chat support", "caf\u00e9"],
         )
 
+    def test_compact_report_names_oversized_counts(self):
+        # Regression: a count past the int-to-string
+        # digit limit was quoted verbatim in the compact
+        # summary, so the summary only failed when a log
+        # or report write tried to encode it, instead of
+        # naming the oversized count as the splits name
+        # an oversized seed.
+        for key in ("case_count", "total", "correct"):
+            with self.assertRaisesRegex(ValueError, f"{key} is too large"):
+                compact_report({key: 10 ** 5000})
+        # A large clean count still compacts.
+        self.assertEqual(
+            compact_report({"case_count": 10 ** 6})["case_count"], 10 ** 6
+        )
+
 if __name__ == "__main__":
     unittest.main()

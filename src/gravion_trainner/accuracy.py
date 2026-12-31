@@ -3268,6 +3268,17 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             value = report[count_key]
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"{count_key} must be a non-negative integer")
+            try:
+                str(value)
+            except ValueError as exc:
+                # A count past the int-to-string digit
+                # limit is quoted verbatim in the compact
+                # summary, so no log or report write can
+                # encode it: name the oversized count
+                # here, as the splits name an oversized
+                # seed, instead of handing back a summary
+                # that only fails when written.
+                raise ValueError(f"{count_key} is too large") from exc
     if "total" in report and "correct" in report and report["correct"] > report["total"]:
         raise ValueError("correct must not exceed total")
     if (
