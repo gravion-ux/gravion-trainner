@@ -3156,6 +3156,29 @@ def _validate_source_entries(entries: Any, field: str, label: str) -> None:
             not isinstance(link, str) or not link.strip()
         ):
             raise TypeError(f"response {label} link is not text")
+        if isinstance(link, str) and (
+            _contains_unassigned_or_private_use(link)
+        ):
+            # A source link carrying an unassigned or
+            # private-use character is non-blank text
+            # yet shows as a box or blank in listings,
+            # so the cited source cannot be read or
+            # matched, as citation identities already
+            # refuse it by name.
+            raise TypeError(
+                f"response {label} link must not contain "
+                "unassigned or private-use characters"
+            )
+        if isinstance(link, str) and _contains_orphan_mark(link):
+            # An orphan combining mark in the source
+            # link renders on a dotted placeholder or
+            # vanishes in listings yet names a
+            # different source the same way. A mark
+            # riding on a letter stays valid.
+            raise TypeError(
+                f"response {label} link must not contain "
+                "orphan combining marks"
+            )
         for text_field in ("snippet", "content"):
             value = entry.get(text_field)
             if value is not None and not isinstance(value, str):
@@ -3255,6 +3278,36 @@ def _validate_grounding_metadata(metadata: Any) -> None:
                     raise TypeError(
                         f"response grounding chunk {carrier_field} "
                         f"{text_field} is not text"
+                    )
+                if isinstance(value, str) and (
+                    _contains_unassigned_or_private_use(value)
+                ):
+                    # A grounding chunk uri or url
+                    # carrying an unassigned or
+                    # private-use character is non-blank
+                    # text yet shows as a box or blank
+                    # in listings, so the grounded
+                    # source cannot be read or matched,
+                    # as citation identities already
+                    # refuse it by name.
+                    raise TypeError(
+                        f"response grounding chunk {carrier_field} "
+                        f"{text_field} must not contain "
+                        "unassigned or private-use characters"
+                    )
+                if isinstance(value, str) and _contains_orphan_mark(
+                    value
+                ):
+                    # An orphan combining mark in the
+                    # grounding chunk uri or url renders
+                    # on a dotted placeholder or vanishes
+                    # in listings yet names a different
+                    # source the same way. A mark riding
+                    # on a letter stays valid.
+                    raise TypeError(
+                        f"response grounding chunk {carrier_field} "
+                        f"{text_field} must not contain "
+                        "orphan combining marks"
                     )
             for text_field in ("title", "text"):
                 value = carrier.get(text_field)
@@ -8560,6 +8613,37 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"choice finish_details {text_field} "
                                 "is not text"
+                            )
+                        if isinstance(value, str) and (
+                            _contains_unassigned_or_private_use(value)
+                        ):
+                            # A finish_details terminal-state
+                            # text carrying an unassigned or
+                            # private-use character is
+                            # non-blank text yet shows as a
+                            # box or blank in listings, so
+                            # the stopping state cannot be
+                            # read, as terminal reasons
+                            # already refuse it by name.
+                            raise TypeError(
+                                f"choice finish_details {text_field} "
+                                "must not contain unassigned or "
+                                "private-use characters"
+                            )
+                        if isinstance(value, str) and (
+                            _contains_orphan_mark(value)
+                        ):
+                            # An orphan combining mark in
+                            # the finish_details text renders
+                            # on a dotted placeholder or
+                            # vanishes in listings yet names
+                            # a different stopping state the
+                            # same way. A mark riding on a
+                            # letter stays valid.
+                            raise TypeError(
+                                f"choice finish_details {text_field} "
+                                "must not contain orphan "
+                                "combining marks"
                             )
                     for flag_field in ("filtered", "truncated"):
                         flag = finish_details.get(flag_field)

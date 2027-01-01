@@ -915,6 +915,55 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = {"choices": [{"finish_reason": "stop", field: good, "message": {"content": "answer"}}]}
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_source_link_is_not_scored(self):
+        # Regression: a source-entry link or a grounding
+        # chunk uri/url carrying an unassigned, private-use
+        # or orphan combining mark was non-blank text, so
+        # it scored cleanly behind a cited source that
+        # shows as a box, blank or placeholder, as citation
+        # identities already refuse it. A real unicode
+        # spelling and a null field stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for bad in ("x\ue000", "x\u0378", "\u0301x"):
+            for body in (
+                {"sources": [{"link": bad}], "choices": [choice]},
+                {"grounding_metadata": {"grounding_chunks": [{"web": {"uri": bad}}]}, "choices": [choice]},
+                {"grounding_metadata": {"grounding_chunks": [{"retrieved_context": {"url": bad}}]}, "choices": [choice]},
+            ):
+                self.handler.response_body = body
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+        for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+            for body in (
+                {"sources": [{"link": good}], "choices": [choice]},
+                {"grounding_metadata": {"grounding_chunks": [{"web": {"uri": good}}]}, "choices": [choice]},
+            ):
+                self.handler.response_body = body
+                self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_finish_details_text_is_not_scored(self):
+        # Regression: a choice finish_details text field
+        # carrying an unassigned, private-use or orphan
+        # combining mark was non-blank text, so it scored
+        # cleanly behind a stopping state that shows as a
+        # box, blank or placeholder, as terminal reasons
+        # already refuse it. A real unicode spelling and a
+        # null field stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("type", "reason", "finish_reason", "native_finish_reason", "stop_reason"):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "finish_details": {field: bad}, "message": {"content": "answer"}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "finish_details": {field: good}, "message": {"content": "answer"}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
