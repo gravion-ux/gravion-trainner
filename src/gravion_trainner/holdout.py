@@ -67,6 +67,32 @@ def _is_blank_rendering(char: str) -> bool:
     )
 
 
+def _contains_unassigned_or_private_use(value: str) -> bool:
+    # An unassigned or private-use character has
+    # no agreed rendering, so it shows as a box
+    # or blank in listings while comparing as a
+    # different identity, as the dataset loader
+    # and dedupe already name it for case ids.
+    return any(
+        unicodedata.category(char) in ("Cn", "Co") for char in value
+    )
+
+
+def _contains_orphan_mark(value: str) -> bool:
+    # A combining mark with no letter or digit
+    # before it has nothing to combine with, so
+    # it renders on a dotted placeholder or
+    # vanishes in listings while comparing as a
+    # different identity. A mark riding on a
+    # letter stays valid, as the loader and
+    # dedupe already judge it.
+    return any(
+        unicodedata.category(char).startswith("M")
+        and (index == 0 or value[index - 1] in "-_ .")
+        for index, char in enumerate(value)
+    )
+
+
 def _folded_identity(value: str) -> str:
     # Identities fold the way the dataset loader folds
     # case ids and intents (NFC, whitespace runs
@@ -110,6 +136,29 @@ def _validated_cases(cases: Any, label: str) -> list[EvalCase]:
             # naming a case nobody can see.
             raise ValueError(
                 "case id must not contain blank-rendering characters"
+            )
+        if _contains_unassigned_or_private_use(case.case_id):
+            # The loader and dedupe reject an id
+            # carrying an unassigned or private-use
+            # character because it shows as a box
+            # or blank while keying a separate
+            # case: a direct caller gets the same
+            # verdict here instead of a split or
+            # leakage report naming a case nobody
+            # can read.
+            raise ValueError(
+                "case id must not contain unassigned or "
+                "private-use characters"
+            )
+        if _contains_orphan_mark(case.case_id):
+            # The loader and dedupe reject an id
+            # carrying an orphan combining mark
+            # because it renders on a placeholder
+            # or vanishes while keying a separate
+            # case the same way: a direct caller
+            # gets the same verdict here.
+            raise ValueError(
+                "case id must not contain orphan combining marks"
             )
         # Ids compare folded, as the loader compares
         # them: "Case 1" beside "case  1" is one case

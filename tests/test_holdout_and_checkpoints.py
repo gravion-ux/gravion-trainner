@@ -1085,6 +1085,42 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
         self.assertEqual(report["total"], 2)
         self.assertEqual(check_split_leakage(train, holdout), [])
 
+    def test_unassigned_and_orphan_mark_case_ids_are_refused_in_holdout(self):
+        # Regression: the loader and dedupe refuse a
+        # case id carrying an unassigned, private-use
+        # or orphan-mark character, but the holdout
+        # split and leakage check keyed cases on such
+        # an id silently, naming a case that shows as
+        # a box, blank or placeholder in listings.
+        clean = EvalCase(
+            case_id="c2", prompt="beta two",
+            expected_contains=["beta"], intent="chat",
+        )
+        for bad, verdict in (
+            ("c\u03781", "unassigned or private-use"),
+            ("c\ue0001", "unassigned or private-use"),
+            ("c\ufdd01", "unassigned or private-use"),
+            ("\u0301c1", "orphan combining marks"),
+            ("c-\u03011", "orphan combining marks"),
+        ):
+            held = EvalCase(
+                case_id=bad, prompt="alpha one",
+                expected_contains=["alpha"], intent="chat",
+            )
+            with self.assertRaisesRegex(ValueError, verdict):
+                stratified_holdout_split([held, clean])
+            with self.assertRaisesRegex(ValueError, verdict):
+                check_split_leakage([held], [clean])
+        # Real unicode ids, a mark riding on its
+        # letter included, still split and check.
+        hindi = EvalCase(
+            case_id="हिंदी-1", prompt="alpha one",
+            expected_contains=["alpha"], intent="chat",
+        )
+        train, holdout, report = stratified_holdout_split([hindi, clean])
+        self.assertEqual(report["total"], 2)
+        self.assertEqual(check_split_leakage(train, holdout), [])
+
     def test_new_api_is_exported(self):
         for name in (
             "stratified_holdout_split",

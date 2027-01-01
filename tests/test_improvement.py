@@ -6688,6 +6688,55 @@ class RejectedOutputRespacingTests(unittest.TestCase):
             "???",
         )
 
+    def test_unassigned_and_orphan_mark_routes_are_refused(self):
+        # Regression: case identities refuse an
+        # unassigned, private-use or orphan-mark
+        # character by name, but a mistake route
+        # carrying one loaded, fingerprinted and
+        # summarised silently, splitting one route
+        # into two groups that show as a box, blank
+        # or placeholder in listings.
+        clean = {
+            "prompt": "p text",
+            "rejected": "r text",
+            "corrected": "c text",
+            "route": "support",
+        }
+        for bad, verdict in (
+            ("rout\u0378e", "unassigned or private-use"),
+            ("rout\ue000e", "unassigned or private-use"),
+            ("\u0301route", "orphan combining marks"),
+            ("route-\u0301x", "orphan combining marks"),
+        ):
+            record = dict(clean, route=bad)
+            with self.assertRaisesRegex(ValueError, verdict):
+                mistake_fingerprint(record)
+            with self.assertRaisesRegex(ValueError, verdict):
+                summarize_mistakes([record])
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "mistakes.jsonl"
+                path.write_text(
+                    json.dumps(record, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(
+                    ValueError, f"Line 1: route must not contain {verdict}"
+                ):
+                    load_mistakes(path)
+        # Real unicode routes, a mark riding on its
+        # letter included, still load and summarise.
+        hindi = dict(clean, route="हिंदी-route")
+        self.assertEqual(
+            summarize_mistakes([hindi])["by_route"], {"हिंदी-route": 1}
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mistakes.jsonl"
+            path.write_text(
+                json.dumps(hindi, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(load_mistakes(path)[0]["route"], "हिंदी-route")
+
 
 if __name__ == "__main__":
     unittest.main()

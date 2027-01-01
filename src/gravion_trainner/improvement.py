@@ -56,6 +56,32 @@ def _is_blank_rendering(char: str) -> bool:
     )
 
 
+def _contains_unassigned_or_private_use(value: str) -> bool:
+    # An unassigned or private-use character has
+    # no agreed rendering, so it shows as a box
+    # or blank in listings while comparing as a
+    # different identity, as case identities
+    # already reject it by name.
+    return any(
+        unicodedata.category(char) in ("Cn", "Co") for char in value
+    )
+
+
+def _contains_orphan_mark(value: str) -> bool:
+    # A combining mark with no letter or digit
+    # before it has nothing to combine with, so
+    # it renders on a dotted placeholder or
+    # vanishes in listings while comparing as a
+    # different identity. A mark riding on a
+    # letter stays valid, as case identities
+    # already judge it.
+    return any(
+        unicodedata.category(char).startswith("M")
+        and (index == 0 or value[index - 1] in "-_ .")
+        for index, char in enumerate(value)
+    )
+
+
 def _has_visible_text(value: str) -> bool:
     # Whitespace is not the only blank spelling: an
     # invisible-only or blank-rendering-only mistake
@@ -1127,6 +1153,29 @@ def load_mistakes(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Line {line_number}: route must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(route):
+            # An unassigned or private-use character
+            # shows as a box or blank in listings
+            # yet compares as a different route, so
+            # it splits one route into two groups
+            # the same way a blank-rendering
+            # character does, as case identities
+            # already refuse it by name.
+            raise ValueError(
+                f"Line {line_number}: route must not contain "
+                "unassigned or private-use characters"
+            )
+        if _contains_orphan_mark(route):
+            # An orphan combining mark renders on
+            # a placeholder or vanishes in listings
+            # yet compares as a different route,
+            # so it splits one route into two
+            # groups the same way, as case
+            # identities already refuse it.
+            raise ValueError(
+                f"Line {line_number}: route must not contain "
+                "orphan combining marks"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in route):
             # A Cyrillic lookalike letter reads as the
             # Latin letter or digit in listings yet
@@ -1514,6 +1563,31 @@ def _fold_route_name(value: Any) -> str:
         # verdict instead of a fingerprint, dedupe or
         # summary keyed on a route nobody can name.
         raise ValueError("mistake route must not contain blank-rendering characters")
+    if isinstance(value, str) and _contains_unassigned_or_private_use(value):
+        # The loader rejects a route carrying an
+        # unassigned or private-use character
+        # because it splits one route into two
+        # indistinguishable groups the same way:
+        # a direct caller gets the same verdict
+        # instead of a fingerprint, dedupe or
+        # summary keyed on a route nobody can
+        # read.
+        raise ValueError(
+            "mistake route must not contain unassigned or "
+            "private-use characters"
+        )
+    if isinstance(value, str) and _contains_orphan_mark(value):
+        # The loader rejects a route carrying an
+        # orphan combining mark because it
+        # splits one route into two
+        # indistinguishable groups the same
+        # way: a direct caller gets the same
+        # verdict instead of a fingerprint,
+        # dedupe or summary keyed on a route
+        # nobody can name.
+        raise ValueError(
+            "mistake route must not contain orphan combining marks"
+        )
     if isinstance(value, str) and any(
         char in _CYRILLIC_LOOKALIKE_LETTERS for char in value
     ):
