@@ -2601,3 +2601,114 @@ class GravionTrainnerUnencodablePathAndOversizedIntRegressionTests(
                 with contextlib.redirect_stderr(stderr):
                     self.assertEqual(main(argv), 2)
                 self.assertIn(verdict, stderr.getvalue())
+
+
+class GravionTrainnerSurrogateTextRegressionTests(unittest.TestCase):
+    def test_surrogate_model_output_takes_named_verdict(self):
+        # A lone-surrogate output scored as a real
+        # answer and was echoed into evaluate,
+        # dialogue and regression reports, crashing
+        # the first UTF-8 report write with a raw
+        # codec error instead of recording the
+        # responder failure it is.
+        import json
+
+        from gravion_trainner.evaluator import EvalCase
+        from gravion_trainner.improvement import (
+            check_mistake_regressions,
+            dialogue_cross_check,
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, "Model output must not contain lone surrogates"
+        ):
+            gravion_trainner.score_output("hi \ud800", ["hi"])
+
+        class SurrogateClient:
+            model = "fake-1"
+
+            def complete(self, prompt):
+                return "hi \ud800"
+
+        case = EvalCase("c1", "hello friend", ["hi"], "x")
+        with self.assertRaisesRegex(
+            ValueError, "Model output must not contain lone surrogates"
+        ):
+            gravion_trainner.evaluate([case], SurrogateClient())
+        dialogue = dialogue_cross_check(
+            [case],
+            {"a": lambda prompt: "hi \ud800", "b": lambda prompt: "hi"},
+        )
+        self.assertEqual(dialogue["results"][0]["failures"], {"a": "ValueError"})
+        self.assertEqual(dialogue["results"][0]["outputs"]["a"], "")
+        json.dumps(dialogue, ensure_ascii=False).encode("utf-8")
+        regression = check_mistake_regressions(
+            [
+                {
+                    "prompt": "p one",
+                    "rejected": "bad",
+                    "corrected": "good",
+                    "route": "r",
+                }
+            ],
+            lambda prompt: "good \ud800",
+        )
+        self.assertEqual(regression["results"][0]["failure"], "ValueError")
+        self.assertEqual(regression["results"][0]["output"], "")
+        json.dumps(regression, ensure_ascii=False).encode("utf-8")
+        # Real unicode output still scores.
+        self.assertEqual(
+            gravion_trainner.score_output("héllo hi", ["hi"])["score"], 1.0
+        )
+
+    def test_surrogate_case_text_takes_named_verdict(self):
+        # A lone-surrogate prompt or expected phrase
+        # loaded cleanly from JSONL and fingerprinted
+        # for direct callers, then the split write
+        # back to JSONL failed with a raw codec error
+        # and no files, instead of the line verdict.
+        import tempfile
+
+        from gravion_trainner.evaluator import EvalCase, case_fingerprint
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, line, verdict in (
+                (
+                    "prompt.jsonl",
+                    '{"id": "c1", "prompt": "hello \\ud800 friend",'
+                    ' "expected_contains": ["hi"]}\n',
+                    "prompt must not contain lone surrogates",
+                ),
+                (
+                    "expected.jsonl",
+                    '{"id": "c1", "prompt": "hello friend",'
+                    ' "expected_contains": ["h\\ud800i"]}\n',
+                    "expected_contains must not contain lone surrogates",
+                ),
+            ):
+                path = Path(tmp) / name
+                path.write_text(line, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, verdict):
+                    gravion_trainner.load_dataset(path)
+            clean = Path(tmp) / "clean.jsonl"
+            clean.write_text(
+                '{"id": "c1", "prompt": "hello\\u200bfriend",'
+                ' "expected_contains": ["hi"]}\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(len(gravion_trainner.load_dataset(clean)), 1)
+        with self.assertRaisesRegex(
+            ValueError, "case prompt must not contain lone surrogates"
+        ):
+            case_fingerprint(
+                EvalCase("c1", "hello \ud800 friend", ["hi"], "x")
+            )
+        with self.assertRaisesRegex(
+            ValueError, "case expected phrases must not contain lone surrogates"
+        ):
+            case_fingerprint(EvalCase("c1", "hello friend", ["h\ud800i"], "x"))
+        # Invisible-but-encodable prompt text still
+        # fingerprints, as the loader still loads it.
+        self.assertTrue(
+            case_fingerprint(EvalCase("c1", "hello\u200bfriend", ["hi"], "x"))
+        )

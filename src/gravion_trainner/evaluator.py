@@ -1055,6 +1055,18 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         case_id, prompt = raw.get("id"), raw.get("prompt")
         if not isinstance(case_id, str) or not case_id.strip() or not isinstance(prompt, str) or not prompt.strip():
             raise ValueError(f"Line {line_number} requires non-empty string fields id and prompt")
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in prompt):
+            # The prompt is evaluated text and may carry
+            # newlines, but a lone surrogate (a "\ud800"
+            # escape in the JSONL) has no UTF-8 encoding:
+            # it loaded cleanly, then the split write
+            # back to JSONL failed with a raw codec
+            # error and no files, as the endpoint and
+            # local responders already refuse such a
+            # prompt by name. Other invisible text stays.
+            raise ValueError(
+                f"Line {line_number}: prompt must not contain lone surrogates"
+            )
         # Invisible characters are invisible
         # in every listing, so an id carrying one can
         # impersonate a clean id while comparing as a
@@ -1393,6 +1405,20 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
         expected = raw.get("expected_contains", [])
         if not isinstance(expected, list) or not expected or any(not isinstance(item, str) or not item.strip() for item in expected):
             raise ValueError(f"Line {line_number}: expected_contains must be a non-empty list of non-empty strings")
+        if any(
+            0xD800 <= ord(char) <= 0xDFFF
+            for item in expected
+            for char in item
+        ):
+            # A lone-surrogate phrase can never match a
+            # real output and lands in the matched and
+            # missing lists no report write can encode,
+            # as scoring already refuses it: the loader
+            # names its line instead of loading a case
+            # that only fails when it is scored or split.
+            raise ValueError(
+                f"Line {line_number}: expected_contains must not contain lone surrogates"
+            )
         # Fold internal whitespace runs too: "new  york"
         # and "new york" are the same expectation, and
         # scoring already matches them alike.
@@ -1787,6 +1813,14 @@ def case_fingerprint(case: EvalCase) -> str:
         raise ValueError("cases must be eval case records")
     if not isinstance(case.prompt, str) or not case.prompt.strip():
         raise ValueError("case prompt must be a non-empty string")
+    if any(0xD800 <= ord(char) <= 0xDFFF for char in case.prompt):
+        # The loader refuses a lone-surrogate prompt
+        # because no UTF-8 write can encode it: a
+        # direct caller gets the same verdict here
+        # instead of a fingerprint for a case the
+        # split then fails to write back, as the
+        # endpoint prompt already fails by name.
+        raise ValueError("case prompt must not contain lone surrogates")
     if not isinstance(case.intent, str) or not case.intent.strip():
         raise ValueError("case intent must be a non-empty string")
     if any(unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") for char in case.intent):
@@ -2036,6 +2070,19 @@ def case_fingerprint(case: EvalCase) -> str:
     ):
         raise ValueError(
             "case expected phrases must be a non-empty list of non-empty strings"
+        )
+    if any(
+        0xD800 <= ord(char) <= 0xDFFF
+        for item in case.expected_contains
+        for char in item
+    ):
+        # The loader and scoring refuse a lone-
+        # surrogate phrase because it can never match
+        # a real output and no report write can encode
+        # it: a direct caller gets the same verdict
+        # instead of a fingerprint for such a case.
+        raise ValueError(
+            "case expected phrases must not contain lone surrogates"
         )
     folded_expected = [
         " ".join(unicodedata.normalize("NFC", item).split()).casefold()
@@ -2847,6 +2894,16 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
 def score_output(output: str, expected_contains: list[str]) -> dict[str, Any]:
     if not isinstance(output, str):
         raise ValueError("Model output must be a string")
+    if any(0xD800 <= ord(char) <= 0xDFFF for char in output):
+        # A lone-surrogate output is echoed into the
+        # evaluate, dialogue and regression reports, so
+        # it scored as a real answer and then crashed
+        # the first UTF-8 report write with a raw codec
+        # error, as a lone-surrogate phrase already
+        # fails below and a local prediction already
+        # fails in the local responder. Naming it here
+        # records it as the responder failure it is.
+        raise ValueError("Model output must not contain lone surrogates")
     if not isinstance(expected_contains, list) or not expected_contains or any(not isinstance(item, str) or not item.strip() for item in expected_contains):
         raise ValueError("Expected phrases must be a non-empty list of non-empty strings")
     for item in expected_contains:
