@@ -3389,6 +3389,11 @@ def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
             f"message content part {part['type']} is not an object"
         )
     nonblank_fields, text_fields = spec
+    identity_fields = {
+        "image_url": ("url", "detail"),
+        "input_audio": ("format",),
+        "file": ("file_id",),
+    }[part["type"]]
     for text_field in nonblank_fields:
         value = carrier.get(text_field)
         if value is not None and (
@@ -3396,6 +3401,32 @@ def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
         ):
             raise TypeError(
                 f"message content part {part['type']} {text_field} is not text"
+            )
+        if text_field in identity_fields and isinstance(value, str) and (
+            _contains_unassigned_or_private_use(value)
+        ):
+            # A media-part identity carrying an
+            # unassigned or private-use character is
+            # non-blank text yet shows as a box or
+            # blank in listings, so the part cannot
+            # be read or matched, as citation
+            # identities already refuse it by name.
+            # Payload fields stay untouched.
+            raise TypeError(
+                f"message content part {part['type']} {text_field} "
+                "must not contain unassigned or private-use characters"
+            )
+        if text_field in identity_fields and isinstance(value, str) and (
+            _contains_orphan_mark(value)
+        ):
+            # An orphan combining mark in the
+            # media-part identity renders on a dotted
+            # placeholder or vanishes in listings yet
+            # names a different part the same way. A
+            # mark riding on a letter stays valid.
+            raise TypeError(
+                f"message content part {part['type']} {text_field} "
+                "must not contain orphan combining marks"
             )
     for text_field in text_fields:
         value = carrier.get(text_field)
@@ -3453,6 +3484,33 @@ def _validate_content_filter_results(results: Any, where: str) -> None:
                 f"{where} content_filter_results {category} "
                 "severity is not text"
             )
+        if isinstance(severity, str) and (
+            _contains_unassigned_or_private_use(severity)
+        ):
+            # A severity carrying an unassigned or
+            # private-use character is non-blank text
+            # yet shows as a box or blank in listings,
+            # so the filtering state cannot be read,
+            # as terminal reasons already refuse it
+            # by name.
+            raise TypeError(
+                f"{where} content_filter_results {category} "
+                "severity must not contain unassigned or "
+                "private-use characters"
+            )
+        if isinstance(severity, str) and _contains_orphan_mark(
+            severity
+        ):
+            # An orphan combining mark in the severity
+            # renders on a dotted placeholder or
+            # vanishes in listings yet names a
+            # different filtering state the same way.
+            # A mark riding on a letter stays valid.
+            raise TypeError(
+                f"{where} content_filter_results {category} "
+                "severity must not contain orphan "
+                "combining marks"
+            )
         citation = entry.get("citation")
         if citation is not None:
             if not isinstance(citation, dict):
@@ -3468,6 +3526,36 @@ def _validate_content_filter_results(results: Any, where: str) -> None:
                     raise TypeError(
                         f"{where} content_filter_results {category} "
                         f"citation {text_field} is not text"
+                    )
+                if isinstance(value, str) and (
+                    _contains_unassigned_or_private_use(value)
+                ):
+                    # A citation identity carrying an
+                    # unassigned or private-use
+                    # character is non-blank text yet
+                    # shows as a box or blank in
+                    # listings, so the cited source
+                    # cannot be read or matched, as
+                    # citation identities elsewhere
+                    # already refuse it by name.
+                    raise TypeError(
+                        f"{where} content_filter_results {category} "
+                        f"citation {text_field} must not contain "
+                        "unassigned or private-use characters"
+                    )
+                if isinstance(value, str) and _contains_orphan_mark(
+                    value
+                ):
+                    # An orphan combining mark in the
+                    # citation identity renders on a
+                    # dotted placeholder or vanishes in
+                    # listings yet names a different
+                    # source the same way. A mark
+                    # riding on a letter stays valid.
+                    raise TypeError(
+                        f"{where} content_filter_results {category} "
+                        f"citation {text_field} must not contain "
+                        "orphan combining marks"
                     )
     error = results.get("error")
     if error is not None:

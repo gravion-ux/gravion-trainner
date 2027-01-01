@@ -964,6 +964,55 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = {"choices": [{"finish_reason": "stop", "finish_details": {field: good}, "message": {"content": "answer"}}]}
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_media_part_identity_is_not_scored(self):
+        # Regression: a media-part identity field
+        # carrying an unassigned, private-use or orphan
+        # combining mark was non-blank text, so it scored
+        # cleanly behind a part that shows as a box, blank
+        # or placeholder, as citation identities already
+        # refuse it. A real unicode spelling and a null
+        # field stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for part_type, field in (("image_url", "url"), ("image_url", "detail"), ("input_audio", "format"), ("file", "file_id")):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                part = {"type": part_type, part_type: {field: bad}}
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": [{"type": "text", "text": "answer"}, part]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                part = {"type": part_type, part_type: {field: good}}
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": [{"type": "text", "text": "answer"}, part]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_content_filter_identity_is_not_scored(self):
+        # Regression: a content-filter severity or citation
+        # identity carrying an unassigned, private-use or
+        # orphan combining mark was non-blank text, so it
+        # scored cleanly behind a filtering state or cited
+        # source that shows as a box, blank or placeholder,
+        # as terminal reasons and citation identities
+        # already refuse it. A real unicode spelling and a
+        # null field stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for make in (
+            lambda value: {"violence": {"severity": value}},
+            lambda value: {"protected_material_code": {"citation": {"URL": value}}},
+            lambda value: {"protected_material_code": {"citation": {"url": value}}},
+            lambda value: {"protected_material_code": {"citation": {"license": value}}},
+        ):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{**choice, "content_filter_results": make(bad)}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{**choice, "content_filter_results": make(good)}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
