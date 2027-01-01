@@ -344,6 +344,51 @@ class SelectCheckpointTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_checkpoint(self.history, tolerance=-0.1)
 
+    def test_unassigned_private_use_and_orphan_mark_checkpoint_names_rejected(self):
+        # Regression: a checkpoint name carrying an
+        # unassigned, private-use or orphan-mark
+        # character was refused for case identities
+        # yet promoted or kept here, keying a
+        # selection that shows as a box, blank or
+        # placeholder in the decision. History and
+        # current names name it now, while real
+        # unicode names still decide.
+        for bad, pattern in (
+            ("ckpt\u0378-1", "unassigned or private-use"),
+            ("ckpt\ue000-1", "unassigned or private-use"),
+            ("\u0301ckpt", "orphan combining marks"),
+            ("ckpt-\u03011", "orphan combining marks"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                select_checkpoint(
+                    [
+                        {
+                            "name": bad,
+                            "holdout_score": 0.9,
+                            "tests_passed": True,
+                        }
+                    ]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                select_checkpoint(self.history, current=bad)
+        decision = select_checkpoint(
+            [
+                {
+                    "name": "café-1",
+                    "holdout_score": 0.9,
+                    "tests_passed": True,
+                },
+                {
+                    "name": "मॉडल-1",
+                    "holdout_score": 0.8,
+                    "tests_passed": True,
+                },
+            ],
+            current="café-1",
+        )
+        self.assertEqual(decision["decision"], "keep")
+        self.assertEqual(decision["selected"], "café-1")
+
     def test_huge_exponent_decimal_takes_range_verdict_at_once(self):
         # The exact conversion ran before the range
         # check, so a huge-exponent Decimal tolerance

@@ -5691,6 +5691,39 @@ class ImprovementTests(unittest.TestCase):
 
 
 class DialogueTests(unittest.TestCase):
+    def test_unassigned_private_use_and_orphan_mark_responder_names_rejected(self):
+        # Regression: a responder name carrying an
+        # unassigned, private-use or orphan-mark
+        # character was refused for case identities
+        # yet keyed scores here, reporting one
+        # responder as two behind a name that shows
+        # as a box, blank or placeholder. It takes
+        # its named verdict now, while real unicode
+        # responder names still report.
+        cases = [EvalCase("tls", "Explain TLS", ["encryption"])]
+        for bad, pattern in (
+            ("model\u0378-1", "unassigned or private-use"),
+            ("model\ue000-1", "unassigned or private-use"),
+            ("\u0301model", "orphan combining marks"),
+            ("model-\u03011", "orphan combining marks"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                dialogue_cross_check(
+                    cases,
+                    {
+                        bad: lambda prompt: "encryption",
+                        "other": lambda prompt: "encryption",
+                    },
+                )
+        report = dialogue_cross_check(
+            cases,
+            {
+                "café": lambda prompt: "encryption",
+                "मॉडल": lambda prompt: "encryption",
+            },
+        )
+        self.assertEqual(report["responders"], ["café", "मॉडल"])
+
     def test_dialogue_cross_check_folds_responder_names_once(self):
         # The folded responder order was recomputed for
         # every case, refolding every name each time:

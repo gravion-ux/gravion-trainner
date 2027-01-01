@@ -2828,6 +2828,25 @@ def dialogue_cross_check(
             raise ValueError(
                 "Responder names must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(responder_name):
+            # An unassigned or private-use character
+            # shows as a box or blank in the report yet
+            # keys scores separately, so it reports one
+            # responder as two the same way, as case
+            # identities already refuse it by name.
+            raise ValueError(
+                "Responder names must not contain unassigned or "
+                "private-use characters"
+            )
+        if _contains_orphan_mark(responder_name):
+            # An orphan combining mark renders on a
+            # dotted placeholder or vanishes in the
+            # report yet keys scores separately, so it
+            # reports one responder as two the same
+            # way. Real unicode names still report.
+            raise ValueError(
+                "Responder names must not contain orphan combining marks"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in responder_name):
             # A Cyrillic lookalike letter reads as the
             # Latin letter or digit it resembles in the
@@ -3409,6 +3428,27 @@ def select_checkpoint(
         raise ValueError(
             "current must not contain blank-rendering characters"
         )
+    if current is not None and _contains_unassigned_or_private_use(current):
+        # An unassigned or private-use character
+        # shows as a box or blank in the decision yet
+        # keys a different checkpoint identity, as an
+        # invisible character does above and as case
+        # identities already refuse: it otherwise took
+        # the misleading not-in-history verdict, or
+        # matched an equally unreadable history name
+        # and was kept as a selection nobody can read.
+        raise ValueError(
+            "current must not contain unassigned or private-use characters"
+        )
+    if current is not None and _contains_orphan_mark(current):
+        # An orphan combining mark renders on a
+        # dotted placeholder or vanishes in the
+        # decision yet keys a different checkpoint
+        # identity the same way. A mark riding on a
+        # letter stays valid.
+        raise ValueError(
+            "current must not contain orphan combining marks"
+        )
 
     records: list[dict[str, Any]] = []
     seen_names: set[str] = set()
@@ -3442,6 +3482,27 @@ def select_checkpoint(
             raise ValueError(
                 f"checkpoint {index} name must not contain "
                 "blank-rendering characters"
+            )
+        if _contains_unassigned_or_private_use(name):
+            # As with the current name above: an
+            # unassigned or private-use character
+            # passed the strip check and was promoted
+            # as a selection that shows as a box or
+            # blank in the decision while keying a
+            # checkpoint nobody can tell from another.
+            raise ValueError(
+                f"checkpoint {index} name must not contain "
+                "unassigned or private-use characters"
+            )
+        if _contains_orphan_mark(name):
+            # As with the current name above: an
+            # orphan combining mark was promoted as a
+            # selection rendering on a placeholder,
+            # while a mark riding on a letter stays
+            # valid.
+            raise ValueError(
+                f"checkpoint {index} name must not contain "
+                "orphan combining marks"
             )
         if name in seen_names:
             raise ValueError(f"duplicate checkpoint name: {name}")
