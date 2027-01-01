@@ -72,6 +72,34 @@ def _is_blank_rendering(char: str) -> bool:
     )
 
 
+def _contains_unassigned_or_private_use(value: str) -> bool:
+    # An unassigned or private-use character has
+    # no agreed rendering, so it shows as a box
+    # or blank in listings while comparing as a
+    # different identity, impersonating the clean
+    # spelling the same way a blank-rendering
+    # character does, as project identities
+    # already reject them.
+    return any(
+        unicodedata.category(char) in ("Cn", "Co") for char in value
+    )
+
+
+def _contains_orphan_mark(value: str) -> bool:
+    # A combining mark with no letter or digit
+    # before it has nothing to combine with, so
+    # it renders on a dotted placeholder or
+    # vanishes in listings while comparing as a
+    # different identity. A mark riding on a
+    # letter stays valid, as project identities
+    # already judge it.
+    return any(
+        unicodedata.category(char).startswith("M")
+        and (index == 0 or value[index - 1] in "-_ .")
+        for index, char in enumerate(value)
+    )
+
+
 def _contains_fullwidth(value: str) -> bool:
     # A fullwidth letter or digit reads as the ASCII
     # letter or digit in listings yet compares as a
@@ -1086,6 +1114,14 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
             raise ValueError(
                 f"Line {line_number}: id must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(case_id):
+            raise ValueError(
+                f"Line {line_number}: id must not contain unassigned or private-use characters"
+            )
+        if _contains_orphan_mark(case_id):
+            raise ValueError(
+                f"Line {line_number}: id must not contain orphan combining marks"
+            )
         # A Cyrillic lookalike letter reads as
         # the Latin letter or digit it resembles
         # in listings yet compares as a different
@@ -1455,6 +1491,14 @@ def load_dataset(path: str | Path) -> list[EvalCase]:
                     # way.
                     raise ValueError(
                         f"Line {line_number}: {field} must not contain blank-rendering characters"
+                    )
+                if _contains_unassigned_or_private_use(value):
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain unassigned or private-use characters"
+                    )
+                if _contains_orphan_mark(value):
+                    raise ValueError(
+                        f"Line {line_number}: {field} must not contain orphan combining marks"
                     )
                 if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in value):
                     # A Cyrillic lookalike letter reads
@@ -1838,6 +1882,14 @@ def case_fingerprint(case: EvalCase) -> str:
         # into two indistinguishable groups the same
         # way: a direct caller gets the same verdict.
         raise ValueError("case intent must not contain blank-rendering characters")
+    if _contains_unassigned_or_private_use(case.intent):
+        raise ValueError(
+            "case intent must not contain unassigned or private-use characters"
+        )
+    if _contains_orphan_mark(case.intent):
+        raise ValueError(
+            "case intent must not contain orphan combining marks"
+        )
     if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.intent):
         # The loader rejects a Cyrillic lookalike
         # in an intent because it splits one intent
@@ -2205,6 +2257,14 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
             raise ValueError(
                 "case id must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(case.case_id):
+            raise ValueError(
+                "case id must not contain unassigned or private-use characters"
+            )
+        if _contains_orphan_mark(case.case_id):
+            raise ValueError(
+                "case id must not contain orphan combining marks"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.case_id):
             # The loader rejects a Cyrillic lookalike
             # in an id because it can impersonate a
@@ -2537,6 +2597,14 @@ def dedupe_cases(cases: list[EvalCase], near_threshold: float = 0.9) -> tuple[li
         if any(_is_blank_rendering(char) for char in case.intent):
             raise ValueError(
                 f"Case {case.case_id} intent must not contain blank-rendering characters"
+            )
+        if _contains_unassigned_or_private_use(case.intent):
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain unassigned or private-use characters"
+            )
+        if _contains_orphan_mark(case.intent):
+            raise ValueError(
+                f"Case {case.case_id} intent must not contain orphan combining marks"
             )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in case.intent):
             raise ValueError(

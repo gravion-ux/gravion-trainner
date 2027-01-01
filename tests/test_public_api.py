@@ -2712,3 +2712,127 @@ class GravionTrainnerSurrogateTextRegressionTests(unittest.TestCase):
         self.assertTrue(
             case_fingerprint(EvalCase("c1", "hello\u200bfriend", ["hi"], "x"))
         )
+
+
+class GravionTrainnerUnassignedAndOrphanIdentityRegressionTests(
+    unittest.TestCase
+):
+    def test_unassigned_or_private_use_case_identity_refused(self):
+        # An unassigned or private-use character in a
+        # case id or intent loaded, fingerprinted and
+        # deduped cleanly, showing as a box or blank
+        # in listings while comparing as a different
+        # identity, as project identities already
+        # refuse it by name.
+        import tempfile
+
+        from gravion_trainner.evaluator import EvalCase, case_fingerprint
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, line, verdict in (
+                (
+                    "pua-id.jsonl",
+                    '{"id": "c\\ue0001", "prompt": "hello friend",'
+                    ' "expected_contains": ["hi"], "intent": "greet"}\n',
+                    "id must not contain unassigned or private-use",
+                ),
+                (
+                    "unassigned-intent.jsonl",
+                    '{"id": "c1", "prompt": "hello friend",'
+                    ' "expected_contains": ["hi"],'
+                    ' "intent": "greet\\u0378"}\n',
+                    "intent must not contain unassigned or private-use",
+                ),
+                (
+                    "noncharacter-id.jsonl",
+                    '{"id": "c\\ufffe1", "prompt": "hello friend",'
+                    ' "expected_contains": ["hi"], "intent": "greet"}\n',
+                    "id must not contain unassigned or private-use",
+                ),
+            ):
+                path = Path(tmp) / name
+                path.write_text(line, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, verdict):
+                    gravion_trainner.load_dataset(path)
+            clean = Path(tmp) / "clean.jsonl"
+            clean.write_text(
+                '{"id": "caf\\u00e9-1", "prompt": "hello friend",'
+                ' "expected_contains": ["hi"],'
+                ' "intent": "\\u0928\\u092e\\u0938\\u094d\\u0924\\u0947"}\n',
+                encoding="utf-8",
+            )
+            loaded = gravion_trainner.load_dataset(clean)
+            self.assertEqual(loaded[0].case_id, "café-1")
+            self.assertEqual(loaded[0].intent, "नमस्ते")
+        with self.assertRaisesRegex(
+            ValueError, "case intent must not contain unassigned"
+        ):
+            case_fingerprint(
+                EvalCase("c1", "hello friend", ["hi"], "greet\ue000")
+            )
+        with self.assertRaisesRegex(
+            ValueError, "case id must not contain unassigned"
+        ):
+            gravion_trainner.dedupe_cases(
+                [EvalCase("c\ue0001", "hello friend", ["hi"], "greet")]
+            )
+        # Real unicode identities still fingerprint
+        # and dedupe.
+        hindi = EvalCase("नमस्ते-1", "hello friend", ["hi"], "नमस्ते")
+        self.assertTrue(case_fingerprint(hindi))
+        self.assertEqual(
+            len(gravion_trainner.dedupe_cases([hindi])[0]), 1
+        )
+
+    def test_orphan_combining_mark_case_identity_refused(self):
+        # A combining mark with no letter before it
+        # as a whole case id or intent, or after a
+        # separator, loaded and deduped cleanly and
+        # rendered on a dotted placeholder in
+        # listings, as project identities already
+        # refuse it by name.
+        import tempfile
+
+        from gravion_trainner.evaluator import EvalCase, case_fingerprint
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, line, verdict in (
+                (
+                    "orphan-id.jsonl",
+                    '{"id": "\\u0301", "prompt": "hello friend",'
+                    ' "expected_contains": ["hi"], "intent": "greet"}\n',
+                    "id must not contain orphan combining marks",
+                ),
+                (
+                    "orphan-intent.jsonl",
+                    '{"id": "c1", "prompt": "hello friend",'
+                    ' "expected_contains": ["hi"],'
+                    ' "intent": "greet-\\u0301x"}\n',
+                    "intent must not contain orphan combining marks",
+                ),
+            ):
+                path = Path(tmp) / name
+                path.write_text(line, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, verdict):
+                    gravion_trainner.load_dataset(path)
+        with self.assertRaisesRegex(
+            ValueError, "case intent must not contain orphan"
+        ):
+            case_fingerprint(
+                EvalCase("c1", "hello friend", ["hi"], "\u0301")
+            )
+        with self.assertRaisesRegex(
+            ValueError, "intent must not contain orphan"
+        ):
+            gravion_trainner.dedupe_cases(
+                [EvalCase("c1", "hello friend", ["hi"], "greet \u0301x")]
+            )
+        # A mark riding on a letter in a composed
+        # spelling, and Devanagari vowel signs riding
+        # on their letters, still load and score.
+        hindi = EvalCase("नमस्ते-1", "hello friend", ["hi"], "नमस्ते")
+        self.assertTrue(case_fingerprint(hindi))
+        self.assertEqual(
+            gravion_trainner.score_output("héllo hi", ["hi"])["score"],
+            1.0,
+        )
