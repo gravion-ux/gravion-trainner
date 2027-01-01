@@ -17193,6 +17193,73 @@ class EvaluateClientModelTests(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+    def test_unassigned_private_use_or_orphan_mark_model_names_are_refused(self):
+        # Regression: a model name carrying an
+        # unassigned, private-use or orphan combining
+        # mark was accepted by both the evaluate guard
+        # and the endpoint client, filing results
+        # under a model that shows as a box, blank or
+        # placeholder in the report, as case
+        # identities already refuse it by name. A real
+        # unicode model name still runs.
+        calls = []
+        for bad_model in ("model\ue000", "model\u0378", "\u0301model"):
+
+            class BadModelClient:
+                model = bad_model
+
+                def complete(self, prompt):
+                    calls.append(prompt)
+                    return "the expectedphrase appears here"
+
+            case = EvalCase("c1", "say the word", ["expectedphrase"], "chat")
+            with self.assertRaisesRegex(
+                ValueError, "unassigned or private-use|orphan"
+            ):
+                evaluate([case], BadModelClient())
+            with self.assertRaisesRegex(
+                ValueError, "unassigned or private-use|orphan"
+            ):
+                OpenAICompatibleClient(
+                    base_url="http://localhost:9/v1",
+                    model=bad_model,
+                    api_key="k",
+                )
+        self.assertEqual(calls, [])
+        client = OpenAICompatibleClient(
+            base_url="http://localhost:9/v1",
+            model="caf\u00e9-model",
+            api_key="k",
+        )
+        self.assertEqual(client.model, "caf\u00e9-model")
+
+    def test_unassigned_private_use_or_orphan_mark_base_url_is_refused(self):
+        # Regression: an endpoint hostname or path
+        # carrying an unassigned, private-use or
+        # orphan combining mark was accepted, so the
+        # API key would travel to an endpoint that
+        # shows as a box, blank or placeholder in
+        # listings, as case identities already refuse
+        # it by name. A real unicode path still works.
+        for bad_url in (
+            "https://exam\ue000ple.com/v1",
+            "https://example.com/v1\u0378",
+            "https://\u0301example.com/v1",
+            "https://example.com/v1-\u0301x",
+        ):
+            with self.assertRaisesRegex(
+                ValueError, "unassigned or private-use|orphan"
+            ):
+                OpenAICompatibleClient(
+                    base_url=bad_url, model="m", api_key="k"
+                )
+        client = OpenAICompatibleClient(
+            base_url="https://example.com/caf\u00e9",
+            model="m",
+            api_key="k",
+        )
+        self.assertTrue(client.base_url.endswith("caf\u00e9"))
+
     def test_client_rejects_fullwidth_and_compatibility_model_name(self):
         # The evaluate guard already rejects the same
         # names from a duck-typed client, but the

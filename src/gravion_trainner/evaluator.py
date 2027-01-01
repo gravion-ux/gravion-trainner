@@ -3481,6 +3481,25 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "model must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(self.model):
+            # An unassigned or private-use character
+            # shows as a box or blank in listings yet
+            # names a different model at the endpoint,
+            # so it files results under a model nobody
+            # can match, as case identities already
+            # refuse it by name.
+            raise ValueError(
+                "model must not contain unassigned or private-use characters"
+            )
+        if _contains_orphan_mark(self.model):
+            # An orphan combining mark renders on a
+            # dotted placeholder or vanishes in
+            # listings yet names a different model the
+            # same way. A mark riding on a letter
+            # stays valid.
+            raise ValueError(
+                "model must not contain orphan combining marks"
+            )
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in self.model):
             # A Cyrillic lookalike letter reads as the
             # Latin letter or digit it resembles in
@@ -3914,6 +3933,25 @@ class OpenAICompatibleClient:
             raise ValueError(
                 "base_url hostname must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(hostname):
+            # An unassigned or private-use character
+            # in the host shows as a box or blank in
+            # listings yet names a different host, so
+            # the API key would travel to an endpoint
+            # nobody can match to the one stated, as
+            # case identities already refuse it.
+            raise ValueError(
+                "base_url hostname must not contain unassigned or "
+                "private-use characters"
+            )
+        if _contains_orphan_mark(hostname):
+            # An orphan combining mark in the host
+            # renders on a dotted placeholder or
+            # vanishes in listings yet names a
+            # different host the same way.
+            raise ValueError(
+                "base_url hostname must not contain orphan combining marks"
+            )
         if _contains_tilde_impostor(hostname):
             # A tilde-shaped character in the host reads as the home
             # directory marker in listings yet names a different host,
@@ -4302,6 +4340,26 @@ class OpenAICompatibleClient:
         if any(_is_blank_rendering(char) for char in path):
             raise ValueError(
                 "base_url path must not contain blank-rendering characters"
+            )
+        if _contains_unassigned_or_private_use(path):
+            # An unassigned or private-use character
+            # in the path shows as a box or blank in
+            # listings yet routes the request to a
+            # different path, so the API key would
+            # travel to an endpoint nobody can match
+            # to the one stated, as in the hostname.
+            raise ValueError(
+                "base_url path must not contain unassigned or "
+                "private-use characters"
+            )
+        if _contains_orphan_mark(path):
+            # An orphan combining mark in the path
+            # renders on a dotted placeholder or
+            # vanishes in listings yet routes the
+            # request to a different path the same
+            # way. A mark riding on a letter stays.
+            raise ValueError(
+                "base_url path must not contain orphan combining marks"
             )
         if _contains_tilde_impostor(path):
             # A tilde-shaped character in the path reads as the home
@@ -9173,6 +9231,24 @@ def evaluate(
         # results under a different model, so it fails
         # here the same way.
         raise ValueError("Client model name must not contain blank-rendering characters")
+    if isinstance(model_name, str) and _contains_unassigned_or_private_use(model_name):
+        # An unassigned or private-use character in
+        # the model name shows as a box or blank in
+        # the report yet files the results under a
+        # different model, so it fails here the same
+        # way, as the endpoint client now rejects it.
+        raise ValueError(
+            "Client model name must not contain unassigned or "
+            "private-use characters"
+        )
+    if isinstance(model_name, str) and _contains_orphan_mark(model_name):
+        # An orphan combining mark in the model name
+        # renders on a dotted placeholder or vanishes
+        # in the report yet files the results under a
+        # different model the same way.
+        raise ValueError(
+            "Client model name must not contain orphan combining marks"
+        )
     if isinstance(model_name, str) and any(
         char in _CYRILLIC_LOOKALIKE_LETTERS for char in model_name
     ):
