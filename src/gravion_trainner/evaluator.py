@@ -3066,6 +3066,31 @@ def _validate_annotation_inner_fields(
                     not isinstance(value, str) or not value.strip()
                 ):
                     raise TypeError(f"{where} {label} {text_field} is not text")
+                if isinstance(value, str) and (
+                    _contains_unassigned_or_private_use(value)
+                ):
+                    # A citation identity carrying an
+                    # unassigned or private-use character
+                    # is non-blank text yet shows as a box
+                    # or blank in listings, so the cited
+                    # source cannot be read or matched, as
+                    # response and message identities
+                    # already refuse it by name.
+                    raise TypeError(
+                        f"{where} {label} {text_field} must not contain "
+                        "unassigned or private-use characters"
+                    )
+                if isinstance(value, str) and _contains_orphan_mark(value):
+                    # An orphan combining mark in the
+                    # citation identity renders on a
+                    # dotted placeholder or vanishes in
+                    # listings yet names a different
+                    # source the same way. A mark riding
+                    # on a letter stays valid.
+                    raise TypeError(
+                        f"{where} {label} {text_field} must not contain "
+                        "orphan combining marks"
+                    )
             for text_field in ("title", "filename"):
                 value = carrier.get(text_field)
                 if value is not None and not isinstance(value, str):
@@ -8355,6 +8380,31 @@ class OpenAICompatibleClient:
                     # compatible runtimes spell their native
                     # terminal states their own way.
                     raise TypeError("choice native_finish_reason is not text")
+                if isinstance(native_finish_reason, str) and (
+                    _contains_unassigned_or_private_use(native_finish_reason)
+                ):
+                    # A native finish reason carrying an
+                    # unassigned or private-use character
+                    # is non-blank text yet shows as a box
+                    # or blank in listings, so the terminal
+                    # state cannot be read, as response
+                    # identities already refuse it by name.
+                    raise TypeError(
+                        "choice native_finish_reason must not contain "
+                        "unassigned or private-use characters"
+                    )
+                if isinstance(native_finish_reason, str) and (
+                    _contains_orphan_mark(native_finish_reason)
+                ):
+                    # An orphan combining mark in the
+                    # native finish reason renders on a
+                    # dotted placeholder or vanishes in
+                    # listings yet names a different
+                    # terminal state the same way.
+                    raise TypeError(
+                        "choice native_finish_reason must not contain "
+                        "orphan combining marks"
+                    )
                 stop_reason = choice.get("stop_reason")
                 if stop_reason is not None and (
                     not isinstance(stop_reason, str)
@@ -8371,6 +8421,32 @@ class OpenAICompatibleClient:
                     # compatible runtimes spell their terminal
                     # states their own way.
                     raise TypeError("choice stop_reason is not text")
+                if isinstance(stop_reason, str) and (
+                    _contains_unassigned_or_private_use(stop_reason)
+                ):
+                    # A stop reason carrying an unassigned
+                    # or private-use character is non-blank
+                    # text yet shows as a box or blank in
+                    # listings, so the terminal state
+                    # cannot be read, as a malformed
+                    # native finish reason cannot.
+                    raise TypeError(
+                        "choice stop_reason must not contain "
+                        "unassigned or private-use characters"
+                    )
+                if isinstance(stop_reason, str) and _contains_orphan_mark(
+                    stop_reason
+                ):
+                    # An orphan combining mark in the stop
+                    # reason renders on a dotted
+                    # placeholder or vanishes in listings
+                    # yet names a different terminal state
+                    # the same way. A mark riding on a
+                    # letter stays valid.
+                    raise TypeError(
+                        "choice stop_reason must not contain "
+                        "orphan combining marks"
+                    )
                 stop_sequence = choice.get("stop_sequence")
                 if stop_sequence is not None and not isinstance(
                     stop_sequence, str
