@@ -635,6 +635,18 @@ def main(argv: list[str] | None = None) -> int:
                     ) from exc
                 except RecursionError as exc:
                     raise ValueError("Baseline file must contain valid JSON") from exc
+                except ValueError as exc:
+                    # An integer past the int-from-string
+                    # digit limit fails the decode with
+                    # that raw limit error, naming no
+                    # file, as in the weights counter:
+                    # the baseline verdict names it,
+                    # while a repeated key keeps its own.
+                    if str(exc).startswith("JSON object repeats key"):
+                        raise
+                    raise ValueError(
+                        "Baseline file must contain valid JSON"
+                    ) from exc
             report = accuracy_report(records, baseline=baseline)
             payload = {**report, "compact": compact_report(report)}
             output = _write_json(args.output, payload)
@@ -856,6 +868,18 @@ def main(argv: list[str] | None = None) -> int:
                 # JSON either: name the history file
                 # instead of leaking the raw codec error.
                 raise ValueError("History file must contain valid JSON") from exc
+            except ValueError as exc:
+                # An integer past the int-from-string
+                # digit limit fails the decode with that
+                # raw limit error, naming no file, as in
+                # the baseline loader: the history
+                # verdict names it, while a repeated key
+                # keeps its own verdict.
+                if str(exc).startswith("JSON object repeats key"):
+                    raise
+                raise ValueError(
+                    "History file must contain valid JSON"
+                ) from exc
             if isinstance(history, dict):
                 history = history.get("checkpoints")
             decision = select_checkpoint(

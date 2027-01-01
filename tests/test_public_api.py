@@ -2463,3 +2463,141 @@ class GravionTrainnerNonPathArgumentRegressionTests(unittest.TestCase):
         with contextlib.redirect_stdout(stdout):
             self.assertEqual(main(("projects",)), 0)
         self.assertIn("gravion-ai", stdout.getvalue())
+
+
+class GravionTrainnerUnencodablePathAndOversizedIntRegressionTests(
+    unittest.TestCase
+):
+    def test_weights_and_catalog_paths_refuse_unencodable_spellings(self):
+        # Regression: a weights or catalog path carrying
+        # a null byte or a lone surrogate outside the
+        # surrogateescape range leaked a raw embedded-null
+        # or codec error (or a verdict quoting a path no
+        # report write could encode) instead of its own
+        # verdict, while a real non-UTF-8 file name and a
+        # clean missing path still count or report.
+        import os
+        import tempfile
+
+        from gravion_trainner.parameters import (
+            count_parameters_in_json_file,
+        )
+
+        counters = (
+            count_parameters_in_json_file,
+            gravion_trainner.count_parameters_in_npz_file,
+            gravion_trainner.count_catalog_parameters,
+        )
+        for bad in ("a\x00b.json", "\ud800.json", "\udc00.json"):
+            for counter in counters:
+                with self.assertRaisesRegex(
+                    ValueError, "lone surrogates or null bytes"
+                ):
+                    counter(bad)
+            with self.assertRaisesRegex(
+                ValueError, "lone surrogates or null bytes"
+            ):
+                gravion_trainner.count_parameters_in_paths([bad])
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = os.path.join(os.fsencode(tmp), b"w\xff.json")
+            with open(raw, "wb") as handle:
+                handle.write(b'{"w": [1, 2, 3]}')
+            escaped = os.fsdecode(raw)
+            self.assertEqual(count_parameters_in_json_file(escaped), 3)
+            self.assertEqual(
+                gravion_trainner.count_parameters_in_paths([escaped])[
+                    "current_parameters"
+                ],
+                3,
+            )
+            missing = gravion_trainner.count_parameters_in_paths(
+                [os.path.join(tmp, "nope.json")]
+            )
+            self.assertEqual(missing["current_parameters"], 0)
+            self.assertEqual(len(missing["missing"]), 1)
+
+    def test_oversized_integer_json_takes_the_file_verdict(self):
+        # Regression: an integer past the int-from-string
+        # digit limit in a weights, catalog, baseline or
+        # history JSON file leaked that raw limit error
+        # naming no file, as the dataset loader already
+        # wraps it; each file now takes its valid-JSON
+        # verdict, while a repeated key keeps its own
+        # verdict and clean files still count or run.
+        import contextlib
+        import io
+        import os
+        import tempfile
+
+        from gravion_trainner.cli import main
+        from gravion_trainner.parameters import (
+            count_parameters_in_json_file,
+        )
+
+        big = "9" * 5000
+        with tempfile.TemporaryDirectory() as tmp:
+            def write(name, content):
+                path = os.path.join(tmp, name)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(content)
+                return path
+
+            with self.assertRaisesRegex(
+                ValueError, "Weights file must contain valid JSON"
+            ):
+                count_parameters_in_json_file(
+                    write("w.json", '{"w": [' + big + "]}")
+                )
+            with self.assertRaisesRegex(
+                ValueError, "Catalog file must contain valid JSON"
+            ):
+                gravion_trainner.count_catalog_parameters(
+                    write(
+                        "c.json",
+                        '{"models": [{"id": "m",'
+                        ' "parameter_count": ' + big + "}]}",
+                    )
+                )
+            with self.assertRaisesRegex(ValueError, "repeats key"):
+                count_parameters_in_json_file(
+                    write("dup.json", '{"w": [1], "w": [2]}')
+                )
+            self.assertEqual(
+                count_parameters_in_json_file(
+                    write("ok.json", '{"w": [1, 2]}')
+                ),
+                2,
+            )
+            records = write(
+                "r.jsonl",
+                '{"prompt": "hi there", "intent": "greet",'
+                ' "expected_contains": ["hi"], "output": "hi"}\n',
+            )
+            for argv, verdict in (
+                (
+                    [
+                        "accuracy",
+                        "--records",
+                        records,
+                        "--baseline",
+                        write("base.json", '{"x": ' + big + "}"),
+                        "--output",
+                        os.path.join(tmp, "out.json"),
+                    ],
+                    "Baseline file must contain valid JSON",
+                ),
+                (
+                    [
+                        "checkpoint",
+                        "--history",
+                        write("hist.json", '{"x": ' + big + "}"),
+                        "--current",
+                        "a",
+                    ],
+                    "History file must contain valid JSON",
+                ),
+            ):
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    self.assertEqual(main(argv), 2)
+                self.assertIn(verdict, stderr.getvalue())

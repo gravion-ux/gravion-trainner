@@ -1004,6 +1004,24 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return decoded
 
 
+def _reject_unencodable_path(path_text: str, label: str) -> None:
+    # A path carrying a null byte or a lone surrogate
+    # outside the surrogateescape range names no file
+    # any filesystem can hold: left to the open below
+    # it leaked a raw embedded-null or codec error, or
+    # a verdict quoting the path that no report write
+    # could encode. Surrogateescape spellings of real
+    # non-UTF-8 file names (U+DC80..U+DCFF) stay valid.
+    if "\x00" in path_text or any(
+        0xD800 <= ord(char) <= 0xDFFF
+        and not 0xDC80 <= ord(char) <= 0xDCFF
+        for char in path_text
+    ):
+        raise ValueError(
+            f"{label} must not contain lone surrogates or null bytes"
+        )
+
+
 def count_parameters_in_json_file(path: str | Path) -> int:
     """Count parameters stored as numeric leaves in one JSON weights file."""
     if not isinstance(path, (str, os.PathLike)) or not isinstance(
@@ -1014,6 +1032,7 @@ def count_parameters_in_json_file(path: str | Path) -> int:
         # raw TypeError from Path(), as the weights-path
         # counter names its non-path items.
         raise ValueError("Weights path must be a string or path")
+    _reject_unencodable_path(os.fspath(path), "Weights path")
     weights_path = Path(path)
     try:
         decoded = json.loads(
@@ -1031,6 +1050,18 @@ def count_parameters_in_json_file(path: str | Path) -> int:
         # verdict, not leak a RecursionError crash past
         # every ValueError handler.
         raise ValueError(f"Weights file must contain valid JSON: {weights_path}") from exc
+    except ValueError as exc:
+        # An integer past the int-from-string digit
+        # limit fails the decode with that raw limit
+        # error, naming no file: it is not valid stored
+        # JSON for this counter, as the dataset loader
+        # already wraps it with its line verdict. A
+        # repeated key keeps its own verdict above.
+        if str(exc).startswith("JSON object repeats key"):
+            raise
+        raise ValueError(
+            f"Weights file must contain valid JSON: {weights_path}"
+        ) from exc
     total = count_numeric_leaves(decoded)
     if total == 0:
         # A JSON weights file with no numeric leaves
@@ -1764,6 +1795,7 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
         # raw TypeError from Path(), as the JSON weights
         # counter names its non-path argument.
         raise ValueError("Weights path must be a string or path")
+    _reject_unencodable_path(os.fspath(path), "Weights path")
     weights_path = Path(path)
     try:
         with zipfile.ZipFile(weights_path) as archive:
@@ -2232,6 +2264,7 @@ def count_parameters_in_paths(paths: list[str | Path] | tuple[str | Path, ...]) 
             # as a ValueError instead of leaking a raw
             # TypeError from Path().
             raise ValueError(f"Weights path must be a string or path: {raw_path!r}")
+        _reject_unencodable_path(os.fspath(raw_path), "Weights path")
         path = Path(raw_path)
         if path.is_dir():
             # A directory is not a missing file: naming it
@@ -2322,6 +2355,7 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         # raw TypeError from Path(), as the weights
         # counters name their non-path arguments.
         raise ValueError("Catalog path must be a string or path")
+    _reject_unencodable_path(os.fspath(path), "Catalog path")
     catalog_path = Path(path)
     try:
         # A FIFO read blocks forever waiting for a
@@ -2346,6 +2380,17 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
         # fail with the catalog verdict, not leak a
         # RecursionError crash, as with weights JSON.
         raise ValueError(f"Catalog file must contain valid JSON: {catalog_path}") from exc
+    except ValueError as exc:
+        # An integer past the int-from-string digit
+        # limit fails the decode with that raw limit
+        # error, naming no file, as in the weights
+        # counter: the catalog verdict names it, while
+        # a repeated key keeps its own verdict above.
+        if str(exc).startswith("JSON object repeats key"):
+            raise
+        raise ValueError(
+            f"Catalog file must contain valid JSON: {catalog_path}"
+        ) from exc
     models = decoded.get("models", decoded) if isinstance(decoded, dict) else decoded
     if not isinstance(models, list):
         raise ValueError("Catalog must contain a list of models")

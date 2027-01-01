@@ -245,6 +245,24 @@ class GravionLocalTests(unittest.TestCase):
         self.assertEqual(respond("say\u200bhello"), "answer-class")
         self.assertEqual(calls, ["say\u200bhello"])
 
+    def test_unencodable_weights_path_fails_as_local_error(self):
+        # Regression: a weights path carrying a null byte
+        # or a lone surrogate outside the surrogateescape
+        # range took the misleading not-found verdict
+        # quoting a path no report write could encode,
+        # as the weights counters already refuse it,
+        # while a clean missing path still reports
+        # not found.
+        for bad in ("a\x00b.json", "\ud800.json", "\udc00.json"):
+            with self.assertRaisesRegex(
+                GravionLocalError, "lone surrogates or null bytes"
+            ):
+                load_gravion_responder(bad)
+        with self.assertRaisesRegex(
+            GravionLocalError, "weights file not found"
+        ):
+            load_gravion_responder("/nonexistent/weights.json")
+
     def test_deeply_nested_weights_fail_as_local_error(self):
         # Regression: weights nested past the decoder
         # limit leaked a RecursionError instead of the

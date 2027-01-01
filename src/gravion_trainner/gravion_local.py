@@ -205,6 +205,22 @@ def load_gravion_responder(weights_path: str | Path, *,
         # raw TypeError from Path(), as the weights
         # counters name their non-path arguments.
         raise GravionLocalError("weights path must be a string or path")
+    path_text = os.fspath(weights_path)
+    if "\x00" in path_text or any(
+        0xD800 <= ord(char) <= 0xDFFF
+        and not 0xDC80 <= ord(char) <= 0xDCFF
+        for char in path_text
+    ):
+        # A path carrying a null byte or a lone
+        # surrogate outside the surrogateescape range
+        # names no file any filesystem can hold: it
+        # took the misleading not-found verdict quoting
+        # a path no report write could encode, as the
+        # weights counters already refuse it. Real
+        # non-UTF-8 file names stay valid.
+        raise GravionLocalError(
+            "weights path must not contain lone surrogates or null bytes"
+        )
     path = Path(weights_path)
     if not path.is_file():
         raise GravionLocalError(f"weights file not found: {path}")
