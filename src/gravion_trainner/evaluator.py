@@ -4780,6 +4780,33 @@ class OpenAICompatibleClient:
                 # compatible runtimes may send one.
                 raise RuntimeError("Model endpoint returned an error")
             if isinstance(body, dict):
+                def _reject_unreadable_identity(
+                    value: Any, label: str
+                ) -> None:
+                    # A provenance identity carrying an
+                    # unassigned, private-use or
+                    # orphan-mark character is non-blank
+                    # text yet shows as a box, blank or
+                    # placeholder in listings, so the
+                    # reply's provenance cannot be read
+                    # or matched, as case identities and
+                    # the requested model name already
+                    # refuse it by name. A real unicode
+                    # identity, a mark riding on its
+                    # letter included, stays accepted.
+                    if not isinstance(value, str):
+                        return
+                    if _contains_unassigned_or_private_use(value):
+                        raise TypeError(
+                            f"response {label} must not contain "
+                            "unassigned or private-use characters"
+                        )
+                    if _contains_orphan_mark(value):
+                        raise TypeError(
+                            f"response {label} must not contain "
+                            "orphan combining marks"
+                        )
+
                 for identity_field in ("model", "object"):
                     identity = body.get(identity_field)
                     if identity is not None and (
@@ -4800,6 +4827,9 @@ class OpenAICompatibleClient:
                         raise TypeError(
                             f"response {identity_field} identity is not text"
                         )
+                    _reject_unreadable_identity(
+                        identity, f"{identity_field} identity"
+                    )
                 response_id = body.get("id")
                 if response_id is not None and (
                     not isinstance(response_id, str) or not response_id.strip()
@@ -4814,6 +4844,7 @@ class OpenAICompatibleClient:
                     # accepted, as compatible runtimes may
                     # send neither.
                     raise TypeError("response id is not text")
+                _reject_unreadable_identity(response_id, "id")
                 created = body.get("created")
                 if created is not None and (
                     isinstance(created, bool)
@@ -4844,6 +4875,9 @@ class OpenAICompatibleClient:
                     # omitted one, stay accepted, as
                     # compatible runtimes may send neither.
                     raise TypeError("response system_fingerprint is not text")
+                _reject_unreadable_identity(
+                    fingerprint, "system_fingerprint"
+                )
                 service_tier = body.get("service_tier")
                 if service_tier is not None and (
                     not isinstance(service_tier, str)
@@ -4861,6 +4895,7 @@ class OpenAICompatibleClient:
                     # their tiers their own way; a null or
                     # omitted tier stays accepted too.
                     raise TypeError("response service_tier is not text")
+                _reject_unreadable_identity(service_tier, "service_tier")
                 for provenance_field in (
                     "provider",
                     "request_id",
@@ -4885,6 +4920,9 @@ class OpenAICompatibleClient:
                         raise TypeError(
                             f"response {provenance_field} is not text"
                         )
+                    _reject_unreadable_identity(
+                        provenance, provenance_field
+                    )
                 metadata = body.get("metadata")
                 if metadata is not None and not isinstance(metadata, dict):
                     # Metadata that is not an object cannot
@@ -8918,6 +8956,31 @@ class OpenAICompatibleClient:
                     # omitted name, stay accepted, as
                     # compatible runtimes may send neither.
                     raise TypeError("message name is not text")
+                if isinstance(name, str) and (
+                    _contains_unassigned_or_private_use(name)
+                ):
+                    # A speaker name carrying an
+                    # unassigned or private-use
+                    # character is non-blank text yet
+                    # shows as a box or blank in
+                    # listings, so the reply's speaker
+                    # cannot be read, as case
+                    # identities already refuse it.
+                    raise TypeError(
+                        "message name must not contain unassigned or "
+                        "private-use characters"
+                    )
+                if isinstance(name, str) and _contains_orphan_mark(name):
+                    # An orphan combining mark in the
+                    # speaker name renders on a dotted
+                    # placeholder or vanishes in
+                    # listings yet names a different
+                    # speaker the same way. A mark
+                    # riding on a letter stays valid.
+                    raise TypeError(
+                        "message name must not contain orphan "
+                        "combining marks"
+                    )
                 reasoning = message.get("reasoning")
                 if reasoning is not None and not isinstance(reasoning, str):
                     # The reasoning alias carries the same
@@ -8943,6 +9006,32 @@ class OpenAICompatibleClient:
                     # identity, and a null or omitted
                     # field, stay accepted.
                     raise TypeError("message tool_call_id is not text")
+                if isinstance(tool_call_id, str) and (
+                    _contains_unassigned_or_private_use(tool_call_id)
+                ):
+                    # A tool call identity carrying an
+                    # unassigned or private-use
+                    # character is non-blank text yet
+                    # shows as a box or blank in
+                    # listings, so the call cannot be
+                    # matched, as case identities
+                    # already refuse it by name.
+                    raise TypeError(
+                        "message tool_call_id must not contain "
+                        "unassigned or private-use characters"
+                    )
+                if isinstance(tool_call_id, str) and (
+                    _contains_orphan_mark(tool_call_id)
+                ):
+                    # An orphan combining mark in the
+                    # tool call identity renders on a
+                    # dotted placeholder or vanishes
+                    # in listings yet names a
+                    # different call the same way.
+                    raise TypeError(
+                        "message tool_call_id must not contain "
+                        "orphan combining marks"
+                    )
                 reasoning_details = message.get("reasoning_details")
                 if reasoning_details is not None and (
                     not isinstance(reasoning_details, list)

@@ -819,6 +819,55 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = body
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_response_provenance_identity_is_not_scored(self):
+        # Regression: a response provenance identity
+        # (model, object, id, system_fingerprint,
+        # service_tier, provider, request_id or
+        # generation_id) carrying an unassigned,
+        # private-use or orphan combining mark was
+        # non-blank text, so it scored cleanly behind
+        # a provenance that shows as a box, blank or
+        # placeholder, as case identities and the
+        # requested model name already refuse it. A
+        # real unicode identity and a null field stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for field in (
+            "model", "object", "id", "system_fingerprint",
+            "service_tier", "provider", "request_id", "generation_id",
+        ):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {field: bad, "choices": [choice]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", None):
+                self.handler.response_body = {field: good, "choices": [choice]}
+                self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_message_speaker_identity_is_not_scored(self):
+        # Regression: a message name or tool_call_id
+        # carrying an unassigned, private-use or
+        # orphan combining mark was non-blank text, so
+        # it scored cleanly behind a speaker or call
+        # identity that shows as a box, blank or
+        # placeholder, as case identities already
+        # refuse it by name. A real unicode identity
+        # and a null field stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("name", "tool_call_id"):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", field: bad}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", field: good}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
