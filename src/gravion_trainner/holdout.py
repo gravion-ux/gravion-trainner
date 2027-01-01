@@ -51,6 +51,22 @@ def _exact_number(value: Any, name: str) -> Fraction:
     return Fraction(value)
 
 
+def _is_blank_rendering(char: str) -> bool:
+    # Variation selectors, the combining grapheme
+    # joiner and filler letters render as nothing
+    # (or only restyle a neighbour) yet carry mark
+    # or letter categories, as the dataset loader
+    # and dedupe already name them for case ids.
+    code = ord(char)
+    return (
+        char in "\u034f\u115f\u1160\u2800\u3164\uffa0"
+        or 0x180B <= code <= 0x180D
+        or code == 0x180F
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+    )
+
+
 def _folded_identity(value: str) -> str:
     # Identities fold the way the dataset loader folds
     # case ids and intents (NFC, whitespace runs
@@ -83,6 +99,17 @@ def _validated_cases(cases: Any, label: str) -> list[EvalCase]:
             # write can encode.
             raise ValueError(
                 "case id must not contain invisible characters"
+            )
+        if any(_is_blank_rendering(char) for char in case.case_id):
+            # The loader and dedupe reject an id carrying
+            # a blank-rendering character because it
+            # shows as the clean spelling (or as
+            # nothing) while keying a separate case: a
+            # direct caller gets the same verdict here
+            # instead of a split or leakage report
+            # naming a case nobody can see.
+            raise ValueError(
+                "case id must not contain blank-rendering characters"
             )
         # Ids compare folded, as the loader compares
         # them: "Case 1" beside "case  1" is one case

@@ -1030,6 +1030,61 @@ class CliSplitAndCheckpointTests(unittest.TestCase):
             self.assertEqual(decision["decision"], "rollback")
             self.assertEqual(decision["selected"], "ckpt-2")
 
+    def test_blank_rendering_checkpoint_names_are_refused(self):
+        for bad in ("\u3164", "\u2800", "ckpt\ufe0f", "ckpt\u3164"):
+            with self.assertRaisesRegex(
+                ValueError, "name must not contain blank-rendering"
+            ):
+                select_checkpoint(
+                    [{"name": bad, "holdout_score": 0.9,
+                      "tests_passed": True}]
+                )
+            with self.assertRaisesRegex(
+                ValueError, "current must not contain blank-rendering"
+            ):
+                select_checkpoint(
+                    [{"name": "ckpt-1", "holdout_score": 0.9,
+                      "tests_passed": True}],
+                    current=bad,
+                )
+        # A clean hyphenated name still promotes.
+        decision = select_checkpoint(
+            [{"name": "ckpt-1", "holdout_score": 0.9,
+              "tests_passed": True}]
+        )
+        self.assertEqual(decision["selected"], "ckpt-1")
+
+    def test_blank_rendering_case_ids_are_refused_in_holdout(self):
+        clean = EvalCase(
+            case_id="c2", prompt="beta two",
+            expected_contains=["beta"], intent="chat",
+        )
+        for bad in ("\u3164", "\u2800", "c\ufe0f1", "c\u31641"):
+            held = EvalCase(
+                case_id=bad, prompt="alpha one",
+                expected_contains=["alpha"], intent="chat",
+            )
+            with self.assertRaisesRegex(
+                ValueError, "case id must not contain blank-rendering"
+            ):
+                stratified_holdout_split([held, clean])
+            with self.assertRaisesRegex(
+                ValueError, "case id must not contain blank-rendering"
+            ):
+                check_split_leakage([held], [clean])
+        # Clean ids still split and check clean.
+        train, holdout, report = stratified_holdout_split(
+            [
+                EvalCase(
+                    case_id="c1", prompt="alpha one",
+                    expected_contains=["alpha"], intent="chat",
+                ),
+                clean,
+            ]
+        )
+        self.assertEqual(report["total"], 2)
+        self.assertEqual(check_split_leakage(train, holdout), [])
+
     def test_new_api_is_exported(self):
         for name in (
             "stratified_holdout_split",

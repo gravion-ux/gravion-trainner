@@ -3323,6 +3323,18 @@ def select_checkpoint(
         raise ValueError(
             "current must not contain invisible characters"
         )
+    if current is not None and any(
+        _is_blank_rendering(char) for char in current
+    ):
+        # A blank-rendering character shows as nothing
+        # in the decision yet keys a different checkpoint
+        # identity, as an invisible character does above
+        # and as responder names already refuse: a
+        # blank-only current otherwise took the
+        # misleading not-in-history verdict.
+        raise ValueError(
+            "current must not contain blank-rendering characters"
+        )
 
     records: list[dict[str, Any]] = []
     seen_names: set[str] = set()
@@ -3345,6 +3357,17 @@ def select_checkpoint(
             raise ValueError(
                 f"checkpoint {index} name must not contain "
                 "invisible characters"
+            )
+        if any(_is_blank_rendering(char) for char in name):
+            # As with the current name above: a
+            # blank-rendering-only name passed the strip
+            # check and was promoted as a blank
+            # selection, and one beside visible text
+            # impersonates the clean spelling while
+            # keying a separate checkpoint.
+            raise ValueError(
+                f"checkpoint {index} name must not contain "
+                "blank-rendering characters"
             )
         if name in seen_names:
             raise ValueError(f"duplicate checkpoint name: {name}")
