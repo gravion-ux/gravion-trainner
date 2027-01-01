@@ -31,6 +31,32 @@ def _is_blank_rendering(char: str) -> bool:
     )
 
 
+def _contains_unassigned_or_private_use(value: str) -> bool:
+    # An unassigned or private-use character has
+    # no agreed rendering, so it shows as a box
+    # or blank in listings while comparing as a
+    # different identity, as case identities
+    # already reject it by name.
+    return any(
+        unicodedata.category(char) in ("Cn", "Co") for char in value
+    )
+
+
+def _contains_orphan_mark(value: str) -> bool:
+    # A combining mark with no letter or digit
+    # before it has nothing to combine with, so
+    # it renders on a dotted placeholder or
+    # vanishes in listings while comparing as a
+    # different identity. A mark riding on a
+    # letter stays valid, as case identities
+    # already judge it.
+    return any(
+        unicodedata.category(char).startswith("M")
+        and (index == 0 or value[index - 1] in "-_ .")
+        for index, char in enumerate(value)
+    )
+
+
 def _contains_fullwidth(value: str) -> bool:
     # A fullwidth letter or digit reads as the ASCII
     # letter or digit in listings yet compares as a
@@ -957,6 +983,18 @@ def _first_text(record: dict[str, Any], fields: tuple[str, ...], label: str) -> 
                 # intent into two groups the same way
                 # an invisible character does.
                 raise ValueError(f"{label} must not contain blank-rendering characters")
+            if _contains_unassigned_or_private_use(value):
+                # An unassigned or private-use character
+                # shows as a box or blank in listings yet
+                # compares as a different intent, as a
+                # blank-rendering character does above.
+                raise ValueError(f"{label} must not contain unassigned or private-use characters")
+            if _contains_orphan_mark(value):
+                # An orphan combining mark renders on a
+                # placeholder or vanishes in listings yet
+                # compares as a different intent the
+                # same way.
+                raise ValueError(f"{label} must not contain orphan combining marks")
             if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in value):
                 # A Cyrillic lookalike letter reads as
                 # the Latin letter or digit it resembles
@@ -1303,6 +1341,18 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
                 raise ValueError(
                     "baseline intent names must not contain blank-rendering characters"
                 )
+            if _contains_unassigned_or_private_use(name):
+                # An unassigned or private-use character
+                # shows as a box or blank in listings yet
+                # compares as a different intent, as a
+                # blank-rendering character does above.
+                raise ValueError("baseline intent names must not contain unassigned or private-use characters")
+            if _contains_orphan_mark(name):
+                # An orphan combining mark renders on a
+                # placeholder or vanishes in listings yet
+                # compares as a different intent the
+                # same way.
+                raise ValueError("baseline intent names must not contain orphan combining marks")
             if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
                 # A Cyrillic lookalike letter reads as
                 # the Latin letter or digit it resembles
@@ -1688,6 +1738,18 @@ def _baseline_accuracies(baseline: Any) -> dict[str, Fraction]:
             raise ValueError(
                 "baseline intent names must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(name):
+            # An unassigned or private-use character
+            # shows as a box or blank in listings yet
+            # compares as a different intent, as a
+            # blank-rendering character does above.
+            raise ValueError("baseline intent names must not contain unassigned or private-use characters")
+        if _contains_orphan_mark(name):
+            # An orphan combining mark renders on a
+            # placeholder or vanishes in listings yet
+            # compares as a different intent the
+            # same way.
+            raise ValueError("baseline intent names must not contain orphan combining marks")
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
             raise ValueError(
                 "baseline intent names must not contain Cyrillic lookalike impersonator characters"
@@ -2265,6 +2327,18 @@ def _validate_regression_entries(regressions: Any, prefix: str) -> None:
             # blocks promotion under a name nobody can
             # see the same way.
             raise ValueError(f"{prefix} intent must not contain blank-rendering characters")
+        if _contains_unassigned_or_private_use(name):
+            # An unassigned or private-use character
+            # shows as a box or blank in listings yet
+            # compares as a different intent, as a
+            # blank-rendering character does above.
+            raise ValueError(f"{prefix} intent must not contain unassigned or private-use characters")
+        if _contains_orphan_mark(name):
+            # An orphan combining mark renders on a
+            # placeholder or vanishes in listings yet
+            # compares as a different intent the
+            # same way.
+            raise ValueError(f"{prefix} intent must not contain orphan combining marks")
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
             # A Cyrillic lookalike letter reads as the
             # Latin letter or digit it resembles in
@@ -2620,6 +2694,18 @@ def _validate_confusion_pairs(
             raise ValueError(
                 "confusion_pairs labels must not contain blank-rendering characters"
             )
+        if any(_contains_unassigned_or_private_use(label) for label in (expected, predicted)):
+            # An unassigned or private-use character
+            # shows as a box or blank in listings yet
+            # compares as a different label, as a
+            # blank-rendering character does above.
+            raise ValueError("confusion_pairs labels must not contain unassigned or private-use characters")
+        if any(_contains_orphan_mark(label) for label in (expected, predicted)):
+            # An orphan combining mark renders on a
+            # placeholder or vanishes in listings yet
+            # compares as a different label the
+            # same way.
+            raise ValueError("confusion_pairs labels must not contain orphan combining marks")
         if any(
             char in _CYRILLIC_LOOKALIKE_LETTERS
             for label in (expected, predicted)
@@ -3370,6 +3456,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(
                     "per_intent intent names must not contain blank-rendering characters"
                 )
+            if _contains_unassigned_or_private_use(name):
+                # An unassigned or private-use character
+                # shows as a box or blank in listings yet
+                # compares as a different intent, as a
+                # blank-rendering character does above.
+                raise ValueError("per_intent intent names must not contain unassigned or private-use characters")
+            if _contains_orphan_mark(name):
+                # An orphan combining mark renders on a
+                # placeholder or vanishes in listings yet
+                # compares as a different intent the
+                # same way.
+                raise ValueError("per_intent intent names must not contain orphan combining marks")
             if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in name):
                 # A Cyrillic lookalike letter reads as
                 # the Latin letter or digit it resembles
@@ -3849,6 +3947,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_intents must not contain blank-rendering characters"
             )
+        if any(_contains_unassigned_or_private_use(item) for item in weakest_intents):
+            # An unassigned or private-use character
+            # shows as a box or blank in listings yet
+            # compares as a different intent, as a
+            # blank-rendering character does above.
+            raise ValueError("weakest_intents must not contain unassigned or private-use characters")
+        if any(_contains_orphan_mark(item) for item in weakest_intents):
+            # An orphan combining mark renders on a
+            # placeholder or vanishes in listings yet
+            # compares as a different intent the
+            # same way.
+            raise ValueError("weakest_intents must not contain orphan combining marks")
         if any(
             char in _CYRILLIC_LOOKALIKE_LETTERS
             for item in weakest_intents
@@ -4260,6 +4370,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "weakest_route must not contain blank-rendering characters"
             )
+        if _contains_unassigned_or_private_use(weakest_route):
+            # An unassigned or private-use character
+            # shows as a box or blank in listings yet
+            # compares as a different route, as a
+            # blank-rendering character does above.
+            raise ValueError("weakest_route must not contain unassigned or private-use characters")
+        if _contains_orphan_mark(weakest_route):
+            # An orphan combining mark renders on a
+            # placeholder or vanishes in listings yet
+            # compares as a different route the
+            # same way.
+            raise ValueError("weakest_route must not contain orphan combining marks")
         if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in weakest_route):
             # A weakest route carrying a Cyrillic
             # lookalike letter reads as the Latin letter
@@ -4611,6 +4733,18 @@ def compact_report(report: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(
                         "by_route route names must not contain blank-rendering characters"
                     )
+                if _contains_unassigned_or_private_use(route_name):
+                    # An unassigned or private-use character
+                    # shows as a box or blank in listings yet
+                    # compares as a different route, as a
+                    # blank-rendering character does above.
+                    raise ValueError("by_route route names must not contain unassigned or private-use characters")
+                if _contains_orphan_mark(route_name):
+                    # An orphan combining mark renders on a
+                    # placeholder or vanishes in listings yet
+                    # compares as a different route the
+                    # same way.
+                    raise ValueError("by_route route names must not contain orphan combining marks")
                 if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in route_name):
                     # A Cyrillic lookalike letter reads
                     # as the Latin letter or digit it

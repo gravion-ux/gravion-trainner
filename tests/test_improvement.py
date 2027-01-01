@@ -199,6 +199,61 @@ class ParameterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "blank-rendering"):
                     count_parameters_in_npz_file(weights)
 
+    def test_unassigned_private_use_and_orphan_mark_catalog_and_entry_names_rejected(self):
+        # Regression: a catalog model id or weights
+        # archive entry name carrying an unassigned,
+        # private-use or orphan-mark character was
+        # refused for case identities yet counted
+        # cleanly here, keying a model or stored
+        # array that shows as a box, blank or
+        # placeholder in listings and could be
+        # counted twice behind a clean-looking
+        # name. Both counters name it now, while
+        # real unicode ids and entry names still
+        # count.
+        for bad, pattern in (
+            ("model\u0378x", "unassigned or private-use"),
+            ("model\ue000x", "unassigned or private-use"),
+            ("model-\u0301", "orphan combining marks"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                catalog = Path(tmp) / "models.json"
+                catalog.write_text(
+                    json.dumps(
+                        {"models": [{"id": bad, "parameter_count": 10}]}
+                    ),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_catalog_parameters(catalog)
+                weights = Path(tmp) / "weights.npz"
+                with zipfile.ZipFile(weights, "w") as archive:
+                    archive.writestr("w.npy", _npy_bytes("<f8", (2,)))
+                    archive.writestr(bad + ".npy", _npy_bytes("<f8", (2,)))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    count_parameters_in_npz_file(weights)
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "models.json"
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {"id": "हिंदी", "parameter_count": 10},
+                            {"id": "caf\u00e9", "parameter_count": 5},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                count_catalog_parameters(catalog)["catalog_parameters"], 15
+            )
+            weights = Path(tmp) / "weights.npz"
+            with zipfile.ZipFile(weights, "w") as archive:
+                archive.writestr("हिंदी.npy", _npy_bytes("<f8", (2,)))
+                archive.writestr("caf\u00e9.npy", _npy_bytes("<f8", (3,)))
+            self.assertEqual(count_parameters_in_npz_file(weights), 5)
+
     def test_count_parameters_in_npz_rejects_cyrillic_lookalike_entry_name(self):
         # A Cyrillic lookalike letter reads as the
         # Latin letter it resembles in listings yet

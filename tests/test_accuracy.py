@@ -2780,6 +2780,79 @@ class AccuracyCliTests(unittest.TestCase):
         )
         self.assertEqual(report["accuracy"], 1.0)
 
+    def test_unassigned_private_use_and_orphan_mark_intent_names_rejected(self):
+        # Regression: an intent name carrying an
+        # unassigned, private-use or orphan-mark
+        # character was refused for case identities
+        # and mistake routes yet scored, baselined
+        # and compacted cleanly here, splitting one
+        # intent into groups nobody can read in
+        # listings. Record labels, baseline names,
+        # regression entries, confusion pairs and
+        # quoted summaries all name it now, while
+        # real unicode names still score.
+        for bad_intent, pattern in (
+            ("ch\u0378at", "unassigned or private-use"),
+            ("ch\ue000at", "unassigned or private-use"),
+            ("chat-\u0301", "orphan combining marks"),
+        ):
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": bad_intent, "predicted_intent": "chat"}]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": bad_intent}]
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={bad_intent: 1.0},
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                accuracy_report(
+                    [{"expected_intent": "chat", "predicted_intent": "chat"}],
+                    baseline={"per_intent": {bad_intent: {"support": 1, "correct": 1}}},
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                promotion_gate(
+                    {"accuracy": 0.9},
+                    {
+                        "accuracy": 0.95,
+                        "regressions": [{"intent": bad_intent, "drop": 0.1}],
+                    },
+                    tests_passed=True,
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"per_intent": {bad_intent: 0.5}})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"weakest_intents": [bad_intent]})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report({"weakest_route": bad_intent})
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "weakest_route": "chat",
+                        "by_route": {"chat": 1, bad_intent: 1},
+                        "total": 2,
+                    }
+                )
+            with self.assertRaisesRegex(ValueError, pattern):
+                compact_report(
+                    {
+                        "confusion_pairs": [
+                            {"expected": bad_intent, "predicted": "chat", "count": 1}
+                        ],
+                        "total": 1,
+                        "correct": 0,
+                    }
+                )
+        for clean in ("हिंदी", "caf\u00e9", "chat\u0301"):
+            report = accuracy_report(
+                [{"expected_intent": clean, "predicted_intent": clean}]
+            )
+            self.assertEqual(report["accuracy"], 1.0)
+
     def test_dot_slash_whitespace_and_decomposed_intent_names_rejected(self):
         # An intent name is matched across records and
         # reports, so a dot or slash impostor, a

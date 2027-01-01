@@ -39,6 +39,32 @@ def _is_blank_rendering(char: str) -> bool:
     )
 
 
+def _contains_unassigned_or_private_use(value: str) -> bool:
+    # An unassigned or private-use character has
+    # no agreed rendering, so it shows as a box
+    # or blank in listings while comparing as a
+    # different identity, as case identities
+    # already reject it by name.
+    return any(
+        unicodedata.category(char) in ("Cn", "Co") for char in value
+    )
+
+
+def _contains_orphan_mark(value: str) -> bool:
+    # A combining mark with no letter or digit
+    # before it has nothing to combine with, so
+    # it renders on a dotted placeholder or
+    # vanishes in listings while comparing as a
+    # different identity. A mark riding on a
+    # letter stays valid, as case identities
+    # already judge it.
+    return any(
+        unicodedata.category(char).startswith("M")
+        and (index == 0 or value[index - 1] in "-_ .")
+        for index, char in enumerate(value)
+    )
+
+
 # Cyrillic letters that read as the Latin
 # letter or digit they resemble in listings
 # yet compare as a different identity, so a
@@ -1232,6 +1258,20 @@ def _reject_structured_field_name_impostors(field_value: str, name: str) -> None
             "Weights archive entry field name must not contain "
             f"blank-rendering characters: {name}"
         )
+    if _contains_unassigned_or_private_use(field_value):
+        # An unassigned or private-use character
+        # shows as a box or blank in listings yet
+        # compares as a different field, as a
+        # blank-rendering character does above.
+        raise ValueError("Weights archive entry field name must not contain "
+            f"unassigned or private-use characters: {name}")
+    if _contains_orphan_mark(field_value):
+        # An orphan combining mark renders on a
+        # placeholder or vanishes in listings yet
+        # compares as a different field the
+        # same way.
+        raise ValueError("Weights archive entry field name must not contain "
+            f"orphan combining marks: {name}")
     if any(char in _CYRILLIC_LOOKALIKE_LETTERS for char in field_value):
         raise ValueError(
             "Weights archive entry field name must not contain "
@@ -1847,6 +1887,18 @@ def count_parameters_in_npz_file(path: str | Path) -> int:
                     raise ValueError(
                         f"Weights archive entry name must not contain blank-rendering characters: {name}"
                     )
+                if _contains_unassigned_or_private_use(name):
+                    # An unassigned or private-use character
+                    # shows as a box or blank in listings yet
+                    # compares as a different entry, as a
+                    # blank-rendering character does above.
+                    raise ValueError(f"Weights archive entry name must not contain unassigned or private-use characters: {name}")
+                if _contains_orphan_mark(name):
+                    # An orphan combining mark renders on a
+                    # placeholder or vanishes in listings yet
+                    # compares as a different entry the
+                    # same way.
+                    raise ValueError(f"Weights archive entry name must not contain orphan combining marks: {name}")
                 # A Cyrillic lookalike letter reads
                 # as the Latin letter or digit it
                 # resembles in listings yet compares
@@ -2445,6 +2497,18 @@ def count_catalog_parameters(path: str | Path) -> dict[str, Any]:
                     raise ValueError(
                         "Catalog model id must not contain blank-rendering characters"
                     )
+                if _contains_unassigned_or_private_use(entry_id):
+                    # An unassigned or private-use character
+                    # shows as a box or blank in listings yet
+                    # compares as a different model, as a
+                    # blank-rendering character does above.
+                    raise ValueError("Catalog model id must not contain unassigned or private-use characters")
+                if _contains_orphan_mark(entry_id):
+                    # An orphan combining mark renders on a
+                    # placeholder or vanishes in listings yet
+                    # compares as a different model the
+                    # same way.
+                    raise ValueError("Catalog model id must not contain orphan combining marks")
                 # A Cyrillic lookalike letter reads
                 # as the Latin letter or digit it
                 # resembles in listings yet compares
