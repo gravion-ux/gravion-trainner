@@ -1661,6 +1661,65 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [{field: good, "data": "x\ue000"}]}}]}
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_message_audio_title_and_model_are_not_scored(self):
+        # Regression: a message audio title or model that
+        # was not usable text, or carried an unassigned,
+        # private-use or orphan combining mark, was not
+        # checked at all, so it scored cleanly behind a
+        # title or model that shows as a box, blank or
+        # placeholder in listings, as the other message
+        # audio identities already refuse it. A real
+        # unicode spelling and a null field stay accepted,
+        # and the data payload and transcript are
+        # untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("title", "model"):
+            for bad in (123, "", "  ", "x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "audio": {field: bad, "data": "x"}}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("plain", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "audio": {field: good, "data": "x\ue000", "transcript": "x\ue000"}}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_message_image_identity_and_carrier_dimensions_are_not_scored(self):
+        # Regression: a message image url, title, language
+        # or model that was not usable text, or carried an
+        # unassigned, private-use or orphan combining
+        # mark, and an image_url width or height that was
+        # not a positive whole number, were not checked at
+        # all, so they scored cleanly behind an identity
+        # that shows as a box, blank or placeholder in
+        # listings or a dimension that names nothing, as
+        # the other message image identities and dimensions
+        # already refuse them. A real unicode spelling, a
+        # positive whole dimension (spelled as an integer
+        # or an integral float) and null fields stay
+        # accepted, and image payloads are untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("url", "title", "language", "model"):
+            for bad in (123, "", "  ", "x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [{field: bad, "id": "i1"}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("plain", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [{field: good, "data": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+        for field in ("width", "height"):
+            for bad in (0, -1, True, 1.5, "1024", "x\ue000", float("inf"), float("nan"), [], {}):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [{"image_url": {"url": "https://x/y.png", field: bad}}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in (1, 1024, 1024.0, None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [{"image_url": {"url": "https://x/y.png", field: good}, "data": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text

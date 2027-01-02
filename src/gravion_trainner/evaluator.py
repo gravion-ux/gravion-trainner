@@ -9150,7 +9150,7 @@ class OpenAICompatibleClient:
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
                 if isinstance(audio, dict):
-                    for text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role", "data"):
+                    for text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role", "title", "model", "data"):
                         value = audio.get(text_field)
                         if value is not None and (
                             not isinstance(value, str) or not value.strip()
@@ -9167,7 +9167,7 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role", "title", "model") and isinstance(
                             value, str
                         ) and (
                             _contains_unassigned_or_private_use(value)
@@ -9175,8 +9175,9 @@ class OpenAICompatibleClient:
                             # An audio identity, format,
                             # voice, name, language, codec,
                             # mime type, speaker, encoding,
-                            # author, provider, source or
-                            # role carrying an unassigned
+                            # author, provider, source, role,
+                            # title or model carrying an
+                            # unassigned
                             # or private-use character is
                             # non-blank text yet shows as
                             # a box or blank in listings,
@@ -9192,7 +9193,7 @@ class OpenAICompatibleClient:
                                 "contain unassigned or private-use "
                                 "characters"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role", "title", "model") and isinstance(
                             value, str
                         ) and _contains_orphan_mark(value):
                             # An orphan combining mark in the
@@ -9450,7 +9451,8 @@ class OpenAICompatibleClient:
                     # malformed carry images that cannot
                     # be read: an id, name, format, mime
                     # type, author, provider, source,
-                    # role or type that is not usable
+                    # role, url, title, language,
+                    # model or type that is not usable
                     # text, a width or height that is
                     # not a positive whole number, a
                     # carrier that is not a
@@ -9463,7 +9465,7 @@ class OpenAICompatibleClient:
                     # compatible runtimes may send any of
                     # those shapes.
                     for image in images:
-                        for text_field in ("id", "name", "format", "mime_type", "author", "provider", "source", "role"):
+                        for text_field in ("id", "name", "format", "mime_type", "author", "provider", "source", "role", "url", "title", "language", "model"):
                             value = image.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)
@@ -9671,6 +9673,38 @@ class OpenAICompatibleClient:
                                 "must not contain orphan "
                                 "combining marks"
                             )
+                        for dimension_field in ("width", "height"):
+                            dimension = carrier.get(dimension_field)
+                            if dimension is not None and (
+                                isinstance(dimension, bool)
+                                or not isinstance(dimension, (int, float))
+                                or not math.isfinite(dimension)
+                                or dimension <= 0
+                                or not float(dimension).is_integer()
+                            ):
+                                # A carrier width or height
+                                # that is not a positive
+                                # whole number names no
+                                # image dimension at all, as
+                                # a malformed image width or
+                                # height already refuses it
+                                # by name: a zero, negative,
+                                # fractional, boolean, text
+                                # or non-finite dimension
+                                # beside real text scores a
+                                # reply whose image state is
+                                # broken as clean. A positive
+                                # whole dimension (spelled
+                                # as an integer or an
+                                # integral float), and a null
+                                # or omitted field, stay
+                                # accepted, and image
+                                # payloads stay untouched.
+                                raise TypeError(
+                                    "message images image_url "
+                                    f"{dimension_field} is not a "
+                                    f"{dimension_field}"
+                                )
                 reasoning_content = message.get("reasoning_content")
                 if reasoning_content is not None and not isinstance(
                     reasoning_content, str
