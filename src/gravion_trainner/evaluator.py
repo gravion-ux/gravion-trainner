@@ -9238,6 +9238,119 @@ class OpenAICompatibleClient:
                         raise TypeError(
                             "message audio sample_rate is not a sample rate"
                         )
+                    bit_rate = audio.get("bit_rate")
+                    if bit_rate is not None and (
+                        isinstance(bit_rate, bool)
+                        or not isinstance(bit_rate, (int, float))
+                        or not math.isfinite(bit_rate)
+                        or bit_rate <= 0
+                    ):
+                        # A bit rate that is not a positive
+                        # finite number names no encoding
+                        # rate at all, as a malformed
+                        # sample_rate names no playback
+                        # rate: ignoring it beside real
+                        # text scores a reply whose audio
+                        # state is broken as clean. A
+                        # positive rate, and a null or
+                        # omitted field, stay accepted,
+                        # and the data payload and
+                        # transcript stay untouched.
+                        raise TypeError(
+                            "message audio bit_rate is not a bit rate"
+                        )
+                    duration = audio.get("duration")
+                    if duration is not None and (
+                        isinstance(duration, bool)
+                        or not isinstance(duration, (int, float))
+                        or not math.isfinite(duration)
+                        or duration < 0
+                    ):
+                        # A duration that is not a finite
+                        # non-negative number names no
+                        # length at all, as a malformed
+                        # timings duration does not: a
+                        # zero length stays accepted, as
+                        # an empty clip may report one,
+                        # and a null or omitted field
+                        # stays accepted too.
+                        raise TypeError(
+                            "message audio duration is not a duration"
+                        )
+                    for channel_field in ("channel", "channels"):
+                        channel = audio.get(channel_field)
+                        if channel is None:
+                            continue
+                        # A channel state is spelled either
+                        # as a positive count (1, 2) or as
+                        # readable text (mono, stereo, or
+                        # a list of channel names for the
+                        # plural field), so only a value
+                        # that is none of those names no
+                        # channel layout at all: a zero or
+                        # negative count, a boolean, a
+                        # fractional or non-finite number,
+                        # blank or unreadable text, or an
+                        # empty or unreadable name list.
+                        # Ignoring it beside real text
+                        # scores a reply whose audio state
+                        # is broken as clean, as a
+                        # malformed sample_rate does. A
+                        # null or omitted field stays
+                        # accepted, and the data payload
+                        # and transcript stay untouched.
+                        if isinstance(channel, bool):
+                            raise TypeError(
+                                f"message audio {channel_field} "
+                                "is not a channel"
+                            )
+                        if isinstance(channel, int):
+                            if channel <= 0:
+                                raise TypeError(
+                                    f"message audio {channel_field} "
+                                    "is not a channel"
+                                )
+                            continue
+                        if isinstance(channel, str):
+                            if not channel.strip():
+                                raise TypeError(
+                                    f"message audio {channel_field} "
+                                    "is not text"
+                                )
+                            if _contains_unassigned_or_private_use(
+                                channel
+                            ):
+                                raise TypeError(
+                                    f"message audio {channel_field} "
+                                    "must not contain unassigned or "
+                                    "private-use characters"
+                                )
+                            if _contains_orphan_mark(channel):
+                                raise TypeError(
+                                    f"message audio {channel_field} "
+                                    "must not contain orphan "
+                                    "combining marks"
+                                )
+                            continue
+                        if (
+                            channel_field == "channels"
+                            and isinstance(channel, list)
+                            and channel
+                            and all(
+                                isinstance(name, str)
+                                and name.strip()
+                                and not _contains_unassigned_or_private_use(
+                                    name
+                                )
+                                and not _contains_orphan_mark(name)
+                                for name in channel
+                            )
+                        ):
+                            continue
+                        raise TypeError(
+                            f"message audio {channel_field} "
+                            "is not a channel"
+                        )
                 annotations = message.get("annotations")
                 if annotations is not None and (
                     not isinstance(annotations, list)
@@ -9618,8 +9731,9 @@ class OpenAICompatibleClient:
                     # Detail objects whose inner fields are
                     # malformed carry reasoning that cannot
                     # be read: a type, identity, format,
-                    # signature, name, title, language or
-                    # model that is not
+                    # signature, name, title, language,
+                    # model, author, provider, source or
+                    # role that is not
                     # usable text, a
                     # text, summary or data payload that is
                     # not text, or an index that is not a
@@ -9640,6 +9754,10 @@ class OpenAICompatibleClient:
                             "title",
                             "language",
                             "model",
+                            "author",
+                            "provider",
+                            "source",
+                            "role",
                         ):
                             value = detail.get(text_field)
                             if value is not None and (
@@ -9736,8 +9854,8 @@ class OpenAICompatibleClient:
                     # Block objects whose inner fields are
                     # malformed carry thinking that cannot
                     # be read: a type, id, signature, name,
-                    # title, format, language, author or
-                    # provider that is
+                    # title, format, language, author,
+                    # provider, source or role that is
                     # not usable text, or a thinking or
                     # data payload that is not text, names
                     # a broken thinking state, as a
@@ -9747,7 +9865,7 @@ class OpenAICompatibleClient:
                     # accepted, as compatible runtimes may
                     # send any of those shapes.
                     for block in thinking_blocks:
-                        for text_field in ("type", "id", "signature", "name", "title", "format", "language", "author", "provider"):
+                        for text_field in ("type", "id", "signature", "name", "title", "format", "language", "author", "provider", "source", "role"):
                             value = block.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)

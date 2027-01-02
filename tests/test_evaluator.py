@@ -1521,6 +1521,81 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
             self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "audio": {"sample_rate": good, "data": "x\ue000", "transcript": "x\ue000"}}}]}
             self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_reasoning_and_thinking_provenance_are_not_scored(self):
+        # Regression: a reasoning-detail author, provider,
+        # source or role, or a thinking-block source or
+        # role, that was not usable text, or carried an
+        # unassigned, private-use or orphan combining
+        # mark, was not checked at all, so it scored
+        # cleanly behind a provenance that shows as a box,
+        # blank or placeholder in listings, as the other
+        # reasoning-detail and thinking-block identities
+        # already refuse it. A real unicode spelling and a
+        # null field stay accepted, and the text, summary,
+        # thinking and data payloads are untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("author", "provider", "source", "role"):
+            for bad in (123, "", "  ", "x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning_details": [{field: bad, "text": "t"}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("plain", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning_details": [{field: good, "text": "x\ue000", "summary": "x\ue000", "data": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+        for field in ("source", "role"):
+            for bad in (123, "", "  ", "x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "thinking_blocks": [{field: bad, "thinking": "t"}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("plain", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "thinking_blocks": [{field: good, "thinking": "x\ue000", "data": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_message_audio_channel_bit_rate_duration_are_not_scored(self):
+        # Regression: a message audio channel or channels
+        # that named no layout (a zero or negative count, a
+        # boolean, a fractional or non-finite number, blank
+        # or unreadable text, or an empty or unreadable
+        # name list), a bit_rate that was not a positive
+        # finite number, and a duration that was not a
+        # finite non-negative number were not checked at
+        # all, so they scored cleanly behind audio state
+        # that names nothing, as message audio encoding
+        # and sample_rate already refuse it. A positive
+        # count, readable channel text or names, a
+        # positive bit rate, a zero or positive duration
+        # and null fields stay accepted, and the data
+        # payload and transcript are untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        cases = (
+            ("channel",
+             (0, -1, True, 1.5, float("inf"), "", "  ", "x\ue000", "x\u0378", "\u0301x", [], {}),
+             (1, 2, "mono", "stereo", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None)),
+            ("channels",
+             (0, -1, True, 1.5, float("inf"), "", "x\ue000", [], ["left", ""], [123], ["x\ue000"], {}),
+             (1, 2, "stereo", ["left", "right"], ["caf\u00e9-x"], None)),
+            ("bit_rate",
+             (0, -1, True, "128000", "x\ue000", float("inf"), float("nan")),
+             (64000, 128000.0, None)),
+            ("duration",
+             (-1, True, "3.5", "x\ue000", float("inf"), float("nan")),
+             (0, 0.0, 3.5, 12, None)),
+        )
+        for field, bad_values, good_values in cases:
+            for bad in bad_values:
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "audio": {field: bad, "data": "x"}}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in good_values:
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "audio": {field: good, "data": "x\ue000", "transcript": "x\ue000"}}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
