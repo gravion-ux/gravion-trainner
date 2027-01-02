@@ -9596,7 +9596,8 @@ class OpenAICompatibleClient:
                     # Detail objects whose inner fields are
                     # malformed carry reasoning that cannot
                     # be read: a type, identity, format,
-                    # signature, name or title that is not
+                    # signature, name, title, language or
+                    # model that is not
                     # usable text, a
                     # text, summary or data payload that is
                     # not text, or an index that is not a
@@ -9615,6 +9616,8 @@ class OpenAICompatibleClient:
                             "signature",
                             "name",
                             "title",
+                            "language",
+                            "model",
                         ):
                             value = detail.get(text_field)
                             if value is not None and (
@@ -9710,8 +9713,8 @@ class OpenAICompatibleClient:
                 if isinstance(thinking_blocks, list):
                     # Block objects whose inner fields are
                     # malformed carry thinking that cannot
-                    # be read: a type, id, signature, name or
-                    # title that is
+                    # be read: a type, id, signature, name,
+                    # title, format or language that is
                     # not usable text, or a thinking or
                     # data payload that is not text, names
                     # a broken thinking state, as a
@@ -9721,7 +9724,7 @@ class OpenAICompatibleClient:
                     # accepted, as compatible runtimes may
                     # send any of those shapes.
                     for block in thinking_blocks:
-                        for text_field in ("type", "id", "signature", "name", "title"):
+                        for text_field in ("type", "id", "signature", "name", "title", "format", "language"):
                             value = block.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)
