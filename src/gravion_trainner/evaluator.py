@@ -9150,7 +9150,7 @@ class OpenAICompatibleClient:
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
                 if isinstance(audio, dict):
-                    for text_field in ("id", "format", "data"):
+                    for text_field in ("id", "format", "voice", "name", "data"):
                         value = audio.get(text_field)
                         if value is not None and (
                             not isinstance(value, str) or not value.strip()
@@ -9167,28 +9167,30 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
-                        if text_field in ("id", "format") and isinstance(
+                        if text_field in ("id", "format", "voice", "name") and isinstance(
                             value, str
                         ) and (
                             _contains_unassigned_or_private_use(value)
                         ):
-                            # An audio identity or format
-                            # carrying an unassigned or
-                            # private-use character is
-                            # non-blank text yet shows as a
-                            # box or blank in listings, so
-                            # the audio or its encoding
-                            # cannot be read or matched, as
-                            # media-part input-audio format
-                            # already refuses it by name. The
-                            # data payload and transcript
-                            # stay untouched.
+                            # An audio identity, format,
+                            # voice or name carrying an
+                            # unassigned or private-use
+                            # character is non-blank text
+                            # yet shows as a box or blank
+                            # in listings, so the audio,
+                            # its encoding or its named
+                            # voice cannot be read or
+                            # matched, as media-part
+                            # input-audio format already
+                            # refuses it by name. The data
+                            # payload and transcript stay
+                            # untouched.
                             raise TypeError(
                                 f"message audio {text_field} must not "
                                 "contain unassigned or private-use "
                                 "characters"
                             )
-                        if text_field in ("id", "format") and isinstance(
+                        if text_field in ("id", "format", "voice", "name") and isinstance(
                             value, str
                         ) and _contains_orphan_mark(value):
                             # An orphan combining mark in the
@@ -9716,6 +9718,29 @@ class OpenAICompatibleClient:
                                     "message thinking_blocks "
                                     f"{text_field} is not text"
                                 )
+                        block_index = block.get("index")
+                        if block_index is not None and (
+                            isinstance(block_index, bool)
+                            or not isinstance(block_index, int)
+                            or block_index < 0
+                        ):
+                            # A block index that is not a
+                            # non-negative integer (text
+                            # carrying an unassigned,
+                            # private-use or orphan mark
+                            # included) names no place in
+                            # the thinking order, so the
+                            # block cannot be read or
+                            # matched, as a reasoning-
+                            # detail index already refuses
+                            # it by name. A real index and
+                            # a null or omitted field stay
+                            # accepted, and the thinking
+                            # payload stays untouched.
+                            raise TypeError(
+                                "message thinking_blocks index "
+                                "is not an index"
+                            )
             content = message["content"]
             if isinstance(content, str):
                 if not content.strip():
