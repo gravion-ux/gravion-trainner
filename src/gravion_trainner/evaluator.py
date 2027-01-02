@@ -9112,6 +9112,40 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
+                        if text_field == "id" and isinstance(
+                            value, str
+                        ) and (
+                            _contains_unassigned_or_private_use(value)
+                        ):
+                            # An audio identity carrying an
+                            # unassigned or private-use
+                            # character is non-blank text yet
+                            # shows as a box or blank in
+                            # listings, so the audio cannot
+                            # be read or matched, as
+                            # thinking-block identities
+                            # already refuse it by name. The
+                            # data payload and transcript
+                            # stay untouched.
+                            raise TypeError(
+                                "message audio id must not contain "
+                                "unassigned or private-use "
+                                "characters"
+                            )
+                        if text_field == "id" and isinstance(
+                            value, str
+                        ) and _contains_orphan_mark(value):
+                            # An orphan combining mark in the
+                            # audio identity renders on a
+                            # dotted placeholder or vanishes
+                            # in listings yet names
+                            # different audio the same way.
+                            # A mark riding on a letter
+                            # stays valid.
+                            raise TypeError(
+                                "message audio id must not contain "
+                                "orphan combining marks"
+                            )
                     transcript = audio.get("transcript")
                     if transcript is not None and not isinstance(transcript, str):
                         raise TypeError("message audio transcript is not text")
@@ -9206,6 +9240,38 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 "message images type is not text"
                             )
+                        if isinstance(image_type, str) and (
+                            _contains_unassigned_or_private_use(
+                                image_type
+                            )
+                        ):
+                            # An image type carrying an
+                            # unassigned or private-use
+                            # character is non-blank text yet
+                            # shows as a box or blank in
+                            # listings, so the image state
+                            # cannot be read or matched, as
+                            # audio identities already refuse
+                            # it by name.
+                            raise TypeError(
+                                "message images type must not "
+                                "contain unassigned or "
+                                "private-use characters"
+                            )
+                        if isinstance(image_type, str) and (
+                            _contains_orphan_mark(image_type)
+                        ):
+                            # An orphan combining mark in the
+                            # image type renders on a dotted
+                            # placeholder or vanishes in
+                            # listings yet names a different
+                            # image state the same way. A
+                            # mark riding on a letter stays
+                            # valid.
+                            raise TypeError(
+                                "message images type must not "
+                                "contain orphan combining marks"
+                            )
                         carrier = image.get("image_url")
                         if carrier is None:
                             continue
@@ -9219,6 +9285,36 @@ class OpenAICompatibleClient:
                         ):
                             raise TypeError(
                                 "message images image_url url is not text"
+                            )
+                        if isinstance(url, str) and (
+                            _contains_unassigned_or_private_use(url)
+                        ):
+                            # An image url carrying an
+                            # unassigned or private-use
+                            # character is non-blank text yet
+                            # shows as a box or blank in
+                            # listings, so the image cannot
+                            # be read or matched, as
+                            # media-part image identities
+                            # already refuse it by name.
+                            raise TypeError(
+                                "message images image_url url "
+                                "must not contain unassigned or "
+                                "private-use characters"
+                            )
+                        if isinstance(url, str) and (
+                            _contains_orphan_mark(url)
+                        ):
+                            # An orphan combining mark in the
+                            # image url renders on a dotted
+                            # placeholder or vanishes in
+                            # listings yet names a different
+                            # image the same way. A mark
+                            # riding on a letter stays valid.
+                            raise TypeError(
+                                "message images image_url url "
+                                "must not contain orphan "
+                                "combining marks"
                             )
                 reasoning_content = message.get("reasoning_content")
                 if reasoning_content is not None and not isinstance(
