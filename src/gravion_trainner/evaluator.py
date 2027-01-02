@@ -3572,6 +3572,31 @@ def _validate_content_filter_results(results: Any, where: str) -> None:
             raise TypeError(
                 f"{where} content_filter_results error code is not text"
             )
+        if isinstance(code, str) and (
+            _contains_unassigned_or_private_use(code)
+        ):
+            # An error code carrying an unassigned or
+            # private-use character is non-blank text
+            # yet shows as a box or blank in listings,
+            # so the filtering failure cannot be read
+            # or matched, as severity identities
+            # already refuse it by name. The free-text
+            # message stays untouched.
+            raise TypeError(
+                f"{where} content_filter_results error code "
+                "must not contain unassigned or "
+                "private-use characters"
+            )
+        if isinstance(code, str) and _contains_orphan_mark(code):
+            # An orphan combining mark in the error
+            # code renders on a dotted placeholder or
+            # vanishes in listings yet names a
+            # different failure the same way. A mark
+            # riding on a letter stays valid.
+            raise TypeError(
+                f"{where} content_filter_results error code "
+                "must not contain orphan combining marks"
+            )
         message = error.get("message")
         if message is not None and not isinstance(message, str):
             raise TypeError(
@@ -5138,6 +5163,18 @@ class OpenAICompatibleClient:
                                     f"response warnings {text_field} "
                                     "is not text"
                                 )
+                            if text_field == "type":
+                                # The warning type is an
+                                # identity, not free text:
+                                # an unassigned, private-use
+                                # or orphan-mark type shows
+                                # as a box, blank or
+                                # placeholder yet names a
+                                # different warning state.
+                                # The message stays free.
+                                _reject_unreadable_identity(
+                                    value, "warnings type"
+                                )
                         code = entry.get("code")
                         if code is not None and not (
                             (isinstance(code, str) and code.strip())
@@ -5150,6 +5187,13 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 "response warnings code is not a code"
                             )
+                        # A text warning code is likewise an
+                        # identity: refuse the unreadable
+                        # spellings by name, as the type
+                        # above. Numeric codes stay valid.
+                        _reject_unreadable_identity(
+                            code, "warnings code"
+                        )
                 usage = body.get("usage")
                 if usage is not None and not isinstance(usage, dict):
                     # A usage field that is not an object

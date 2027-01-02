@@ -1013,6 +1013,51 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = {"choices": [{**choice, "content_filter_results": make(good)}]}
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_content_filter_error_code_is_not_scored(self):
+        # Regression: a content-filter error code carrying
+        # an unassigned, private-use or orphan combining
+        # mark was non-blank text, so it scored cleanly
+        # behind a filtering failure that shows as a box,
+        # blank or placeholder, as severity identities
+        # already refuse it. A real unicode spelling, a
+        # numeric code and a null field stay accepted, and
+        # the free-text message is untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for bad in ("x\ue000", "x\u0378", "\u0301x"):
+            self.handler.response_body = {"choices": [{**choice, "content_filter_results": {"error": {"code": bad, "message": "failed"}}}]}
+            with self.assertRaisesRegex(
+                RuntimeError, "unexpected chat-completions"
+            ):
+                client.complete("hello")
+        for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", 7, None):
+            self.handler.response_body = {"choices": [{**choice, "content_filter_results": {"error": {"code": good, "message": "x\ue000"}}}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_warning_identity_is_not_scored(self):
+        # Regression: a warning type or text code carrying
+        # an unassigned, private-use or orphan combining
+        # mark was non-blank text, so it scored cleanly
+        # behind a warning state that shows as a box,
+        # blank or placeholder, as provenance identities
+        # already refuse it. A real unicode spelling, a
+        # numeric code and a null field stay accepted, and
+        # the free-text message is untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        choice = {"finish_reason": "stop", "message": {"content": "answer"}}
+        for field in ("type", "code"):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"warnings": [{field: bad}], "choices": [choice]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"warnings": [{field: good, "message": "x\ue000"}], "choices": [choice]}
+                self.assertEqual(client.complete("hello"), "answer")
+        self.handler.response_body = {"warnings": [{"code": 7}], "choices": [choice]}
+        self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
