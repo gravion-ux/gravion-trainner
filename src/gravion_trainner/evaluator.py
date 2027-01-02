@@ -9372,6 +9372,42 @@ class OpenAICompatibleClient:
                                     "message reasoning_details "
                                     f"{text_field} is not text"
                                 )
+                            if isinstance(value, str) and (
+                                _contains_unassigned_or_private_use(value)
+                            ):
+                                # A reasoning-detail identity
+                                # carrying an unassigned or
+                                # private-use character is
+                                # non-blank text yet shows as
+                                # a box or blank in listings,
+                                # so the detail cannot be read
+                                # or matched, as message and
+                                # citation identities already
+                                # refuse it by name. The text,
+                                # summary and data payloads
+                                # stay untouched.
+                                raise TypeError(
+                                    "message reasoning_details "
+                                    f"{text_field} must not contain "
+                                    "unassigned or private-use "
+                                    "characters"
+                                )
+                            if isinstance(value, str) and (
+                                _contains_orphan_mark(value)
+                            ):
+                                # An orphan combining mark in
+                                # the reasoning-detail identity
+                                # renders on a dotted
+                                # placeholder or vanishes in
+                                # listings yet names a
+                                # different detail the same
+                                # way. A mark riding on a
+                                # letter stays valid.
+                                raise TypeError(
+                                    "message reasoning_details "
+                                    f"{text_field} must not contain "
+                                    "orphan combining marks"
+                                )
                         for text_field in ("text", "summary", "data"):
                             value = detail.get(text_field)
                             if value is not None and not isinstance(
@@ -9440,6 +9476,42 @@ class OpenAICompatibleClient:
                                 raise TypeError(
                                     "message thinking_blocks "
                                     f"{text_field} is not text"
+                                )
+                            if isinstance(value, str) and (
+                                _contains_unassigned_or_private_use(value)
+                            ):
+                                # A thinking-block identity
+                                # carrying an unassigned or
+                                # private-use character is
+                                # non-blank text yet shows as
+                                # a box or blank in listings,
+                                # so the block cannot be read
+                                # or matched, as reasoning-
+                                # detail identities already
+                                # refuse it by name. The
+                                # thinking and data payloads
+                                # stay untouched.
+                                raise TypeError(
+                                    "message thinking_blocks "
+                                    f"{text_field} must not contain "
+                                    "unassigned or private-use "
+                                    "characters"
+                                )
+                            if isinstance(value, str) and (
+                                _contains_orphan_mark(value)
+                            ):
+                                # An orphan combining mark in
+                                # the thinking-block identity
+                                # renders on a dotted
+                                # placeholder or vanishes in
+                                # listings yet names a
+                                # different block the same
+                                # way. A mark riding on a
+                                # letter stays valid.
+                                raise TypeError(
+                                    "message thinking_blocks "
+                                    f"{text_field} must not contain "
+                                    "orphan combining marks"
                                 )
                         for text_field in ("thinking", "data"):
                             value = block.get(text_field)

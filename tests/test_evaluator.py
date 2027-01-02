@@ -1058,6 +1058,48 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
         self.handler.response_body = {"warnings": [{"code": 7}], "choices": [choice]}
         self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_reasoning_detail_identity_is_not_scored(self):
+        # Regression: a reasoning-detail type, id, format or
+        # signature carrying an unassigned, private-use or
+        # orphan combining mark was non-blank text, so it
+        # scored cleanly behind a detail that shows as a
+        # box, blank or placeholder, as message identities
+        # already refuse it. A real unicode spelling and a
+        # null field stay accepted, and the text payload is
+        # untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("type", "id", "format", "signature"):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning_details": [{field: bad, "text": "thinking"}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning_details": [{field: good, "text": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_thinking_block_identity_is_not_scored(self):
+        # Regression: a thinking-block type or signature
+        # carrying an unassigned, private-use or orphan
+        # combining mark was non-blank text, so it scored
+        # cleanly behind a block that shows as a box, blank
+        # or placeholder, as reasoning-detail identities
+        # already refuse it. A real unicode spelling and a
+        # null field stay accepted, and the thinking
+        # payload is untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("type", "signature"):
+            for bad in ("x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "thinking_blocks": [{field: bad, "thinking": "t"}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "thinking_blocks": [{field: good, "thinking": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
