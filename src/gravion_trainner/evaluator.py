@@ -9150,7 +9150,7 @@ class OpenAICompatibleClient:
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
                 if isinstance(audio, dict):
-                    for text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "data"):
+                    for text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "data"):
                         value = audio.get(text_field)
                         if value is not None and (
                             not isinstance(value, str) or not value.strip()
@@ -9167,21 +9167,22 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding") and isinstance(
                             value, str
                         ) and (
                             _contains_unassigned_or_private_use(value)
                         ):
                             # An audio identity, format,
                             # voice, name, language, codec,
-                            # mime type or speaker carrying
+                            # mime type, speaker or encoding
+                            # carrying
                             # an unassigned or private-use
                             # character is non-blank text
                             # yet shows as a box or blank
                             # in listings, so the audio,
                             # its encoding, named voice,
-                            # language, codec or speaker
-                            # cannot be read or
+                            # language, codec, speaker or
+                            # encoding cannot be read or
                             # matched, as media-part
                             # input-audio format already
                             # refuses it by name. The data
@@ -9192,7 +9193,7 @@ class OpenAICompatibleClient:
                                 "contain unassigned or private-use "
                                 "characters"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding") and isinstance(
                             value, str
                         ) and _contains_orphan_mark(value):
                             # An orphan combining mark in the
@@ -9216,6 +9217,27 @@ class OpenAICompatibleClient:
                         or expires_at < 0
                     ):
                         raise TypeError("message audio expires_at is not a timestamp")
+                    sample_rate = audio.get("sample_rate")
+                    if sample_rate is not None and (
+                        isinstance(sample_rate, bool)
+                        or not isinstance(sample_rate, (int, float))
+                        or not math.isfinite(sample_rate)
+                        or sample_rate <= 0
+                    ):
+                        # A sample rate that is not a
+                        # positive finite number names no
+                        # playback rate at all, as a
+                        # malformed expires_at names no
+                        # expiry: ignoring it beside real
+                        # text scores a reply whose audio
+                        # state is broken as clean. A
+                        # positive rate, and a null or
+                        # omitted field, stay accepted,
+                        # and the data payload and
+                        # transcript stay untouched.
+                        raise TypeError(
+                            "message audio sample_rate is not a sample rate"
+                        )
                 annotations = message.get("annotations")
                 if annotations is not None and (
                     not isinstance(annotations, list)
@@ -9714,7 +9736,8 @@ class OpenAICompatibleClient:
                     # Block objects whose inner fields are
                     # malformed carry thinking that cannot
                     # be read: a type, id, signature, name,
-                    # title, format or language that is
+                    # title, format, language, author or
+                    # provider that is
                     # not usable text, or a thinking or
                     # data payload that is not text, names
                     # a broken thinking state, as a
@@ -9724,7 +9747,7 @@ class OpenAICompatibleClient:
                     # accepted, as compatible runtimes may
                     # send any of those shapes.
                     for block in thinking_blocks:
-                        for text_field in ("type", "id", "signature", "name", "title", "format", "language"):
+                        for text_field in ("type", "id", "signature", "name", "title", "format", "language", "author", "provider"):
                             value = block.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)
