@@ -9150,7 +9150,7 @@ class OpenAICompatibleClient:
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
                 if isinstance(audio, dict):
-                    for text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "data"):
+                    for text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role", "data"):
                         value = audio.get(text_field)
                         if value is not None and (
                             not isinstance(value, str) or not value.strip()
@@ -9167,22 +9167,21 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role") and isinstance(
                             value, str
                         ) and (
                             _contains_unassigned_or_private_use(value)
                         ):
                             # An audio identity, format,
                             # voice, name, language, codec,
-                            # mime type, speaker or encoding
-                            # carrying
-                            # an unassigned or private-use
-                            # character is non-blank text
-                            # yet shows as a box or blank
-                            # in listings, so the audio,
-                            # its encoding, named voice,
-                            # language, codec, speaker or
-                            # encoding cannot be read or
+                            # mime type, speaker, encoding,
+                            # author, provider, source or
+                            # role carrying an unassigned
+                            # or private-use character is
+                            # non-blank text yet shows as
+                            # a box or blank in listings,
+                            # so the audio or its
+                            # provenance cannot be read or
                             # matched, as media-part
                             # input-audio format already
                             # refuses it by name. The data
@@ -9193,7 +9192,7 @@ class OpenAICompatibleClient:
                                 "contain unassigned or private-use "
                                 "characters"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "encoding", "author", "provider", "source", "role") and isinstance(
                             value, str
                         ) and _contains_orphan_mark(value):
                             # An orphan combining mark in the
@@ -9351,6 +9350,38 @@ class OpenAICompatibleClient:
                             f"message audio {channel_field} "
                             "is not a channel"
                         )
+                    for size_field, size_label in (
+                        ("size", "a size"),
+                        ("bytes", "a byte count"),
+                    ):
+                        size_value = audio.get(size_field)
+                        if size_value is not None and (
+                            isinstance(size_value, bool)
+                            or not isinstance(size_value, (int, float))
+                            or not math.isfinite(size_value)
+                            or size_value <= 0
+                            or not float(size_value).is_integer()
+                        ):
+                            # A size or byte count that is
+                            # not a positive whole number
+                            # names no payload length at
+                            # all, as a malformed bit_rate
+                            # names no encoding rate: a
+                            # zero, negative, fractional,
+                            # boolean, text or non-finite
+                            # count beside real text scores
+                            # a reply whose audio state is
+                            # broken as clean. A positive
+                            # whole count (spelled as an
+                            # integer or an integral
+                            # float), and a null or omitted
+                            # field, stay accepted, and the
+                            # data payload and transcript
+                            # stay untouched.
+                            raise TypeError(
+                                f"message audio {size_field} "
+                                f"is not {size_label}"
+                            )
                 annotations = message.get("annotations")
                 if annotations is not None and (
                     not isinstance(annotations, list)
@@ -9418,8 +9449,11 @@ class OpenAICompatibleClient:
                     # Image objects whose inner fields are
                     # malformed carry images that cannot
                     # be read: an id, name, format, mime
-                    # type or type that is not usable
-                    # text, a carrier that is not a
+                    # type, author, provider, source,
+                    # role or type that is not usable
+                    # text, a width or height that is
+                    # not a positive whole number, a
+                    # carrier that is not a
                     # non-empty object, or a url that is
                     # not usable text names a broken
                     # image state, as a malformed images
@@ -9429,7 +9463,7 @@ class OpenAICompatibleClient:
                     # compatible runtimes may send any of
                     # those shapes.
                     for image in images:
-                        for text_field in ("id", "name", "format", "mime_type"):
+                        for text_field in ("id", "name", "format", "mime_type", "author", "provider", "source", "role"):
                             value = image.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)
@@ -9519,6 +9553,38 @@ class OpenAICompatibleClient:
                                 "message images type must not "
                                 "contain orphan combining marks"
                             )
+                        for dimension_field in ("width", "height"):
+                            dimension = image.get(dimension_field)
+                            if dimension is not None and (
+                                isinstance(dimension, bool)
+                                or not isinstance(dimension, (int, float))
+                                or not math.isfinite(dimension)
+                                or dimension <= 0
+                                or not float(dimension).is_integer()
+                            ):
+                                # A width or height that is
+                                # not a positive whole
+                                # number names no image
+                                # dimension at all, as a
+                                # malformed audio size names
+                                # no payload length: a zero,
+                                # negative, fractional,
+                                # boolean, text or
+                                # non-finite dimension beside
+                                # real text scores a reply
+                                # whose image state is broken
+                                # as clean. A positive whole
+                                # dimension (spelled as an
+                                # integer or an integral
+                                # float), and a null or
+                                # omitted field, stay
+                                # accepted, and image
+                                # payloads stay untouched.
+                                raise TypeError(
+                                    "message images "
+                                    f"{dimension_field} is not a "
+                                    f"{dimension_field}"
+                                )
                         carrier = image.get("image_url")
                         if carrier is None:
                             continue
