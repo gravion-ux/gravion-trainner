@@ -9150,7 +9150,7 @@ class OpenAICompatibleClient:
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
                 if isinstance(audio, dict):
-                    for text_field in ("id", "data"):
+                    for text_field in ("id", "format", "data"):
                         value = audio.get(text_field)
                         if value is not None and (
                             not isinstance(value, str) or not value.strip()
@@ -9167,27 +9167,28 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
-                        if text_field == "id" and isinstance(
+                        if text_field in ("id", "format") and isinstance(
                             value, str
                         ) and (
                             _contains_unassigned_or_private_use(value)
                         ):
-                            # An audio identity carrying an
-                            # unassigned or private-use
-                            # character is non-blank text yet
-                            # shows as a box or blank in
-                            # listings, so the audio cannot
-                            # be read or matched, as
-                            # thinking-block identities
-                            # already refuse it by name. The
+                            # An audio identity or format
+                            # carrying an unassigned or
+                            # private-use character is
+                            # non-blank text yet shows as a
+                            # box or blank in listings, so
+                            # the audio or its encoding
+                            # cannot be read or matched, as
+                            # media-part input-audio format
+                            # already refuses it by name. The
                             # data payload and transcript
                             # stay untouched.
                             raise TypeError(
-                                "message audio id must not contain "
-                                "unassigned or private-use "
+                                f"message audio {text_field} must not "
+                                "contain unassigned or private-use "
                                 "characters"
                             )
-                        if text_field == "id" and isinstance(
+                        if text_field in ("id", "format") and isinstance(
                             value, str
                         ) and _contains_orphan_mark(value):
                             # An orphan combining mark in the
@@ -9198,8 +9199,8 @@ class OpenAICompatibleClient:
                             # A mark riding on a letter
                             # stays valid.
                             raise TypeError(
-                                "message audio id must not contain "
-                                "orphan combining marks"
+                                f"message audio {text_field} must not "
+                                "contain orphan combining marks"
                             )
                     transcript = audio.get("transcript")
                     if transcript is not None and not isinstance(transcript, str):
@@ -9650,7 +9651,7 @@ class OpenAICompatibleClient:
                 if isinstance(thinking_blocks, list):
                     # Block objects whose inner fields are
                     # malformed carry thinking that cannot
-                    # be read: a type or signature that is
+                    # be read: a type, id or signature that is
                     # not usable text, or a thinking or
                     # data payload that is not text, names
                     # a broken thinking state, as a
@@ -9660,7 +9661,7 @@ class OpenAICompatibleClient:
                     # accepted, as compatible runtimes may
                     # send any of those shapes.
                     for block in thinking_blocks:
-                        for text_field in ("type", "signature"):
+                        for text_field in ("type", "id", "signature"):
                             value = block.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)
