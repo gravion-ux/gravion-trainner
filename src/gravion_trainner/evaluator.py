@@ -9282,16 +9282,65 @@ class OpenAICompatibleClient:
                 if isinstance(images, list):
                     # Image objects whose inner fields are
                     # malformed carry images that cannot
-                    # be read: a type that is not usable
-                    # text, a carrier that is not a
-                    # non-empty object, or a url that is
-                    # not usable text names a broken image
-                    # state, as a malformed images list
-                    # itself does. Valid, null and omitted
-                    # inner fields and unknown extra fields
-                    # stay accepted, as compatible runtimes
-                    # may send any of those shapes.
+                    # be read: an id, name or type that is
+                    # not usable text, a carrier that is
+                    # not a non-empty object, or a url that
+                    # is not usable text names a broken
+                    # image state, as a malformed images
+                    # list itself does. Valid, null and
+                    # omitted inner fields and unknown
+                    # extra fields stay accepted, as
+                    # compatible runtimes may send any of
+                    # those shapes.
                     for image in images:
+                        for text_field in ("id", "name"):
+                            value = image.get(text_field)
+                            if value is not None and (
+                                not isinstance(value, str)
+                                or not value.strip()
+                            ):
+                                raise TypeError(
+                                    "message images "
+                                    f"{text_field} is not text"
+                                )
+                            if isinstance(value, str) and (
+                                _contains_unassigned_or_private_use(
+                                    value
+                                )
+                            ):
+                                # An image identity or name
+                                # carrying an unassigned or
+                                # private-use character is
+                                # non-blank text yet shows as
+                                # a box or blank in listings,
+                                # so the image cannot be read
+                                # or matched, as audio
+                                # identities already refuse
+                                # it by name. Image payloads
+                                # stay untouched.
+                                raise TypeError(
+                                    "message images "
+                                    f"{text_field} must not "
+                                    "contain unassigned or "
+                                    "private-use characters"
+                                )
+                            if isinstance(value, str) and (
+                                _contains_orphan_mark(value)
+                            ):
+                                # An orphan combining mark in
+                                # the image identity or name
+                                # renders on a dotted
+                                # placeholder or vanishes in
+                                # listings yet names a
+                                # different image the same
+                                # way. A mark riding on a
+                                # letter stays valid.
+                                raise TypeError(
+                                    "message images "
+                                    f"{text_field} must not "
+                                    "contain orphan combining "
+                                    "marks"
+                                )
                         image_type = image.get("type")
                         if image_type is not None and (
                             not isinstance(image_type, str)
@@ -9543,8 +9592,9 @@ class OpenAICompatibleClient:
                 if isinstance(reasoning_details, list):
                     # Detail objects whose inner fields are
                     # malformed carry reasoning that cannot
-                    # be read: a type, identity, format or
-                    # signature that is not usable text, a
+                    # be read: a type, identity, format,
+                    # signature, name or title that is not
+                    # usable text, a
                     # text, summary or data payload that is
                     # not text, or an index that is not a
                     # non-negative integer names a broken
@@ -9560,6 +9610,8 @@ class OpenAICompatibleClient:
                             "id",
                             "format",
                             "signature",
+                            "name",
+                            "title",
                         ):
                             value = detail.get(text_field)
                             if value is not None and (

@@ -1329,6 +1329,51 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "audio": {"id": "a1", field: good, "data": "x\ue000", "transcript": "x\ue000"}}}]}
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_reasoning_detail_name_and_title_are_not_scored(self):
+        # Regression: a reasoning-detail name or title that
+        # was not usable text, or carried an unassigned,
+        # private-use or orphan combining mark, was not
+        # checked at all, so it scored cleanly behind a
+        # named detail that shows as a box, blank or
+        # placeholder, as reasoning-detail type, id, format
+        # and signature and thinking-block name and title
+        # already refuse it. A real unicode spelling and a
+        # null field stay accepted, and the text payload is
+        # untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("name", "title"):
+            for bad in (123, "", "  ", "x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning_details": [{field: bad, "text": "t"}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("plan", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "reasoning_details": [{field: good, "text": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_message_image_id_and_name_are_not_scored(self):
+        # Regression: a message image id or name that was
+        # not usable text, or carried an unassigned,
+        # private-use or orphan combining mark, was not
+        # checked at all, so it scored cleanly behind an
+        # image that shows as a box, blank or placeholder
+        # in listings, as message audio id and name already
+        # refuse it. A real unicode spelling and a null
+        # field stay accepted, and the image payload is
+        # untouched.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for field in ("id", "name"):
+            for bad in (123, "", "  ", "x\ue000", "x\u0378", "\u0301x"):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [{field: bad, "type": "image_url", "image_url": {"url": "https://example.com/a.png"}}]}}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+            for good in ("img-1", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [{field: good, "type": "image_url", "image_url": {"url": "https://example.com/a.png"}, "b64_json": "x\ue000"}]}}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
