@@ -3095,6 +3095,35 @@ def _validate_annotation_inner_fields(
                 value = carrier.get(text_field)
                 if value is not None and not isinstance(value, str):
                     raise TypeError(f"{where} {label} {text_field} is not text")
+                if text_field == "filename" and isinstance(
+                    value, str
+                ) and _contains_unassigned_or_private_use(value):
+                    # A filename names the cited file, so
+                    # it is an identity, not free text like
+                    # the title beside it: an unassigned
+                    # or private-use character shows as a
+                    # box or blank in listings, so the
+                    # file cannot be read or matched, as
+                    # citation identities already refuse
+                    # it by name. The title stays
+                    # untouched.
+                    raise TypeError(
+                        f"{where} {label} filename must not contain "
+                        "unassigned or private-use characters"
+                    )
+                if text_field == "filename" and isinstance(
+                    value, str
+                ) and _contains_orphan_mark(value):
+                    # An orphan combining mark in the
+                    # filename renders on a dotted
+                    # placeholder or vanishes in listings
+                    # yet names a different file the same
+                    # way. A mark riding on a letter stays
+                    # valid.
+                    raise TypeError(
+                        f"{where} {label} filename must not contain "
+                        "orphan combining marks"
+                    )
             for index_field in ("start_index", "end_index", "index"):
                 value = carrier.get(index_field)
                 if value is not None and (
@@ -3433,6 +3462,32 @@ def _validate_media_part_inner_fields(part: dict[str, Any]) -> None:
         if value is not None and not isinstance(value, str):
             raise TypeError(
                 f"message content part {part['type']} {text_field} is not text"
+            )
+        if text_field == "filename" and isinstance(value, str) and (
+            _contains_unassigned_or_private_use(value)
+        ):
+            # A filename names the attached file, so it
+            # is an identity, not a payload: an
+            # unassigned or private-use character shows
+            # as a box or blank in listings, so the
+            # file cannot be read or matched, as
+            # citation filenames already refuse it by
+            # name. Payload fields stay untouched.
+            raise TypeError(
+                f"message content part {part['type']} filename "
+                "must not contain unassigned or private-use characters"
+            )
+        if text_field == "filename" and isinstance(value, str) and (
+            _contains_orphan_mark(value)
+        ):
+            # An orphan combining mark in the filename
+            # renders on a dotted placeholder or
+            # vanishes in listings yet names a
+            # different file the same way. A mark
+            # riding on a letter stays valid.
+            raise TypeError(
+                f"message content part {part['type']} filename "
+                "must not contain orphan combining marks"
             )
 
 
@@ -9313,6 +9368,48 @@ class OpenAICompatibleClient:
                             # riding on a letter stays valid.
                             raise TypeError(
                                 "message images image_url url "
+                                "must not contain orphan "
+                                "combining marks"
+                            )
+                        detail = carrier.get("detail")
+                        if detail is not None and (
+                            not isinstance(detail, str)
+                            or not detail.strip()
+                        ):
+                            raise TypeError(
+                                "message images image_url detail "
+                                "is not text"
+                            )
+                        if isinstance(detail, str) and (
+                            _contains_unassigned_or_private_use(
+                                detail
+                            )
+                        ):
+                            # The detail level names how the
+                            # image was read, as media-part
+                            # image detail already treats it
+                            # as an identity: an unassigned
+                            # or private-use character shows
+                            # as a box or blank in listings,
+                            # so the level cannot be read or
+                            # matched.
+                            raise TypeError(
+                                "message images image_url detail "
+                                "must not contain unassigned or "
+                                "private-use characters"
+                            )
+                        if isinstance(detail, str) and (
+                            _contains_orphan_mark(detail)
+                        ):
+                            # An orphan combining mark in the
+                            # detail level renders on a
+                            # dotted placeholder or vanishes
+                            # in listings yet names a
+                            # different level the same way.
+                            # A mark riding on a letter stays
+                            # valid.
+                            raise TypeError(
+                                "message images image_url detail "
                                 "must not contain orphan "
                                 "combining marks"
                             )

@@ -1148,6 +1148,56 @@ class ModelEndpointIntegrationTests(unittest.TestCase):
                 self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [image]}}]}
                 self.assertEqual(client.complete("hello"), "answer")
 
+    def test_unreadable_message_image_detail_is_not_scored(self):
+        # Regression: a message image detail level that
+        # was not usable text, or carried an unassigned,
+        # private-use or orphan combining mark, was not
+        # checked at all, so it scored cleanly behind a
+        # level that shows as a box, blank or placeholder,
+        # as media-part image detail already refuses it.
+        # A real unicode spelling and a null field stay
+        # accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for bad in (123, "", "  ", "x\ue000", "x\u0378", "\u0301x"):
+            image = {"type": "image_url", "image_url": {"url": "https://example.com/x.png", "detail": bad}}
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [image]}}]}
+            with self.assertRaisesRegex(
+                RuntimeError, "unexpected chat-completions"
+            ):
+                client.complete("hello")
+        for good in ("auto", "caf\u00e9-x", "\u092c\u093f\u0932\u093f\u0902\u0917-x", "\u043f\u0440\u0438\u0432\u0435\u0442-x", None):
+            image = {"type": "image_url", "image_url": {"url": "https://example.com/x.png", "detail": good}}
+            self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": {"content": "answer", "images": [image]}}]}
+            self.assertEqual(client.complete("hello"), "answer")
+
+    def test_unreadable_filename_identity_is_not_scored(self):
+        # Regression: an annotation or media-part file
+        # filename carrying an unassigned, private-use or
+        # orphan combining mark was non-blank text, so it
+        # scored cleanly behind a file that shows as a
+        # box, blank or placeholder, as citation
+        # identities already refuse it. A real unicode
+        # spelling, a null field, the free-text title and
+        # the file payload stay accepted.
+        client = OpenAICompatibleClient(base_url=self.base, model="test-model")
+        for bad in ("x\ue000.txt", "x\u0378.txt", "\u0301x.txt"):
+            for message in (
+                {"content": "answer", "annotations": [{"type": "file_citation", "file_citation": {"file_id": "f1", "filename": bad, "index": 0}}]},
+                {"content": [{"type": "text", "text": "answer"}, {"type": "file", "file": {"file_data": "AA==", "filename": bad}}]},
+            ):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+                with self.assertRaisesRegex(
+                    RuntimeError, "unexpected chat-completions"
+                ):
+                    client.complete("hello")
+        for good in ("caf\u00e9.txt", "\u092c\u093f\u0932\u093f\u0902\u0917.txt", "\u043f\u0440\u0438\u0432\u0435\u0442.txt", None):
+            for message in (
+                {"content": "answer", "annotations": [{"type": "file_citation", "file_citation": {"file_id": "f1", "filename": good, "title": "x\ue000", "index": 0}}]},
+                {"content": [{"type": "text", "text": "answer"}, {"type": "file", "file": {"file_data": "x\ue000", "filename": good}}]},
+            ):
+                self.handler.response_body = {"choices": [{"finish_reason": "stop", "message": message}]}
+                self.assertEqual(client.complete("hello"), "answer")
+
     def test_malformed_media_part_inner_fields_are_not_dropped(self):
         # Known media and file content parts whose carrier
         # or inner fields were malformed beside real text
