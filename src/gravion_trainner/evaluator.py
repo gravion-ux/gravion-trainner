@@ -9150,7 +9150,7 @@ class OpenAICompatibleClient:
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
                 if isinstance(audio, dict):
-                    for text_field in ("id", "format", "voice", "name", "language", "codec", "data"):
+                    for text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker", "data"):
                         value = audio.get(text_field)
                         if value is not None and (
                             not isinstance(value, str) or not value.strip()
@@ -9167,21 +9167,21 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker") and isinstance(
                             value, str
                         ) and (
                             _contains_unassigned_or_private_use(value)
                         ):
                             # An audio identity, format,
-                            # voice, name, language or codec
-                            # carrying an
-                            # unassigned or private-use
+                            # voice, name, language, codec,
+                            # mime type or speaker carrying
+                            # an unassigned or private-use
                             # character is non-blank text
                             # yet shows as a box or blank
                             # in listings, so the audio,
                             # its encoding, named voice,
-                            # language or codec cannot be
-                            # read or
+                            # language, codec or speaker
+                            # cannot be read or
                             # matched, as media-part
                             # input-audio format already
                             # refuses it by name. The data
@@ -9192,7 +9192,7 @@ class OpenAICompatibleClient:
                                 "contain unassigned or private-use "
                                 "characters"
                             )
-                        if text_field in ("id", "format", "voice", "name", "language", "codec") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec", "mime_type", "speaker") and isinstance(
                             value, str
                         ) and _contains_orphan_mark(value):
                             # An orphan combining mark in the
@@ -9282,10 +9282,11 @@ class OpenAICompatibleClient:
                 if isinstance(images, list):
                     # Image objects whose inner fields are
                     # malformed carry images that cannot
-                    # be read: an id, name or type that is
-                    # not usable text, a carrier that is
-                    # not a non-empty object, or a url that
-                    # is not usable text names a broken
+                    # be read: an id, name, format, mime
+                    # type or type that is not usable
+                    # text, a carrier that is not a
+                    # non-empty object, or a url that is
+                    # not usable text names a broken
                     # image state, as a malformed images
                     # list itself does. Valid, null and
                     # omitted inner fields and unknown
@@ -9293,7 +9294,7 @@ class OpenAICompatibleClient:
                     # compatible runtimes may send any of
                     # those shapes.
                     for image in images:
-                        for text_field in ("id", "name"):
+                        for text_field in ("id", "name", "format", "mime_type"):
                             value = image.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)
@@ -9308,12 +9309,13 @@ class OpenAICompatibleClient:
                                     value
                                 )
                             ):
-                                # An image identity or name
-                                # carrying an unassigned or
-                                # private-use character is
-                                # non-blank text yet shows as
-                                # a box or blank in listings,
-                                # so the image cannot be read
+                                # An image identity, name,
+                                # format or mime type carrying
+                                # an unassigned or private-use
+                                # character is non-blank text
+                                # yet shows as a box or blank
+                                # in listings, so the image or
+                                # its encoding cannot be read
                                 # or matched, as audio
                                 # identities already refuse
                                 # it by name. Image payloads
@@ -9328,8 +9330,9 @@ class OpenAICompatibleClient:
                                 _contains_orphan_mark(value)
                             ):
                                 # An orphan combining mark in
-                                # the image identity or name
-                                # renders on a dotted
+                                # the image identity, name,
+                                # format or mime type renders
+                                # on a dotted
                                 # placeholder or vanishes in
                                 # listings yet names a
                                 # different image the same
