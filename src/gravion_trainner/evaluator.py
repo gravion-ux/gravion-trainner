@@ -9150,7 +9150,7 @@ class OpenAICompatibleClient:
                     # field, stay accepted.
                     raise TypeError("message audio is not an object")
                 if isinstance(audio, dict):
-                    for text_field in ("id", "format", "voice", "name", "data"):
+                    for text_field in ("id", "format", "voice", "name", "language", "codec", "data"):
                         value = audio.get(text_field)
                         if value is not None and (
                             not isinstance(value, str) or not value.strip()
@@ -9167,19 +9167,21 @@ class OpenAICompatibleClient:
                             raise TypeError(
                                 f"message audio {text_field} is not text"
                             )
-                        if text_field in ("id", "format", "voice", "name") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec") and isinstance(
                             value, str
                         ) and (
                             _contains_unassigned_or_private_use(value)
                         ):
                             # An audio identity, format,
-                            # voice or name carrying an
+                            # voice, name, language or codec
+                            # carrying an
                             # unassigned or private-use
                             # character is non-blank text
                             # yet shows as a box or blank
                             # in listings, so the audio,
-                            # its encoding or its named
-                            # voice cannot be read or
+                            # its encoding, named voice,
+                            # language or codec cannot be
+                            # read or
                             # matched, as media-part
                             # input-audio format already
                             # refuses it by name. The data
@@ -9190,7 +9192,7 @@ class OpenAICompatibleClient:
                                 "contain unassigned or private-use "
                                 "characters"
                             )
-                        if text_field in ("id", "format", "voice", "name") and isinstance(
+                        if text_field in ("id", "format", "voice", "name", "language", "codec") and isinstance(
                             value, str
                         ) and _contains_orphan_mark(value):
                             # An orphan combining mark in the
@@ -9653,7 +9655,8 @@ class OpenAICompatibleClient:
                 if isinstance(thinking_blocks, list):
                     # Block objects whose inner fields are
                     # malformed carry thinking that cannot
-                    # be read: a type, id or signature that is
+                    # be read: a type, id, signature, name or
+                    # title that is
                     # not usable text, or a thinking or
                     # data payload that is not text, names
                     # a broken thinking state, as a
@@ -9663,7 +9666,7 @@ class OpenAICompatibleClient:
                     # accepted, as compatible runtimes may
                     # send any of those shapes.
                     for block in thinking_blocks:
-                        for text_field in ("type", "id", "signature"):
+                        for text_field in ("type", "id", "signature", "name", "title"):
                             value = block.get(text_field)
                             if value is not None and (
                                 not isinstance(value, str)
